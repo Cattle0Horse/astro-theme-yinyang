@@ -75,7 +75,7 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
             },
             markdown: {
               syntaxHighlight: { type: "shiki", excludeLangs: ["math", "plaintext"] },
-              shikiConfig: { themes: { light: "github-light", dark: "github-dark" } },
+              shikiConfig: { themes: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" } },
               processor: unified({
                 smartypants: false,
                 remarkPlugins: [remarkMath, remarkLegacyMath, remarkSidenotes, remarkTableSource],

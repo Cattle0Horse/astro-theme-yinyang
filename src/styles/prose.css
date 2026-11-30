@@ -187,7 +187,7 @@
   padding-inline-end: 0;
   overflow: hidden;
   vertical-align: bottom;
-  color: var(--muted);
+  color: var(--secondary-ink);
   text-align: end;
   user-select: none;
   transition:
@@ -249,7 +249,7 @@
   margin-inline-end: auto;
   font-size: var(--fs-ui);
   font-weight: var(--ui-weight-strong);
-  color: var(--muted);
+  color: var(--secondary-ink);
   text-transform: lowercase;
 }
 .code-actions:not(.code-toolbar),
