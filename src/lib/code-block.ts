@@ -35,7 +35,6 @@ export function mountCodeFolds(article: HTMLElement) {
     if (!button) return
     pre.toggleAttribute("data-collapsed", collapsed)
     button.setAttribute("aria-expanded", String(!collapsed))
-    button.setAttribute("aria-label", collapsed ? "展开代码" : "折叠代码")
     const label = button.querySelector("span")
     if (label) label.textContent = collapsed ? "展开全部 (" + button.dataset.codeLines + " 行)" : "收起代码"
   }

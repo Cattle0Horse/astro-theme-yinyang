@@ -39,7 +39,7 @@ const currentLabel = links.find(({ current }) => current)?.label ?? "导航"
       ))}
     </nav>
     <details class="header-menu">
-      <summary class="header-menu-toggle" aria-label="主导航">
+      <summary class="header-menu-toggle" aria-label={currentLabel + " · 主导航"}>
         <span>{currentLabel}</span>
         <ChevronDown aria-hidden="true" />
       </summary>

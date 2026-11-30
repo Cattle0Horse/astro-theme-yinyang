@@ -27,10 +27,14 @@ export function addFootnoteMarkup(node: Element) {
   if (node.tagName === "a") {
     const { dataFootnoteRef, dataFootnoteBackref } = node.properties
     if (dataFootnoteRef !== undefined || dataFootnoteBackref !== undefined) {
-      const number = node.children.map((child) => (child.type === "text" ? child.value : "")).join("")
-      const label = dataFootnoteBackref !== undefined ? "返回引用处" : "查看脚注 " + number
+      let text = ""
+      visit(node, "text", ({ value }) => {
+        text += value
+      })
+      const backref = dataFootnoteBackref !== undefined
+      const label = backref ? "返回引用处" : "查看脚注 " + text
       node.properties.dataTooltip = label
-      node.properties.ariaLabel = label
+      node.properties.ariaLabel = backref ? label + " " + text : label
     }
   }
   if (node.tagName === "section" && node.properties.dataFootnotes !== undefined) {

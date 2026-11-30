@@ -254,7 +254,7 @@ test("reselecting Notes from the mobile menu clears the fragment and restores me
   await page.setViewportSize({ width: 375, height: 750 })
   await page.goto("/notes/#main")
   const historyLength = await page.evaluate(() => history.length)
-  const trigger = page.locator("summary[aria-label='主导航']")
+  const trigger = page.getByLabel("Notes · 主导航")
   await trigger.press("Enter")
   const notes = page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "Notes" })
   await notes.press("Enter")

@@ -105,7 +105,7 @@ test("restores the article scroll position and copies its code", async ({ contex
   await expect(code).toHaveAttribute("data-line-numbers", "")
   await page.getByRole("button", { name: "开启自动换行" }).click()
   await expect(code).toHaveCSS("white-space", "pre-wrap")
-  await page.getByRole("button", { name: "展开代码" }).click()
+  await page.getByRole("button", { name: "展开全部" }).click()
   await expect(code).not.toHaveAttribute("data-collapsed", "")
   await page.getByRole("button", { name: "复制代码", exact: true }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("const observation")
@@ -117,7 +117,7 @@ test("restores the article scroll position and copies its code", async ({ contex
   await page.goBack()
   await expect(page).toHaveURL(/\/posts\/reading\/markdown\/$/u)
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(420)
-  await expect(page.getByRole("button", { name: "折叠代码" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "收起代码" })).toBeVisible()
 })
 
 test("refresh uses the saved dark canvas while styles load and paints without waiting for the font CDN", async ({ page }) => {
@@ -461,9 +461,9 @@ test("the saved theme and code toolbar are usable while external scripts are del
     before = bounds.height
     codeOffset = (await code.boundingBox())!.y - bounds.y
     const long = page.locator("[data-code-fold]").first()
-    const expand = long.getByRole("button", { name: "展开代码" })
+    const expand = long.getByRole("button", { name: "展开全部" })
     await expand.click()
-    await expect(long.getByRole("button", { name: "折叠代码" })).toBeVisible()
+    await expect(long.getByRole("button", { name: "收起代码" })).toBeVisible()
   } finally {
     release()
   }
@@ -472,7 +472,7 @@ test("the saved theme and code toolbar are usable while external scripts are del
   await expect(page.getByRole("button", { name: "调整字号" })).toBeEnabled()
   await toolbar.getByRole("button", { name: "显示行号" }).click()
   await expect(toolbar.getByRole("button", { name: "隐藏行号" })).toHaveAttribute("aria-pressed", "true")
-  await expect(page.locator("[data-code-fold]").first().getByRole("button", { name: "折叠代码" })).toHaveCount(1)
+  await expect(page.locator("[data-code-fold]").first().getByRole("button", { name: "收起代码" })).toHaveCount(1)
   expect((await toolbar.boundingBox())!.height).toBeCloseTo(before, 0)
   expect((await code.boundingBox())!.y - (await toolbar.boundingBox())!.y).toBeCloseTo(codeOffset, 0)
 })
@@ -1451,7 +1451,7 @@ test("code wrapping preserves source blank lines and only adds rows for long lin
     .filter({ has: page.locator("pre[data-language=python]") })
     .first()
   const code = block.locator("pre")
-  await block.getByRole("button", { name: "展开代码" }).click()
+  await block.getByRole("button", { name: "展开全部" }).click()
   const height = () => code.evaluate((element) => element.scrollHeight)
   const originalHeight = await height()
   await block.getByRole("button", { name: "开启自动换行" }).click()
@@ -1510,7 +1510,7 @@ test("code line numbers reverse in flight and expanding code hides its scrollbar
         .evaluate((line) => getComputedStyle(line, "::before").width)
     )
     .toBe("0px")
-  const expand = page.getByRole("button", { name: "展开代码" })
+  const expand = page.getByRole("button", { name: "展开全部" })
   await expand.hover()
   await expect(expand).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   await expand.click()
@@ -1523,8 +1523,8 @@ test("code fold travels with eased motion in both directions", async ({ page }) 
   await page.goto(article)
   const block = page.locator("[data-code-block]")
 
-  for (const name of ["展开代码", "折叠代码"]) {
-    const button = block.getByRole("button", { name, exact: true })
+  for (const name of [/^展开全部/u, /^收起代码$/u]) {
+    const button = block.getByRole("button", { name })
     const samples = await button.evaluate((element) => {
       if (!(element instanceof HTMLButtonElement)) throw new Error("Expected a fold button")
       const block = element.closest("[data-code-block]")!

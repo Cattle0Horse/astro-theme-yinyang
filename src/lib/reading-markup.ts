@@ -98,8 +98,7 @@ export function addCodeControls(block: Element, pre: Element, index: number) {
           type: "button",
           className: "code-fold-button icon-button",
           "data-code-lines": lines,
-          "aria-expanded": false,
-          "aria-label": "展开代码"
+          "aria-expanded": false
         },
         createElement(ChevronDown, { "aria-hidden": true }),
         createElement("span", null, "展开全部 (" + lines + " 行)")
