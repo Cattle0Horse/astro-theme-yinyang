@@ -1682,6 +1682,7 @@ test("a pending remote image keeps its placeholder into a failed request and sup
   await expect(retry).toBeVisible()
   await expect(retry.locator("svg")).toBeVisible()
   await expect(image).toBeHidden()
+  await expect(frame.getByRole("link", { name: "远程加载失败的图片" })).toHaveAttribute("href", "/notes/")
   await retry.click()
   await expect.poll(() => retried).toBe(true)
   await expect(retry).toBeHidden()

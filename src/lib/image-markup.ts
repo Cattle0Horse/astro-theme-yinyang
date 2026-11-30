@@ -28,6 +28,11 @@ export function prepareImageFrames(root: Root) {
     const [frame] = link.children
     if (frame?.type !== "element" || !Array.isArray(frame.properties.className) || !frame.properties.className.includes("loading-image-frame")) return
     // The retry button belongs beside the linked image, outside its anchor.
+    const [image] = frame.children
+    const alt = image?.type === "element" ? image.properties.alt : undefined
+    if (typeof alt === "string" && alt.trim() && link.properties.ariaLabel == null && link.properties.ariaLabelledBy == null) {
+      link.properties.ariaLabel = alt
+    }
     link.children = frame.children
     frame.children = [link]
     parent.children[index] = frame
