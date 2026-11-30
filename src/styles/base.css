@@ -44,6 +44,9 @@
   --reading-backdrop: color-mix(in srgb, var(--ink) 18%, transparent);
   --scrollbar-thumb: rgb(128 128 128 / 28%);
   --scrollbar-hover: rgb(128 128 128 / 46%);
+  --scrollbar-track: transparent;
+  --scrollbar-idle-thumb: transparent;
+  --scrollbar-fade: 300ms;
   --indigo: #3559d8;
   --palette-color: var(--indigo);
   --accent: var(--palette-color);
@@ -78,6 +81,16 @@
   --table-stripe: color-mix(in srgb, var(--prose-ink) 3%, var(--paper));
   --control-hover-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 3px 10px #0003;
   --control-hover-fill: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --scrollbar-thumb: var(--ink);
+    --scrollbar-hover: var(--ink);
+    --scrollbar-track: var(--paper);
+    --scrollbar-idle-thumb: var(--ink);
+    --scrollbar-fade: 0ms;
+  }
 }
 :root[data-font-size="14"] {
   --font-size: 14;
@@ -162,26 +175,26 @@
 
 html {
   scroll-padding-top: 1rem;
-  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-gutter: stable;
 }
 :root[data-js],
 [data-toc-scroll] {
-  scrollbar-color: transparent transparent;
-  transition: scrollbar-color 300ms;
+  scrollbar-color: var(--scrollbar-idle-thumb) var(--scrollbar-track);
+  transition: scrollbar-color var(--scrollbar-fade);
 }
 :root[data-scrollbar-visible],
 [data-toc-scroll][data-scrollbar-visible] {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 :where(.reading pre, .reading .table-scroll, .reading .katex-display, [data-toc-scroll], .header-menu nav) {
   scrollbar-width: thin;
 }
 :where(.reading pre, .reading .table-scroll, .reading .katex-display, .header-menu nav) {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 :where(.reading pre, .reading .table-scroll, .reading .katex-display, .header-menu nav):hover {
-  scrollbar-color: var(--scrollbar-hover) transparent;
+  scrollbar-color: var(--scrollbar-hover) var(--scrollbar-track);
 }
 [data-toc-scroll] {
   scrollbar-gutter: stable;

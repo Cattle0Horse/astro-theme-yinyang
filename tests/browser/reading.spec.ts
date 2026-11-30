@@ -1408,6 +1408,18 @@ test("cycles the single theme icon and shows a viewport-safe custom tooltip", as
   }
 })
 
+test("page and TOC scrollbars stay visible when the system requests more contrast", async ({ page }) => {
+  await page.emulateMedia({ contrast: "more" })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(article)
+  const bars = [page.locator("html"), page.getByRole("navigation", { name: "文章目录" }).locator("[data-toc-scroll]")]
+  for (const bar of bars) {
+    const colors = await bar.evaluate((element) => getComputedStyle(element).scrollbarColor)
+    expect(colors).not.toMatch(/transparent|rgba\([^)]*, 0\)/u)
+    expect(colors).not.toBe("auto")
+  }
+})
+
 test("matches the source timeline proportions and reveals theme scrollbars on scroll", async ({ page }) => {
   await page.goto("/")
   const title = page.getByRole("link", { name: "阅读与记录之间" })
