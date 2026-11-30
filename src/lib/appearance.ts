@@ -47,12 +47,15 @@ export function startAppearance(palettes: readonly string[], initial: Appearance
   })
   let current = normalize(stored())
   const apply = (root: HTMLElement) => {
+    const scheme = root.ownerDocument.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+    if (scheme) scheme.content = current.mode === "system" ? "light dark" : current.mode
     root.dataset.js = ""
     root.dataset.themeMode = current.mode
     root.dataset.theme = current.mode === "system" ? (media.matches ? "dark" : "light") : current.mode
     root.dataset.palette = current.palette
     root.dataset.fontSize = String(current.size)
   }
+  const notify = () => listeners.forEach((listener) => listener())
   window.yinyangAppearance = {
     read: () => current,
     subscribe: (listener) => {
@@ -69,9 +72,15 @@ export function startAppearance(palettes: readonly string[], initial: Appearance
       } catch {
         /* The live preference remains usable. */
       }
-      listeners.forEach((listener) => listener())
+      notify()
     }
   }
+  window.addEventListener("storage", (event) => {
+    if ((event.key !== key && event.key !== null) || event.storageArea === window.sessionStorage) return
+    current = normalize(stored())
+    apply(document.documentElement)
+    notify()
+  })
   media.addEventListener("change", () => apply(document.documentElement))
   document.addEventListener("astro:before-swap", (event) => apply((event as SwapEvent).newDocument.documentElement))
   apply(document.documentElement)

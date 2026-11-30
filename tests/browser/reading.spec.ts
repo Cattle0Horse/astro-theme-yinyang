@@ -161,6 +161,30 @@ test("refresh uses the saved dark canvas while styles load and paints without wa
   }
 })
 
+test("updates the browser color scheme across tabs and client navigation", async ({ page, context }) => {
+  const other = await context.newPage()
+  try {
+    for (const tab of [page, other]) {
+      await tab.emulateMedia({ colorScheme: "light" })
+      await tab.goto("/")
+    }
+    const scheme = (tab: typeof page) => tab.locator('meta[name="color-scheme"]')
+    const mode = page.getByRole("button", { name: /^明暗模式：/u })
+    await mode.press("Enter")
+    await expect(scheme(other)).toHaveAttribute("content", "light")
+    await mode.press("Enter")
+    await expect(scheme(other)).toHaveAttribute("content", "dark")
+    await expect(other.locator("html")).toHaveCSS("color-scheme", "dark")
+    await other.getByRole("link", { name: "Notes", exact: true }).click()
+    await expect(other).toHaveURL(/\/notes\/$/u)
+    await expect(scheme(other)).toHaveAttribute("content", "dark")
+    await mode.press("Enter")
+    await expect(scheme(other)).toHaveAttribute("content", "light dark")
+  } finally {
+    await other.close()
+  }
+})
+
 test("all five typography groups survive client navigation and reload", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
