@@ -158,6 +158,9 @@
 .reading pre code {
   font-size: inherit;
 }
+.reading pre:focus-visible {
+  outline-offset: -3px;
+}
 .reading pre[data-wrap] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

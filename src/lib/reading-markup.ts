@@ -65,6 +65,7 @@ function renderMarkup(node: ReturnType<typeof createElement>) {
 }
 
 export function addCodeControls(block: Element, pre: Element, index: number) {
+  pre.properties.tabIndex ??= 0
   const language = codeLanguage(pre)
   let code = ""
   visit(pre, "text", ({ value }) => {

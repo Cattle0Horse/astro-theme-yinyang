@@ -1443,6 +1443,18 @@ test("code controls update in both directions and keep code visible", async ({ p
   }
 })
 
+test("a keyboard reader can tab into and scroll a wide code block", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/posts/syntax-highlighting-test/")
+  const pre = page.locator("pre").filter({ hasText: "This is a long plain text line" })
+  const copy = page.locator("[data-code-block]").filter({ has: pre }).getByRole("button", { name: "复制代码" })
+  await copy.focus()
+  await page.keyboard.press("Tab")
+  await expect(pre).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect.poll(() => pre.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+})
+
 test("code wrapping preserves source blank lines and only adds rows for long lines", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto("/posts/syntax-highlighting-test/")
