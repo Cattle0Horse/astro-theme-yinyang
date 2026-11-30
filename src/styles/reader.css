@@ -313,9 +313,13 @@
 .reading :is(th, td)[align="right"] {
   text-align: right;
 }
-:root[data-theme="dark"] .astro-code,
-:root[data-theme="dark"] .astro-code span {
+:root[data-theme="dark"] :is(.astro-code, .astro-code span) {
   color: var(--shiki-dark) !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) :is(.astro-code, .astro-code span) {
+    color: var(--shiki-dark) !important;
+  }
 }
 .reading [data-sidenote-refs] {
   text-decoration: underline dotted var(--muted);

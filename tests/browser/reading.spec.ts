@@ -185,6 +185,25 @@ test("updates the browser color scheme across tabs and client navigation", async
   }
 })
 
+test("syntax highlighting follows system dark mode with JavaScript disabled", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, colorScheme: "dark" })
+  try {
+    const page = await context.newPage()
+    await page.goto("/posts/syntax-highlighting-test/")
+    const token = page.locator(".astro-code .line > span").first()
+    const matchesDarkPalette = await token.evaluate((element) => {
+      const style = getComputedStyle(element)
+      const reference = document.createElement("span")
+      reference.style.color = style.getPropertyValue("--shiki-dark").trim()
+      document.body.append(reference)
+      return style.color === getComputedStyle(reference).color
+    })
+    expect(matchesDarkPalette).toBe(true)
+  } finally {
+    await context.close()
+  }
+})
+
 test("all five typography groups survive client navigation and reload", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
