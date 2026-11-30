@@ -30,7 +30,7 @@ export function annotationTextRects(range: Range) {
 }
 
 function contourPoints(rects: readonly OutlineRect[], padding: number) {
-  const ordered = [...rects].sort((a, b) => a.top - b.top || a.left - b.left)
+  const ordered = rects.toSorted((a, b) => a.top - b.top || a.left - b.left)
   const rows: OutlineRect[] = []
   for (const { left, right, top, bottom } of ordered) {
     const previous = rows.at(-1)
