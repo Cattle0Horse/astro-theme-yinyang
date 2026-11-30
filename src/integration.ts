@@ -79,7 +79,7 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
               processor: unified({
                 smartypants: false,
                 remarkPlugins: [remarkMath, remarkLegacyMath, remarkSidenotes, remarkTableSource],
-                rehypePlugins: [rehypeKatex, rehypeReading]
+                rehypePlugins: [[rehypeKatex, { errorColor: "var(--math-error)" }], rehypeReading]
               })
             }
           })

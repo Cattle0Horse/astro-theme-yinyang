@@ -165,7 +165,7 @@ test("renders Hugo display math and chemistry without swallowing later sections"
     if (Array.isArray(classes) && classes.includes("katex-display")) display++
     const text = element.children.map((node) => (node.type === "text" ? node.value : "")).join("")
     if (element.tagName === "annotation" && text.startsWith("\\ce{")) chemistry.push(text)
-    if (element.tagName === "mstyle" && (element.properties.mathcolor ?? element.properties.mathColor) === "#cc0000") {
+    if (element.tagName === "mstyle" && (element.properties.mathcolor ?? element.properties.mathColor) === "var(--math-error)") {
       visit(element, "text", (node) => {
         errors.push(node.value)
       })

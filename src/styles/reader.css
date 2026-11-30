@@ -1,3 +1,18 @@
+.reading {
+  --math-error: #a32132;
+}
+:root[data-theme="dark"] .reading {
+  --math-error: #ff8893;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .reading {
+    --math-error: #ff8893;
+  }
+}
+.reading mstyle[mathcolor="var(--math-error)"] {
+  color: var(--math-error);
+}
+
 .reading img {
   display: block;
   max-width: 100%;
