@@ -32,7 +32,7 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
       <IconButton className="toc-open" label="打开目录">
         <List aria-hidden="true" />
       </IconButton>
-      <dialog class="toc-dialog" aria-labelledby={scope + "-toc-title"}>
+      <dialog class="toc-dialog" aria-labelledby={scope + "-toc-title"} closedby="any">
         <div class="toc-dialog-header">
           <div>
             <h2 id={scope + "-toc-title"} class="toc-heading">

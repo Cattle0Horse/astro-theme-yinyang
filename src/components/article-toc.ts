@@ -59,14 +59,31 @@ function mountToc(mobile: HTMLElement, article: HTMLElement) {
     "click",
     (event) => {
       const target = event.target
-      if (target === dialog || (target instanceof Element && target.closest(".toc-dialog-header button"))) closeDialog()
-      else if (target instanceof Element) {
-        const link = target.closest<HTMLAnchorElement>("a[href^='#']")
-        if (link) followHeading(event, link, closeDialog)
-      }
+      if (!(target instanceof Element)) return
+      if (target.closest(".toc-dialog-header button")) closeDialog()
+      const link = target.closest<HTMLAnchorElement>("a[href^='#']")
+      if (link) followHeading(event, link, closeDialog)
     },
     { signal }
   )
+  if (dialog && !("closedBy" in HTMLDialogElement.prototype)) {
+    let startedOutside = false
+    const outside = (event: MouseEvent) => {
+      if (event.target !== dialog) return false
+      const { left, right, top, bottom } = dialog.getBoundingClientRect()
+      return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom
+    }
+    dialog.addEventListener("pointerdown", (event) => (startedOutside = outside(event)), { signal })
+    dialog.addEventListener("pointercancel", () => (startedOutside = false), { signal })
+    dialog.addEventListener(
+      "click",
+      (event) => {
+        if (startedOutside && outside(event)) closeDialog()
+        startedOutside = false
+      },
+      { signal }
+    )
+  }
 
   let frame = 0
   const wide = matchMedia("(min-width: 84rem)")

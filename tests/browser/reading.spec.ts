@@ -867,6 +867,23 @@ test("mobile TOC locks the background scroll and restores it on close", async ({
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(before)
 })
 
+test("mobile TOC dismisses from the backdrop after a complete click", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 812 })
+  await page.goto(article)
+  const trigger = page.getByRole("button", { name: "打开目录" })
+  await trigger.click()
+  const dialog = page.getByRole("dialog", { name: "文章目录" })
+  const box = (await dialog.boundingBox())!
+  await page.mouse.move(box.x + 20, box.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(2, 2)
+  await page.mouse.up()
+  await expect(dialog).toBeVisible()
+  await page.mouse.click(2, 2)
+  await expect(dialog).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
 test("desktop TOC keeps its page inset at the sidebar breakpoint", async ({ page }) => {
   await page.setViewportSize({ width: 1344, height: 800 })
   await page.goto("/posts/math-demo/")
