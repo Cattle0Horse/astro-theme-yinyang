@@ -33,7 +33,7 @@ export function entryTags(entry: Entry): string[] {
 
 export function tagsPath(section: Section, id?: string) {
   const root = section === "posts" ? "tags/" : "notes/tags/"
-  return basePath(id ? `${root}${id}/` : root)
+  return basePath(id ? `${root}${encodeURIComponent(id)}/` : root)
 }
 
 export function tagsFor<T extends Entry>(entries: readonly T[]) {

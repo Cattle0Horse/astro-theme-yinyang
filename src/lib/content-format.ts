@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { slug } from "github-slugger"
 import { site } from "../site.config"
 
@@ -23,7 +24,12 @@ export function dateParts(value: string) {
 }
 
 export function tagId(tag: string) {
-  return slug(tag.trim().replace(/\s+/gu, "-")) || encodeURIComponent(tag)
+  const label = tag.trim()
+  const id = slug(label.replace(/\s+/gu, "-")).normalize()
+  if (id) return id
+  // Preserve punctuation-only paths that already work. The tilde prefix is outside the slugger's output.
+  if (encodeURIComponent(label) === label && !label.endsWith(".")) return label
+  return "~" + createHash("sha256").update(label).digest("hex")
 }
 
 export function basePath(path: string) {

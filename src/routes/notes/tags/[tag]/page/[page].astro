@@ -9,7 +9,7 @@ export const getStaticPaths = (async ({ paginate }) =>
 
 const { label, page } = Astro.props
 const root = tagsPath("notes", Astro.params.tag)
-if (page.currentPage === 1) return Astro.redirect(encodeURI(root), 301)
+if (page.currentPage === 1) return Astro.redirect(root, 301)
 ---
 
 <NoteListing title={"#" + label} entries={page.data} root={root} current={page.currentPage} total={page.lastPage} />

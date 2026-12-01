@@ -59,6 +59,10 @@ try {
   assert.match(await output("posts/hello/index.html"), /第一篇文章/u)
   assert.deepEqual(await readdir(join(consumer, "dist/posts")), ["hello"])
 
+  for (const path of ["tags/index.html", "notes/tags/index.html"]) {
+    assert.match(await output(path), /暂无标签/u)
+  }
+
   await rm(join(consumer, "src/content/posts/hello/index.md"))
   build("/")
   assert.doesNotMatch(await output("index.xml"), /<item>/u)
@@ -68,7 +72,7 @@ try {
     "astro.config.ts": config.replace("我的博客", "我的独立博客"),
     "src/content/posts/nested/mine/index.md": '---\ntitle: "我的文章"\ndate: 2026-01-01\n---\n\n$\\ce{H2O}$ [附件](attachment.txt)\n',
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
-    "src/content/notes/2026-01/001.md": '---\ndate: 2026-01-01\ntitle: "我的笔记"\n---\n\nThis note belongs to the site.\n'
+    "src/content/notes/2026-01/001.md": '---\ndate: 2026-01-01\ntitle: "我的笔记"\nnote_tags: [".", "🧪", "!!!", "阅读"]\n---\n\nThis note belongs to the site.\n'
   }
   for (const [path, contents] of Object.entries(filesToKeep)) {
     const file = join(consumer, path)
@@ -91,8 +95,20 @@ try {
   assert.match(article, /href="\/my-blog\/posts\/nested\/mine\/attachment\.txt"/u)
   assert.equal(await output("posts/nested/mine/attachment.txt"), "my attachment\n")
   assert.match(await output("notes/2026-01/001/index.html"), /我的笔记/u)
-  for (const path of ["tags/index.html", "notes/tags/index.html"]) {
-    assert.match(await output(path), /暂无标签/u)
+
+  const index = await output("notes/tags/index.html")
+  const links = Array.from(index.matchAll(/href="\/my-blog\/(notes\/tags\/[^"/]+\/)"[^>]*>\s*#([^<]+?)\s*</gu), ([, url, label]) => [label, url] as const)
+  const tags = new Map(links)
+  assert.equal(tags.get("!!!"), "notes/tags/!!!/")
+  assert.equal(tags.get("阅读"), "notes/tags/" + encodeURIComponent("阅读") + "/")
+  assert.equal(new Set(tags.values()).size, 4)
+  for (const label of [".", "🧪", "!!!", "阅读"]) {
+    const url = tags.get(label)
+    assert.ok(url, `Missing link for ${label}`)
+    const tag = await output(decodeURIComponent(url) + "index.html")
+    assert.ok(tag.includes('href="/my-blog/notes/2026-01/001/"'))
+    const redirect = await output(decodeURIComponent(url) + "page/1/index.html")
+    assert.ok(redirect.includes("/my-blog/" + url), `Wrong redirect for ${label}`)
   }
   assert.match(await output("404.html"), /href="\/my-blog\/logo\.png"/u)
   assert.match(await output("sitemap.xml"), /https:\/\/example\.com\/my-blog\/posts\/nested\/mine\//u)
