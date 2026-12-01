@@ -40,5 +40,11 @@ export interface ThemeOptions {
 declare const __YINYANG_OPTIONS__: ThemeOptions | undefined
 
 const options = typeof __YINYANG_OPTIONS__ === "undefined" ? {} : __YINYANG_OPTIONS__
+const { postsPerPage = defaults.postsPerPage } = options
 
-export const site = { ...defaults, ...options, editPage: { ...defaults.editPage, ...options.editPage } }
+export const site = {
+  ...defaults,
+  ...options,
+  postsPerPage: Number.isSafeInteger(postsPerPage) && postsPerPage > 0 ? postsPerPage : defaults.postsPerPage,
+  editPage: { ...defaults.editPage, ...options.editPage }
+}

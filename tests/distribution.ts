@@ -70,7 +70,7 @@ try {
   const config = await readFile(join(consumer, "astro.config.ts"), "utf8")
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>'
   const filesToKeep = {
-    "astro.config.ts": config.replace("我的博客", "我的独立博客"),
+    "astro.config.ts": config.replace("我的博客", "我的独立博客").replace('author: "作者"', 'author: "作者", postsPerPage: 0'),
     "src/content/posts/nested/mine/index.md": '---\ntitle: "我的文章"\ndate: 2026-01-01\n---\n\n$\\ce{H2O}$ [附件](attachment.txt)\n',
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
     "src/content/notes/2026-01/001.md":
@@ -99,6 +99,8 @@ try {
   assert.equal(await output("posts/nested/mine/attachment.txt"), "my attachment\n")
   assert.match(await output("notes/2026-01/001/index.html"), /我的笔记/u)
 
+  const notes = await output("notes/index.html")
+  assert.ok(notes.includes('href="/my-blog/notes/2026-01/001/"'))
   const detail = await output("notes/2026-01/001/index.html")
   assert.match(detail, /xlink:href="\/my-blog\/notes\/2026-01\/001\/extra\.svg"/u)
   assert.equal(await output("notes/2026-01/001/extra.svg"), svg)
