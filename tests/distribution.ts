@@ -68,11 +68,14 @@ try {
   assert.doesNotMatch(await output("index.xml"), /<item>/u)
 
   const config = await readFile(join(consumer, "astro.config.ts"), "utf8")
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>'
   const filesToKeep = {
     "astro.config.ts": config.replace("我的博客", "我的独立博客"),
     "src/content/posts/nested/mine/index.md": '---\ntitle: "我的文章"\ndate: 2026-01-01\n---\n\n$\\ce{H2O}$ [附件](attachment.txt)\n',
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
-    "src/content/notes/2026-01/001.md": '---\ndate: 2026-01-01\ntitle: "我的笔记"\nnote_tags: [".", "🧪", "!!!", "阅读"]\n---\n\nThis note belongs to the site.\n'
+    "src/content/notes/2026-01/001.md":
+      '---\ndate: 2026-01-01\ntitle: "我的笔记"\nnote_tags: [".", "🧪", "!!!", "阅读"]\n---\n\nThis note belongs to the site.\n\n<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16"><image xlink:href="./extra.svg" width="16" height="16"/></svg>\n',
+    "src/content/notes/2026-01/extra.svg": svg
   }
   for (const [path, contents] of Object.entries(filesToKeep)) {
     const file = join(consumer, path)
@@ -95,6 +98,10 @@ try {
   assert.match(article, /href="\/my-blog\/posts\/nested\/mine\/attachment\.txt"/u)
   assert.equal(await output("posts/nested/mine/attachment.txt"), "my attachment\n")
   assert.match(await output("notes/2026-01/001/index.html"), /我的笔记/u)
+
+  const detail = await output("notes/2026-01/001/index.html")
+  assert.match(detail, /xlink:href="\/my-blog\/notes\/2026-01\/001\/extra\.svg"/u)
+  assert.equal(await output("notes/2026-01/001/extra.svg"), svg)
 
   const index = await output("notes/tags/index.html")
   const links = Array.from(index.matchAll(/href="\/my-blog\/(notes\/tags\/[^"/]+\/)"[^>]*>\s*#([^<]+?)\s*</gu), ([, url, label]) => [label, url] as const)

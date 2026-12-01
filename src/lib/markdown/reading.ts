@@ -1,7 +1,7 @@
 import type { Element, Root } from "hast"
 import { fromHtml } from "hast-util-from-html"
 import { visit } from "unist-util-visit"
-import { imageCandidates, isRelativeResource } from "./resources"
+import { imageCandidates, isRelativeResource, resourceAttributes } from "./resources"
 
 export function rehypeReading() {
   return (tree: Root, file: { data: { astro?: { frontmatter?: Record<string, unknown> } } }) => {
@@ -10,7 +10,7 @@ export function rehypeReading() {
     const collect = ({ properties }: Element) => {
       if (Array.isArray(properties.className) && properties.className.includes("katex")) hasKatex = true
       const candidates = typeof properties.srcSet === "string" ? imageCandidates(properties.srcSet).map(({ source }) => source.value) : []
-      for (const value of [properties.src, properties.href, properties.poster, ...candidates]) {
+      for (const value of [...resourceAttributes.map((key) => properties[key]), ...candidates]) {
         if (isRelativeResource(value)) assets.add(value)
       }
     }

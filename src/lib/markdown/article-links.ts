@@ -1,6 +1,6 @@
 import type { Root } from "hast"
 import { visit } from "unist-util-visit"
-import { imageCandidates } from "./resources.ts"
+import { imageCandidates, resourceAttributes } from "./resources.ts"
 
 export function resolveArticleLinks(root: Root, canonical: URL, namespace: string | undefined, base: string) {
   const ids = new Set<string>()
@@ -47,7 +47,7 @@ export function resolveArticleLinks(root: Root, canonical: URL, namespace: strin
         else if (typeof values === "string") properties[key] = values.split(/\s+/u).map(scoped).join(" ")
       }
     }
-    for (const key of ["href", "src", "poster", "xLinkHref"]) {
+    for (const key of resourceAttributes) {
       const value = properties[key]
       if (typeof value === "string" && value) properties[key] = resolve(value, key === "href" || key === "xLinkHref")
     }
