@@ -7,6 +7,7 @@
 @import "./prose.css";
 @import "./navigation.css";
 @import "./reader.css";
+@import "./scroll-fade.css";
 @import "../components/article-toc.css";
 
 @source "../components";

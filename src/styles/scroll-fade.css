@@ -1,0 +1,39 @@
+.scroll-fade {
+  --scroll-fade-size: 18px;
+  --scroll-fade-direction: to right;
+  --scroll-fade-start: 0px;
+  --scroll-fade-end: 0px;
+  display: flow-root;
+}
+.scroll-fade:dir(rtl) {
+  --scroll-fade-direction: to left;
+}
+.scroll-fade.scroll-fade--block {
+  --scroll-fade-size: 16px;
+  --scroll-fade-direction: to bottom;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+.scroll-fade[data-scroll-more-start] {
+  --scroll-fade-start: var(--scroll-fade-size);
+}
+.scroll-fade[data-scroll-more-end] {
+  --scroll-fade-end: var(--scroll-fade-size);
+}
+@media (forced-colors: none) {
+  /* Keep the keyboard focus ring and focused content fully visible. */
+  .scroll-fade:is([data-scroll-more-start], [data-scroll-more-end]):not(:has(:focus-visible)) {
+    mask-image: linear-gradient(var(--scroll-fade-direction), transparent, #000 var(--scroll-fade-start), #000 calc(100% - var(--scroll-fade-end)), transparent);
+  }
+}
+
+:root:not([data-js]) .scroll-fade--block > [data-toc-scroll],
+.scroll-fade--block:has(:focus-visible) > [data-toc-scroll] {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+@media (forced-colors: active) {
+  :root .scroll-fade--block > [data-toc-scroll] {
+    scrollbar-color: auto;
+  }
+}

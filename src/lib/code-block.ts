@@ -2,7 +2,7 @@ export const codeFoldThreshold = 15
 
 export function animateCodeHeight(pre: HTMLElement, update: () => void, duration: number) {
   const height = pre.getBoundingClientRect().height
-  const fold = pre.parentElement?.querySelector<HTMLElement>(":scope > [data-code-fold]")
+  const fold = pre.closest("[data-code-block]")?.querySelector<HTMLElement>(":scope > [data-code-fold]")
   const foldMargin = fold ? getComputedStyle(fold).marginBlockStart : undefined
   for (const element of [pre, fold]) {
     for (const animation of element?.getAnimations() ?? []) {
@@ -31,7 +31,7 @@ export function mountCodeFolds(article: HTMLElement) {
   const controller = new AbortController()
 
   function apply(pre: Element, collapsed: boolean) {
-    const button = pre.parentElement?.querySelector<HTMLButtonElement>("[data-code-fold] > button")
+    const button = pre.closest("[data-code-block]")?.querySelector<HTMLButtonElement>(":scope > [data-code-fold] > button")
     if (!button) return
     pre.toggleAttribute("data-collapsed", collapsed)
     button.setAttribute("aria-expanded", String(!collapsed))
@@ -50,7 +50,7 @@ export function mountCodeFolds(article: HTMLElement) {
     "click",
     (event) => {
       const button = event.target instanceof Element ? event.target.closest("[data-code-fold] > button") : null
-      const pre = button?.closest("[data-code-block]")?.querySelector<HTMLPreElement>(":scope > pre")
+      const pre = button?.closest("[data-code-block]")?.querySelector<HTMLPreElement>(":scope > .scroll-fade > pre")
       if (!pre) return
       const index = Number(pre.getAttribute("data-code-index"))
       const collapsed = !pre.hasAttribute("data-collapsed")

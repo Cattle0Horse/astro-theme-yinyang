@@ -17,16 +17,18 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
   <>
     <nav class="toc-desktop" aria-label="文章目录">
       <h2 class="toc-heading">文章目录</h2>
-      <ol class="toc-links" data-toc-scroll>
-        {links.map(({ depth, href, text }) => (
-          <li data-depth={depth}>
-            <a href={href} data-astro-reload>
-              {text}
-            </a>
-          </li>
-        ))}
-        <li class="toc-indicator" aria-hidden="true"></li>
-      </ol>
+      <div class="scroll-fade scroll-fade--block">
+        <ol class="toc-links" data-toc-scroll>
+          {links.map(({ depth, href, text }) => (
+            <li data-depth={depth}>
+              <a href={href} data-astro-reload>
+                {text}
+              </a>
+            </li>
+          ))}
+          <li class="toc-indicator" aria-hidden="true"></li>
+        </ol>
+      </div>
     </nav>
     <div class="toc-mobile" data-enhancement data-toc-for={scope}>
       <IconButton className="toc-open" label="打开目录">
@@ -44,17 +46,19 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
             <X aria-hidden="true" />
           </IconButton>
         </div>
-        <nav aria-label="文章目录" data-toc-scroll>
-          <ol class="toc-links">
-            {links.map(({ depth, href, text }) => (
-              <li data-depth={depth}>
-                <a href={href} data-astro-reload>
-                  {text}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </nav>
+        <div class="scroll-fade scroll-fade--block">
+          <nav aria-label="文章目录" data-toc-scroll>
+            <ol class="toc-links">
+              {links.map(({ depth, href, text }) => (
+                <li data-depth={depth}>
+                  <a href={href} data-astro-reload>
+                    {text}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </div>
       </dialog>
     </div>
   </>

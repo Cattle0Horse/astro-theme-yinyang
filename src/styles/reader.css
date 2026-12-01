@@ -223,6 +223,12 @@
   padding-block: 0.5em;
   overscroll-behavior-x: contain;
 }
+.reading span.scroll-fade:has(> .katex-display) {
+  margin-block: 1em;
+}
+.reading .scroll-fade > .katex-display {
+  margin-block: 0;
+}
 :root[data-js] .reading [data-math-block] {
   /* The copy button's hover shadow extends below its 2rem box. */
   min-block-size: calc(0.5em + 3rem);

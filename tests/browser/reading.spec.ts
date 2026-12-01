@@ -1503,6 +1503,36 @@ test("a keyboard reader can tab into and scroll a wide code block", async ({ pag
   await expect.poll(() => pre.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
 })
 
+test("a wide code block hints only at edges with more content", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto("/posts/syntax-highlighting-test/")
+  const code = page.locator("pre").filter({ hasText: "This is a long plain text line" })
+  const block = page.locator("[data-code-block]").filter({ has: code })
+  await code.scrollIntoViewIfNeeded()
+  const mask = () => code.evaluate((element) => getComputedStyle(element.parentElement!).maskImage)
+  await expect.poll(mask).not.toBe("none")
+  const atStart = await mask()
+  await code.evaluate((element) => {
+    element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2
+  })
+  await expect.poll(mask).not.toBe(atStart)
+  const midway = await mask()
+  expect(midway).not.toBe("none")
+  await code.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth
+  })
+  await expect.poll(mask).not.toBe(midway)
+  const atEnd = await mask()
+  expect(atEnd).not.toBe(atStart)
+  expect(atEnd).not.toBe("none")
+  await code.focus()
+  await expect.poll(mask).toBe("none")
+  await block.getByRole("button", { name: "开启自动换行" }).focus()
+  await expect.poll(mask).toBe(atEnd)
+  await page.keyboard.press("Enter")
+  await expect.poll(mask).toBe("none")
+})
+
 test("code wrapping preserves source blank lines and only adds rows for long lines", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto("/posts/syntax-highlighting-test/")

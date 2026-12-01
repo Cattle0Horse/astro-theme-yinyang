@@ -12,7 +12,7 @@
 :root[data-reading-scroll] :where(body, body *):not(:where(.toc-desktop, .toc-desktop *)) {
   cursor: default !important;
 }
-.reading :where(p, ul, ol, dl, blockquote, .table-scroll, pre, figure) {
+.reading :where(p, ul, ol, dl, blockquote, .scroll-fade:has(> .table-scroll), pre, figure) {
   margin-block: 0 1rem;
 }
 .reading > p[data-font-preview-deferred] {
@@ -211,19 +211,19 @@
   overflow: hidden;
   background: var(--code-bg);
 }
-.reading [data-code-block] > pre {
+.reading [data-code-block] > .scroll-fade > pre {
   margin: 0;
   border-radius: 0;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
 }
-.reading [data-code-block] > pre[data-code-motion] {
+.reading [data-code-block] > .scroll-fade > pre[data-code-motion] {
   scrollbar-width: none;
 }
-.reading [data-code-block]:has(> .code-actions:not(.code-toolbar)) > pre {
+.reading [data-code-block]:has(> .code-actions:not(.code-toolbar)) > .scroll-fade > pre {
   padding-inline-end: 52px;
 }
-:root[data-js] .reading [data-code-block] > pre[data-collapsed] {
+:root[data-js] .reading [data-code-block] > .scroll-fade > pre[data-collapsed] {
   max-height: calc(var(--fs-ui) * 1.6 * 15 + 32px);
   overflow-y: hidden;
   mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), #0006 100%);
@@ -294,7 +294,7 @@
 .code-fold {
   position: relative;
 }
-:root[data-js] [data-code-block]:has(> pre[data-collapsed]) .code-fold {
+:root[data-js] [data-code-block]:has(> .scroll-fade > pre[data-collapsed]) .code-fold {
   margin-block-start: -44px;
 }
 .code-fold .code-fold-button {
@@ -312,7 +312,7 @@
 .code-fold .code-fold-button:is(:hover, :focus-visible) {
   color: var(--accent);
 }
-[data-code-block]:has(> pre[data-collapsed]) .code-fold {
+[data-code-block]:has(> .scroll-fade > pre[data-collapsed]) .code-fold {
   background: linear-gradient(to bottom, transparent, var(--code-bg) 60%);
 }
 .code-fold-button svg {
