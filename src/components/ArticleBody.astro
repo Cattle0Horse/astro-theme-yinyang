@@ -3,24 +3,27 @@ import type { MarkdownHeading } from "astro"
 import { ImageOff } from "lucide-react"
 import type { Entry } from "../lib/content"
 import { entryPath, entryTitle } from "../lib/content"
-import { articleMarkup, articleScope } from "../lib/markup"
+import { articleMarkup, articleScope, type InlineReadingFeature } from "../lib/markup"
 import ArticleToc from "./ArticleToc.astro"
 import ReadingActions from "./ReadingActions.astro"
-import sidenotesScript from "../lib/reading-sidenotes.client.ts?inline-reading"
-import codeFoldsScript from "../lib/reading-code.client.ts?inline-reading"
-import imagesScript from "../lib/reading-images.client.ts?inline-reading"
+import ReadingScripts from "./ReadingScripts.astro"
 
 interface Props {
   entry: Entry
   headings: MarkdownHeading[]
   embedded?: boolean
+  pageFeatures?: Set<InlineReadingFeature>
 }
 
-const { entry, headings, embedded = false } = Astro.props
+const { entry, headings, embedded = false, pageFeatures } = Astro.props
 const scope = articleScope(entry)
 const toc = entry.data.toc && !embedded ? headings.filter(({ depth, slug }) => depth >= 2 && depth <= 4 && slug !== "footnote-label" && !slug.startsWith("sidenote-")) : []
 const canonical = new URL(entryPath(entry), Astro.site)
 const article = articleMarkup((await Astro.slots.render("default")) ?? "", canonical, embedded ? scope : undefined, import.meta.env.BASE_URL)
+const { features } = article
+if (pageFeatures) {
+  for (const feature of features) pageFeatures.add(feature)
+}
 ---
 
 {toc.length > 0 && <ArticleToc scope={scope} title={entryTitle(entry)} headings={toc} />}
@@ -29,12 +32,12 @@ const article = articleMarkup((await Astro.slots.render("default")) ?? "", canon
   id={scope}
   class="reading"
   data-reading-actions={article.hasReadingActions ? "" : undefined}
-  data-has-sidenotes={article.hasSidenotes ? "" : undefined}
-  data-has-images={article.hasImages ? "" : undefined}
-  data-has-code-folds={article.hasCodeFolds ? "" : undefined}
+  data-has-sidenotes={features.has("sidenotes") ? "" : undefined}
+  data-has-images={features.has("images") ? "" : undefined}
+  data-has-code-folds={features.has("codeFolds") ? "" : undefined}
 >
   <Fragment set:html={article.html} />
-  {article.hasImages && (
+  {features.has("images") && (
     <template data-image-retry>
       <button class="loading-failed" type="button" hidden>
         <ImageOff aria-hidden="true" focusable="false" />
@@ -43,6 +46,4 @@ const article = articleMarkup((await Astro.slots.render("default")) ?? "", canon
     </template>
   )}
 </div>
-{article.hasSidenotes && <script is:inline set:html={sidenotesScript}></script>}
-{article.hasCodeFolds && <script is:inline set:html={codeFoldsScript}></script>}
-{article.hasImages && <script is:inline set:html={imagesScript}></script>}
+{!pageFeatures && <ReadingScripts features={features} />}

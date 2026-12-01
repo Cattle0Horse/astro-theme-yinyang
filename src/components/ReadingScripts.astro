@@ -1,0 +1,18 @@
+---
+import type { InlineReadingFeature } from "../lib/markup"
+import sidenotesScript from "../lib/reading-sidenotes.client.ts?inline-reading"
+import codeFoldsScript from "../lib/reading-code.client.ts?inline-reading"
+import imagesScript from "../lib/reading-images.client.ts?inline-reading"
+
+interface Props {
+  features: ReadonlySet<InlineReadingFeature>
+}
+
+const { features } = Astro.props
+const content = await Astro.slots.render("default")
+---
+
+<Fragment set:html={content} />
+{features.has("sidenotes") && <script is:inline set:html={sidenotesScript}></script>}
+{features.has("codeFolds") && <script is:inline set:html={codeFoldsScript}></script>}
+{features.has("images") && <script is:inline set:html={imagesScript}></script>}

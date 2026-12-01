@@ -1,21 +1,24 @@
 ---
 import type { Entry } from "../lib/content"
 import type { RenderedEntry } from "../lib/entry-render"
+import type { InlineReadingFeature } from "../lib/markup"
 import ArticleBody from "./ArticleBody.astro"
 
 interface Props {
   entry: Entry
   rendered: RenderedEntry
   embedded?: boolean
+  pageFeatures?: Set<InlineReadingFeature>
 }
 
 const {
   entry,
   rendered: { Content, headings },
-  embedded
+  embedded,
+  pageFeatures
 } = Astro.props
 ---
 
-<ArticleBody entry={entry} headings={headings} embedded={embedded}>
+<ArticleBody entry={entry} headings={headings} embedded={embedded} pageFeatures={pageFeatures}>
   <Content />
 </ArticleBody>

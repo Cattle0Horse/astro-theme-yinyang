@@ -3,6 +3,7 @@ import { dateParts, tagId } from "../lib/content-format"
 import { entryPath, entryTitle, tagsPath } from "../lib/content"
 import type { CollectionEntry } from "astro:content"
 import type { RenderedEntry } from "../lib/entry-render"
+import type { InlineReadingFeature } from "../lib/markup"
 import EntryContent from "./EntryContent.astro"
 import NoteSources from "./NoteSources.astro"
 
@@ -10,9 +11,10 @@ type TimelineEntry = { entry: CollectionEntry<"posts">; rendered?: never } | { e
 
 interface Props {
   entries: TimelineEntry[]
+  pageFeatures?: Set<InlineReadingFeature>
 }
 
-const { entries } = Astro.props
+const { entries, pageFeatures } = Astro.props
 const datedEntries = entries.map((item) => ({ ...item, date: dateParts(item.entry.data.date) }))
 const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection === "notes" ? `${date.year} / ${date.month}` : date.year))
 ---
@@ -41,7 +43,7 @@ const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection 
               </h3>
             )}
             <NoteSources source={entry.data.source} />
-            <EntryContent entry={entry} rendered={rendered} embedded />
+            <EntryContent entry={entry} rendered={rendered} embedded pageFeatures={pageFeatures} />
             {entry.data.note_tags.length > 0 && (
               <div class="note-tags" aria-label="标签">
                 {entry.data.note_tags.map((tag) => (

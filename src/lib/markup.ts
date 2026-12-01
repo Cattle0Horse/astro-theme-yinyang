@@ -8,6 +8,8 @@ import { prepareImageFrames } from "./image-markup.ts"
 import { addCodeControls, addMathControls, addTableControls } from "./reading-markup.ts"
 import { addFootnoteMarkup, markFootnoteClauses } from "./footnote-markup.ts"
 
+export type InlineReadingFeature = "images" | "sidenotes" | "codeFolds"
+
 export function articleScope(entry: Entry) {
   return "entry-" + encodeURIComponent(entry.collection + "/" + entry.id).replaceAll("%", "_")
 }
@@ -15,20 +17,17 @@ export function articleScope(entry: Entry) {
 export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/") {
   const root = fromHtml(html, { fragment: true })
   resolveArticleLinks(root, canonical, namespace, base)
-  const hasImages = prepareImageFrames(root)
+  const features = new Set<InlineReadingFeature>()
+  if (prepareImageFrames(root)) features.add("images")
 
   let hasReadingActions = false
-  let hasSidenotes = false
-  let hasCodeFolds = false
   let codeIndex = 0
   visit(root, "element", (node) => {
-    if (node.properties.dataSidenote !== undefined) hasSidenotes = true
+    if (node.properties.dataSidenote !== undefined) features.add("sidenotes")
     if (node.properties.dataCodeBlock !== undefined || node.properties.dataTable !== undefined) hasReadingActions = true
     if (node.properties.dataCodeBlock !== undefined) {
       const pre = node.children.find((child): child is Element => child.type === "element" && child.tagName === "pre")
-      if (pre) {
-        hasCodeFolds = addCodeControls(node, pre, codeIndex++) || hasCodeFolds
-      }
+      if (pre && addCodeControls(node, pre, codeIndex++)) features.add("codeFolds")
     }
     if (node.tagName === "table" && typeof node.properties.dataTableMarkdown === "string") addTableControls(node)
     else if (node.properties.dataTable !== undefined) {
@@ -49,5 +48,5 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
     })
   })
   markFootnoteClauses(root)
-  return { html: toHtml(root), hasImages, hasSidenotes, hasCodeFolds, hasReadingActions }
+  return { html: toHtml(root), features, hasReadingActions }
 }

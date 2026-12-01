@@ -58,7 +58,6 @@ try {
   assert.match(await output("index.html"), /href="\/logo\.png"/u)
   assert.match(await output("posts/hello/index.html"), /第一篇文章/u)
   assert.deepEqual(await readdir(join(consumer, "dist/posts")), ["hello"])
-
   for (const path of ["tags/index.html", "notes/tags/index.html"]) {
     assert.match(await output(path), /暂无标签/u)
   }
@@ -69,12 +68,19 @@ try {
 
   const config = await readFile(join(consumer, "astro.config.ts"), "utf8")
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>'
+  const noteBody =
+    '---\ndate: 2026-01-01\nnote_tags: [".", "🧪", "!!!", "阅读"]\n---\n\n' +
+    "A <!-- sidenote:1 -->reference<!-- /sidenote:1 -->.\n\n<!-- sidenote:1\nA sidenote.\n-->\n\n" +
+    "![Site logo](/logo.png)\n\n~~~text\n" +
+    "code line\n".repeat(16) +
+    "~~~\n"
   const filesToKeep = {
     "astro.config.ts": config.replace("我的博客", "我的独立博客").replace('author: "作者"', 'author: "作者", postsPerPage: 0'),
     "src/content/posts/nested/mine/index.md": '---\ntitle: "我的文章"\ndate: 2026-01-01\n---\n\n$\\ce{H2O}$ [附件](attachment.txt)\n',
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
     "src/content/notes/2026-01/001.md":
-      '---\ndate: 2026-01-01\ntitle: "我的笔记"\nnote_tags: [".", "🧪", "!!!", "阅读"]\n---\n\nThis note belongs to the site.\n\n<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16"><image xlink:href="./extra.svg" width="16" height="16"/></svg>\n',
+      noteBody + '\n<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16"><image xlink:href="./extra.svg" width="16" height="16"/></svg>\n',
+    "src/content/notes/2026-01/002.md": noteBody,
     "src/content/notes/2026-01/extra.svg": svg
   }
   for (const [path, contents] of Object.entries(filesToKeep)) {
@@ -97,10 +103,8 @@ try {
   assert.match(article, /class="katex"/u)
   assert.match(article, /href="\/my-blog\/posts\/nested\/mine\/attachment\.txt"/u)
   assert.equal(await output("posts/nested/mine/attachment.txt"), "my attachment\n")
-  assert.match(await output("notes/2026-01/001/index.html"), /我的笔记/u)
-
   const notes = await output("notes/index.html")
-  assert.ok(notes.includes('href="/my-blog/notes/2026-01/001/"'))
+  for (const id of ["001", "002"]) assert.ok(notes.includes('href="/my-blog/notes/2026-01/' + id + '/"'))
   const detail = await output("notes/2026-01/001/index.html")
   assert.match(detail, /xlink:href="\/my-blog\/notes\/2026-01\/001\/extra\.svg"/u)
   assert.equal(await output("notes/2026-01/001/extra.svg"), svg)
@@ -115,9 +119,13 @@ try {
     const url = tags.get(label)
     assert.ok(url, `Missing link for ${label}`)
     const tag = await output(decodeURIComponent(url) + "index.html")
-    assert.ok(tag.includes('href="/my-blog/notes/2026-01/001/"'))
+    for (const id of ["001", "002"]) assert.ok(tag.includes('href="/my-blog/notes/2026-01/' + id + '/"'))
     const redirect = await output(decodeURIComponent(url) + "page/1/index.html")
     assert.ok(redirect.includes("/my-blog/" + url), `Wrong redirect for ${label}`)
+  }
+  const inlineScripts = [...notes.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gu)].map((match) => match[1])
+  for (const feature of ["sidenotes", "code-folds", "images"]) {
+    assert.equal(inlineScripts.filter((script) => script.includes("[data-has-" + feature + "]")).length, 1, feature)
   }
   assert.match(await output("404.html"), /href="\/my-blog\/logo\.png"/u)
   assert.match(await output("sitemap.xml"), /https:\/\/example\.com\/my-blog\/posts\/nested\/mine\//u)
