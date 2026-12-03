@@ -1,12 +1,16 @@
 import type { Element, Root } from "hast"
 import { visit } from "unist-util-visit"
 
-export function prepareImageFrames(root: Root) {
+export function prepareImageFrames(root: Root, priorityImage = false) {
   let hasImages = false
   visit(root, "element", (node, index, parent) => {
     if (node.tagName !== "img" || !parent || index === undefined || (parent.type === "element" && parent.tagName === "picture")) return
     const src = node.properties.src
     if (typeof src !== "string" || /\.svg(?:[?#]|$)/iu.test(src) || src.startsWith("data:image/svg")) return
+    if (priorityImage && !hasImages) {
+      node.properties.loading = "eager"
+      node.properties.fetchPriority = "high"
+    }
     const width = Number(node.properties.width)
     const height = Number(node.properties.height)
     const sized = width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)

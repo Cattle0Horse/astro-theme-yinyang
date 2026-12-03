@@ -28,6 +28,7 @@ pnpm dev
 - Blog 放在 `src/content/posts/<slug>/index.md`，支持多级目录。填写 `title` 和 `date`，描述和标签可选。
 - Notes 放在 `src/content/notes/YYYY-MM/NNN.md`。填写 `date`，标题可省略，标签使用 `note_tags`。来源可写在 `source`。
 - 可用 `lang` 声明标题与正文的语言，例如 `lang: en`。省略时继承站点语言。正文中的局部语言可继续用 HTML 的 `lang` 属性声明。
+- 确认首张位图是首屏主要内容后，可在 Blog 条目中设置 `priorityImage: true`，让详情页提前请求这张图。
 - 附件放在内容目录内，通过相对路径引用。草稿将 `draft` 设为 `true`。
 
 ## 构建与检查

@@ -4,6 +4,7 @@ date: 2025-03-21
 draft: false
 tags: ["CSAPP", "计算机组成原理"]
 math: true
+priorityImage: true
 ---
 
 ## 2.信息的表示和处理

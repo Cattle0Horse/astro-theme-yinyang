@@ -18,11 +18,11 @@ function scrollFade(scroller: Element): Element {
   return { type: "element", tagName: scroller.tagName === "span" ? "span" : "div", properties: { className: ["scroll-fade"] }, children: [scroller] }
 }
 
-export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/") {
+export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/", priorityImage = false) {
   const root = fromHtml(html, { fragment: true })
   resolveArticleLinks(root, canonical, namespace, base)
   const features = new Set<InlineReadingFeature>()
-  if (prepareImageFrames(root)) features.add("images")
+  if (prepareImageFrames(root, priorityImage)) features.add("images")
 
   let hasReadingActions = false
   let codeIndex = 0

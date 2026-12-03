@@ -19,7 +19,8 @@ const { entry, headings, embedded = false, pageFeatures } = Astro.props
 const scope = articleScope(entry)
 const toc = entry.data.toc && !embedded ? headings.filter(({ depth, slug }) => depth >= 2 && depth <= 4 && slug !== "footnote-label" && !slug.startsWith("sidenote-")) : []
 const canonical = new URL(entryPath(entry), Astro.site)
-const article = articleMarkup((await Astro.slots.render("default")) ?? "", canonical, embedded ? scope : undefined, import.meta.env.BASE_URL)
+const priorityImage = !embedded && entry.collection === "posts" && entry.data.priorityImage
+const article = articleMarkup((await Astro.slots.render("default")) ?? "", canonical, embedded ? scope : undefined, import.meta.env.BASE_URL, priorityImage)
 const { features } = article
 if (pageFeatures) {
   for (const feature of features) pageFeatures.add(feature)
