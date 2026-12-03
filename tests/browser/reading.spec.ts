@@ -1808,6 +1808,22 @@ test("reflows long inline math at 200 percent text size on a narrow screen", asy
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })
 
+test("reveals a browser text match below the visible lines of folded code", async ({ page }) => {
+  const fragment = "#:~:text=" + encodeURIComponent("const next = { ...record, notes }")
+  await page.goto("/")
+  await page.locator("main").evaluate((main, href) => {
+    const link = document.createElement("a")
+    link.href = href
+    link.textContent = "查看代码匹配"
+    link.setAttribute("data-astro-reload", "")
+    main.prepend(link)
+  }, article + fragment)
+  await page.getByRole("link", { name: "查看代码匹配" }).click()
+  const block = page.locator("[data-code-block]").filter({ hasText: "const next = { ...record, notes }" })
+  await expect(block.getByRole("button", { name: "收起代码" })).toHaveAttribute("aria-expanded", "true")
+  await expect(block.getByText("const next = { ...record, notes }", { exact: true })).toBeInViewport()
+})
+
 test("terminal accepts home directory aliases and reports missing directories", async ({ page, baseURL }) => {
   for (const command of [" cd ", "cd  ~", "cd ~/", "cd /"]) {
     await page.goto("/missing-terminal/?scene=terminal")

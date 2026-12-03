@@ -46,19 +46,37 @@ export function mountCodeFolds(article: HTMLElement) {
     })
   }
 
+  function save(pre: HTMLElement, collapsed: boolean) {
+    const index = Number(pre.getAttribute("data-code-index"))
+    const open = history.state?.yinyangExpandedCode
+    const indexes: number[] = Array.isArray(open?.[article.id]) ? open[article.id] : []
+    const next = indexes.filter((value) => value !== index)
+    if (!collapsed) next.push(index)
+    history.replaceState({ ...history.state, yinyangExpandedCode: { ...open, [article.id]: next } }, "")
+  }
+
+  article.addEventListener(
+    "scroll",
+    (event) => {
+      const pre = event.target
+      if (!(pre instanceof HTMLElement) || !pre.matches("pre[data-code-index][data-collapsed]") || pre.scrollTop <= 0) return
+      // Find in page can scroll the clipped code vertically to reach a match.
+      const offset = pre.scrollTop
+      apply(pre, false)
+      save(pre, false)
+      window.scrollBy({ top: offset, behavior: "instant" })
+    },
+    { capture: true, passive: true, signal: controller.signal }
+  )
+
   article.addEventListener(
     "click",
     (event) => {
       const button = event.target instanceof Element ? event.target.closest("[data-code-fold] > button") : null
       const pre = button?.closest("[data-code-block]")?.querySelector<HTMLPreElement>(":scope > .scroll-fade > pre")
       if (!pre) return
-      const index = Number(pre.getAttribute("data-code-index"))
       const collapsed = !pre.hasAttribute("data-collapsed")
-      const open = history.state?.yinyangExpandedCode
-      const indexes: number[] = Array.isArray(open?.[article.id]) ? open[article.id] : []
-      const next = indexes.filter((value) => value !== index)
-      if (!collapsed) next.push(index)
-      history.replaceState({ ...history.state, yinyangExpandedCode: { ...open, [article.id]: next } }, "")
+      save(pre, collapsed)
       animateCodeHeight(pre, () => apply(pre, collapsed), 360)
     },
     { signal: controller.signal }
