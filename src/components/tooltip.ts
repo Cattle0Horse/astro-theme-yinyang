@@ -3,6 +3,7 @@ const trigger = (target: EventTarget | null) => (target instanceof Element ? tar
 function mountTooltip(bubble: HTMLElement) {
   let active: HTMLElement | null = null
   let timeout = 0
+  const inside = (target: EventTarget | null) => target instanceof Node && bubble.contains(target)
   const refresh = () => {
     if (!active || !active.isConnected) return
     bubble.textContent = active.dataset.tooltip || active.getAttribute("aria-label") || ""
@@ -33,20 +34,32 @@ function mountTooltip(bubble: HTMLElement) {
     }, delay)
   }
   const pointer = (event: PointerEvent) => {
+    if (event.pointerType === "touch") return
     const target = trigger(event.target)
-    if (!target || event.pointerType === "touch" || target === trigger(event.relatedTarget)) return
-    if (event.type === "pointerover") show(target, 300)
-    else if (active === target && !target.matches(":focus-visible")) hide()
+    if (event.type === "pointerover") {
+      if (inside(event.target)) window.clearTimeout(timeout)
+      else if (target && target !== trigger(event.relatedTarget)) {
+        if (target === active && bubble.matches(":popover-open")) window.clearTimeout(timeout)
+        else show(target, 300)
+      }
+      return
+    }
+    if (!active || (target !== active && !inside(event.target))) return
+    if (inside(event.relatedTarget) || trigger(event.relatedTarget) === active || active.matches(":focus-visible")) return
+    window.clearTimeout(timeout)
+    if (bubble.matches(":popover-open")) timeout = window.setTimeout(hide, 200)
+    else hide()
   }
   const focus = (event: FocusEvent) => {
     const target = trigger(event.target)
     if (event.type === "focusin" && target?.matches(":focus-visible")) show(target, 0)
-    else if (event.type === "focusout" && active === target) hide()
+    else if (event.type === "focusout" && active === target && !target?.matches(":hover") && !bubble.matches(":hover")) hide()
   }
   const key = (event: KeyboardEvent) => {
     if (event.key === "Escape") hide()
   }
   const pointerDown = (event: PointerEvent) => {
+    if (inside(event.target)) return
     const target = trigger(event.target)
     if (target && event.pointerType !== "touch" && !target.hasAttribute("popovertarget")) {
       if (active !== target) show(target, 0)
@@ -69,7 +82,7 @@ function mountTooltip(bubble: HTMLElement) {
 const bubble = document.createElement("div")
 bubble.className = "ui-tooltip"
 bubble.setAttribute("popover", "manual")
-bubble.setAttribute("role", "tooltip")
+bubble.setAttribute("aria-hidden", "true")
 document.body.append(bubble)
 const hide = mountTooltip(bubble)
 document.addEventListener("astro:before-swap", hide)

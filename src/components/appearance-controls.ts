@@ -51,8 +51,9 @@ function previewSize(slider: HTMLInputElement, size: number) {
 function mountAppearance(appearance: HTMLElement) {
   const preferences = window.yinyangAppearance
   const modeButton = appearance.querySelector<HTMLButtonElement>("[data-appearance-mode]")
+  const modeDescription = appearance.querySelector("#appearance-mode-description")
   const slider = appearance.querySelector<HTMLInputElement>('input[type="range"]')
-  if (!preferences || !modeButton || !slider) return
+  if (!preferences || !modeButton || !modeDescription || !slider) return
   const controller = new AbortController()
   const { signal } = controller
   const triggers = appearance.querySelectorAll<HTMLButtonElement>("button[popovertarget]")
@@ -78,7 +79,9 @@ function mountAppearance(appearance: HTMLElement) {
     const index = modes.findIndex(({ id }) => id === current.mode)
     const label = modes[index].label
     modeButton.setAttribute("aria-label", "明暗模式：" + label)
-    modeButton.dataset.tooltip = "当前：" + label + "，切换为" + modes[(index + 1) % modes.length].label
+    const nextMode = "切换为" + modes[(index + 1) % modes.length].label
+    modeDescription.textContent = nextMode
+    modeButton.dataset.tooltip = "当前：" + label + "，" + nextMode
     for (const swatch of swatches) swatch.setAttribute("aria-pressed", String(swatch.dataset.swatch === current.palette))
     if (!drag) slider.value = String(current.size)
   }

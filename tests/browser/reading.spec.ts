@@ -1391,13 +1391,18 @@ test("cycles the single theme icon and shows a viewport-safe custom tooltip", as
   await page.emulateMedia({ colorScheme: "light" })
   await page.goto("/")
   const theme = page.getByRole("button", { name: /^明暗模式：/u })
-  const tooltip = page.getByRole("tooltip")
+  const tooltip = page.locator(".ui-tooltip")
   await theme.hover()
   await expect(tooltip).toBeVisible()
   await expect(tooltip).toContainText("跟随系统")
+  await expect(theme).toHaveAccessibleDescription("切换为浅色")
   const bounds = (await tooltip.boundingBox())!
   expect(bounds.x).toBeGreaterThanOrEqual(0)
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(320)
+  await tooltip.hover()
+  expect(await tooltip.evaluate((element) => element.matches(":hover"))).toBe(true)
+  await page.keyboard.press("Escape")
+  await expect(tooltip).toBeHidden()
   for (const mode of ["浅色", "深色", "跟随系统"]) {
     await theme.click()
     await expect(theme).toHaveAccessibleName("明暗模式：" + mode)
@@ -1482,7 +1487,7 @@ test("code controls update in both directions and keep code visible", async ({ p
     const control = page.getByRole("button", { name: disable })
     await expect(control).toHaveAttribute("aria-pressed", "true")
     await control.hover()
-    await expect(page.getByRole("tooltip")).toHaveText(disable)
+    await expect(page.locator(".ui-tooltip")).toHaveText(disable)
     await expect(code).toHaveCSS("opacity", "1")
     await control.click()
     await expect(page.getByRole("button", { name: enable })).toHaveAttribute("aria-pressed", "false")
@@ -1727,7 +1732,7 @@ test("positions appearance menus and tooltips within the viewport", async ({ pag
   await page.goto("/")
   const button = page.getByRole("button", { name: "选择主题色" })
   await button.hover()
-  const tooltip = page.getByRole("tooltip")
+  const tooltip = page.locator(".ui-tooltip")
   await expect(tooltip).toBeVisible()
   const anchor = (await button.boundingBox())!
   const tip = (await tooltip.boundingBox())!

@@ -82,7 +82,6 @@
   color: var(--paper);
   box-shadow: 0 2px 8px #0002;
   font: var(--fs-meta)/1.25 var(--ui-font);
-  pointer-events: none;
 }
 .ui-tooltip::after {
   content: "";
@@ -98,6 +97,16 @@
   bottom: 100%;
   border-top-color: transparent;
   border-bottom-color: var(--ink);
+}
+
+.ui-tooltip::before {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 4px;
+}
+.ui-tooltip[data-below]::before {
+  inset: auto 0 100%;
 }
 
 @keyframes menu-open {

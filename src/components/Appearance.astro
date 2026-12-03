@@ -12,11 +12,14 @@ const { initial, palettes } = Astro.props
 ---
 
 <div class="appearance" data-enhancement>
-  <IconButton label="明暗模式：跟随系统" disabled data-appearance-mode>
+  <IconButton label="明暗模式：跟随系统" disabled data-appearance-mode aria-describedby="appearance-mode-description">
     <Sun data-mode-icon="light" aria-hidden="true" />
     <Moon data-mode-icon="dark" aria-hidden="true" />
     <Monitor data-mode-icon="system" aria-hidden="true" />
   </IconButton>
+  <span id="appearance-mode-description" hidden>
+    切换为浅色
+  </span>
   <IconButton label="选择主题色" className="palette-toggle" popoverTarget="palette-menu" disabled />
   <div id="palette-menu" class="appearance-menu palette-menu" role="group" aria-label="主题色" popover="auto">
     {palettes.map(({ id, name }) => (
