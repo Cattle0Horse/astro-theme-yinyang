@@ -39,6 +39,7 @@ export function enhanceSidenotes(article: HTMLElement) {
   dialog.append(header, dialogBody)
   article.append(dialog)
   const modalAvailable = typeof dialog.showModal === "function"
+  const searchableHidden = "onbeforematch" in article
   const useModal = () => modalAvailable && !wide.matches
   const suspended = new WeakMap<HTMLElement, { source: HTMLElement | undefined; position: number; bodyTop: number }>()
   let displayed: HTMLDetailsElement | undefined
@@ -107,6 +108,10 @@ export function enhanceSidenotes(article: HTMLElement) {
     anchor = source
     selection = [note.dataset.sidenote ?? ""]
     title.textContent = note.querySelector("summary")?.textContent?.trim() || "旁注"
+    if (searchableHidden && mapped.has(note.dataset.sidenote ?? "")) {
+      note.setAttribute("hidden", "until-found")
+      note.tabIndex = -1
+    }
     dialogBody.append(...Array.from(note.childNodes).filter((node) => !(node instanceof HTMLElement && node.tagName === "SUMMARY")))
     dialog.showModal()
     dialogBody.scrollTop = 0
@@ -203,8 +208,9 @@ export function enhanceSidenotes(article: HTMLElement) {
         note.hidden = true
       } else {
         note.hidden = mapped.has(id) && (useModal() || !selection.includes(id))
-        if (mapped.has(id)) note.open = !note.hidden
-        note.tabIndex = note.open ? 0 : -1
+        if (note.hidden && useModal() && searchableHidden) note.setAttribute("hidden", "until-found")
+        if (mapped.has(id)) note.open = !note.hidden || note.getAttribute("hidden") === "until-found"
+        note.tabIndex = note.open && !note.hidden ? 0 : -1
       }
     }
     panel.hidden = !wide.matches || !notes.length
@@ -312,6 +318,11 @@ export function enhanceSidenotes(article: HTMLElement) {
     }
   }
 
+  const revealSearchMatch = (event: Event) => {
+    const note = event.target
+    if (note instanceof HTMLDetailsElement && notes.includes(note)) note.tabIndex = 0
+  }
+
   const key = (event: KeyboardEvent) => {
     if (event.defaultPrevented || (event.key !== "Enter" && event.key !== " ")) return
     const target = event.target
@@ -378,6 +389,7 @@ export function enhanceSidenotes(article: HTMLElement) {
   article.addEventListener("keydown", key)
   article.addEventListener("click", click)
   article.addEventListener("toggle", toggle, true)
+  article.addEventListener("beforematch", revealSearchMatch)
   article.addEventListener("sidenote:reveal", revealNote)
   article.addEventListener("sidenote:suspend", suspendNote)
   document.addEventListener("astro:before-swap", closeBeforeSwap)
@@ -397,6 +409,7 @@ export function enhanceSidenotes(article: HTMLElement) {
     article.removeEventListener("keydown", key)
     article.removeEventListener("click", click)
     article.removeEventListener("toggle", toggle, true)
+    article.removeEventListener("beforematch", revealSearchMatch)
     article.removeEventListener("sidenote:reveal", revealNote)
     article.removeEventListener("sidenote:suspend", suspendNote)
     for (const event of ["pointerover", "pointerout", "focusin", "focusout"] as const) article.removeEventListener(event, track)

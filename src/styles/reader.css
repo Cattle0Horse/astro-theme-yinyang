@@ -369,6 +369,12 @@
   padding-inline-start: 0.65rem;
   border-inline-start: 2px solid var(--rule);
 }
+.reading [data-sidenote][hidden="until-found"] {
+  display: block !important;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .reading [data-sidenote] summary {
   cursor: pointer;
   color: var(--accent);

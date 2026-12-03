@@ -1824,6 +1824,24 @@ test("reveals a browser text match below the visible lines of folded code", asyn
   await expect(block.getByText("const next = { ...record, notes }", { exact: true })).toBeInViewport()
 })
 
+test("reveals a browser text match in a closed mobile sidenote", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  const text = "有些线索值得在阅读时保留在正文旁边。"
+  await page.goto("/")
+  await page.locator("main").evaluate(
+    (main, href) => {
+      const link = document.createElement("a")
+      link.href = href
+      link.textContent = "查看旁注匹配"
+      link.setAttribute("data-astro-reload", "")
+      main.prepend(link)
+    },
+    article + "#:~:text=" + encodeURIComponent(text)
+  )
+  await page.getByRole("link", { name: "查看旁注匹配" }).click()
+  await expect(page.locator("details[data-sidenote]").getByText(text, { exact: true })).toBeInViewport()
+})
+
 test("terminal accepts home directory aliases and reports missing directories", async ({ page, baseURL }) => {
   for (const command of [" cd ", "cd  ~", "cd ~/", "cd /"]) {
     await page.goto("/missing-terminal/?scene=terminal")
