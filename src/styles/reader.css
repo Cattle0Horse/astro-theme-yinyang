@@ -240,6 +240,9 @@
 .reading .katex-html {
   user-select: all;
 }
+.reading .katex:not(.katex-display .katex) .base {
+  white-space: normal;
+}
 .reading :is(.katex-mathml, .math-actions) {
   user-select: none;
 }

@@ -1800,6 +1800,14 @@ test("scrolls a narrow wide table using the keyboard before reaching its copy bu
   await expect(copy).toBeFocused()
 })
 
+test("reflows long inline math at 200 percent text size on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto("/posts/csapp/2-representation-and-processing-of-information/")
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" })
+  await expect(page.locator(".reading .katex").first()).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
 test("terminal accepts home directory aliases and reports missing directories", async ({ page, baseURL }) => {
   for (const command of [" cd ", "cd  ~", "cd ~/", "cd /"]) {
     await page.goto("/missing-terminal/?scene=terminal")
