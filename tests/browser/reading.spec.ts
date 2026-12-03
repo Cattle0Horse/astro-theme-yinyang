@@ -1770,6 +1770,10 @@ test("copies a rendered table with its alignment", async ({ page, context }) => 
   await expect(cells.nth(2)).toHaveCSS("text-align", "right")
   const copy = wrapper.getByRole("button", { name: "复制 Markdown 表格" })
   await expect(copy).toHaveCSS("pointer-events", "none")
+  await copy.focus()
+  await page.keyboard.press("Shift+Tab")
+  await expect(wrapper).not.toBeFocused()
+  await copy.blur()
   await cells.first().hover()
   await expect(copy).toHaveCSS("pointer-events", "auto")
   await copy.click()
@@ -1780,6 +1784,20 @@ test("copies a rendered table with its alignment", async ({ page, context }) => 
   await codeTable.getByText("2 + 3", { exact: true }).hover()
   await codeTable.getByRole("button", { name: "复制 Markdown 表格" }).click()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("`2 + 3`")
+})
+
+test("scrolls a narrow wide table using the keyboard before reaching its copy button", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto("/posts/csapp/2-representation-and-processing-of-information/")
+  const table = page.getByRole("region", { name: "可横向滚动的表格" }).first()
+  const copy = table.getByRole("button", { name: "复制 Markdown 表格" })
+  await copy.focus()
+  await page.keyboard.press("Shift+Tab")
+  await expect(table).toBeFocused()
+  for (let step = 0; step < 8; step++) await page.keyboard.press("ArrowRight")
+  await expect.poll(() => table.evaluate((element) => Math.abs(element.scrollWidth - element.clientWidth - element.scrollLeft))).toBeLessThan(2)
+  await page.keyboard.press("Tab")
+  await expect(copy).toBeFocused()
 })
 
 test("terminal accepts home directory aliases and reports missing directories", async ({ page, baseURL }) => {

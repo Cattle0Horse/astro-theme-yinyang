@@ -212,9 +212,13 @@
   pointer-events: none;
 }
 .reading .table-scroll {
+  position: relative;
   overflow-x: auto;
   max-width: 100%;
   overscroll-behavior-x: contain;
+}
+.reading .table-scroll:focus-visible {
+  outline-offset: -2px;
 }
 .reading .katex-display {
   overflow-x: auto;

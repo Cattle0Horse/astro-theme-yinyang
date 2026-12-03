@@ -15,6 +15,11 @@ function mountScrollFades(main: HTMLElement) {
     const offset = vertical ? scroller.scrollTop : scroller.scrollLeft * (scroller.matches(":dir(rtl)") ? -1 : 1)
     // Layout and scroll offsets can round differently at the ends.
     const tolerance = Math.min(1, distance / 3)
+    if (scroller.hasAttribute("data-table")) {
+      scroller.tabIndex = distance > 0 ? 0 : -1
+      if (distance > 0) scroller.setAttribute("role", "region")
+      else scroller.removeAttribute("role")
+    }
     fade.toggleAttribute("data-scroll-more-start", distance > 0 && offset > tolerance)
     fade.toggleAttribute("data-scroll-more-end", distance > 0 && distance - offset > tolerance)
   }

@@ -26,10 +26,9 @@ export function rehypeReading() {
     }
     visit(tree, "element", (node, index, parent) => {
       if (!parent || index === undefined) return
-      const properties = node.tagName === "table" ? { className: ["table-scroll"], dataTable: "" } : node.tagName === "pre" ? { dataCodeBlock: "" } : undefined
-      if (!properties) return
+      if (node.tagName !== "pre") return
       const code = node.children[0]
-      if (node.tagName === "pre" && code?.type === "element" && code.tagName === "code" && code.children.every((child) => child.type === "text")) {
+      if (code?.type === "element" && code.tagName === "code" && code.children.every((child) => child.type === "text")) {
         const source = code.children
           .map((child) => child.value)
           .join("")
@@ -41,7 +40,7 @@ export function rehypeReading() {
             { type: "element" as const, tagName: "span", properties: { className: ["line"] }, children: [{ type: "text" as const, value: line }] }
           ])
       }
-      const wrapper: Element = { type: "element", tagName: "div", properties, children: [node] }
+      const wrapper: Element = { type: "element", tagName: "div", properties: { dataCodeBlock: "" }, children: [node] }
       parent.children[index] = wrapper
       return ["skip", index + 1]
     })

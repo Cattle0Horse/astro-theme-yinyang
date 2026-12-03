@@ -275,10 +275,6 @@
   opacity: 1;
   pointer-events: auto;
 }
-.reading caption:has(> .table-actions) {
-  position: relative;
-  caption-side: top;
-}
 @media (hover: hover) and (pointer: fine) {
   [data-code-block] .code-actions:not(.code-toolbar) {
     opacity: 0;
@@ -286,7 +282,7 @@
     transition: opacity 160ms ease;
   }
   [data-code-block]:is(:hover, :focus-within) .code-actions:not(.code-toolbar),
-  table:hover .table-actions {
+  .table-scroll:hover > .table-actions {
     opacity: 1;
     pointer-events: auto;
   }

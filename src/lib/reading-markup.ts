@@ -109,8 +109,7 @@ export function addCodeControls(block: Element, pre: Element, index: number) {
   return true
 }
 
-export function addTableControls(table: Element) {
-  if (table.properties.dataTableControls !== undefined) return
+export function tableControls(table: Element) {
   if (typeof table.properties.dataTableMarkdown !== "string") {
     const rows: Element[] = []
     visit(table, "element", (node) => {
@@ -118,7 +117,7 @@ export function addTableControls(table: Element) {
       if (node.tagName === "tr") rows.push(node)
     })
     const width = Math.max(0, ...rows.map((row) => row.children.filter((cell) => cell.type === "element").length))
-    if (!width) return false
+    if (!width) return []
     const cells = (row: Element) => row.children.filter((cell): cell is Element => cell.type === "element" && (cell.tagName === "td" || cell.tagName === "th"))
     const format = (values: string[]) => "| " + values.join(" | ") + " |"
     const data = rows.map((row) => {
@@ -152,11 +151,5 @@ export function addTableControls(table: Element) {
     )
     table.properties.dataTableMarkdown = data.join("\n")
   }
-  let caption = table.children.find((child): child is Element => child.type === "element" && child.tagName === "caption")
-  if (!caption) {
-    caption = { type: "element", tagName: "caption", properties: {}, children: [] }
-    table.children.unshift(caption)
-  }
-  caption.children.unshift(...renderMarkup(createElement("div", { className: "table-actions", "data-enhancement": "" }, copyControl("复制 Markdown 表格"))))
-  table.properties.dataTableControls = ""
+  return renderMarkup(createElement("div", { className: "table-actions", "data-enhancement": "" }, copyControl("复制 Markdown 表格")))
 }

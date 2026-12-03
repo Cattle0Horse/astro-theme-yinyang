@@ -31,7 +31,10 @@ export function mountReadingActions(article: HTMLElement) {
       const pre = button.closest("[data-code-block]")?.querySelector<HTMLPreElement>(":scope > .scroll-fade > pre")
       const action = button.dataset.readingAction
       if (action === "copy") {
-        const text = pre?.textContent ?? button.closest("table")?.dataset.tableMarkdown ?? button.closest("[data-math-block]")?.getAttribute("data-math-source")
+        const text =
+          pre?.textContent ??
+          button.closest("[data-table]")?.querySelector(":scope > table")?.getAttribute("data-table-markdown") ??
+          button.closest("[data-math-block]")?.getAttribute("data-math-source")
         if (text !== undefined && text !== null) copy(button, text)
         return
       }
