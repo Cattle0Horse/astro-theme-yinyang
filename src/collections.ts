@@ -20,6 +20,17 @@ const date = z
 const common = {
   date,
   draft: z.boolean().default(false),
+  lang: z
+    .string()
+    .trim()
+    .refine((value) => {
+      try {
+        return Intl.getCanonicalLocales(value).length === 1
+      } catch {
+        return false
+      }
+    }, "Use a language tag such as en or zh-CN")
+    .optional(),
   description: z.string().optional(),
   toc: z.boolean().default(true),
   ai: z.enum(["none", "assisted", "generated"]).optional(),

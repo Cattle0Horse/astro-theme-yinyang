@@ -26,11 +26,12 @@ if (pageFeatures) {
 }
 ---
 
-{toc.length > 0 && <ArticleToc scope={scope} title={entryTitle(entry)} headings={toc} />}
+{toc.length > 0 && <ArticleToc scope={scope} title={entryTitle(entry)} headings={toc} lang={entry.data.lang} />}
 {article.hasReadingActions && <ReadingActions />}
 <div
   id={scope}
   class="reading"
+  lang={entry.data.lang}
   data-reading-actions={article.hasReadingActions ? "" : undefined}
   data-has-sidenotes={features.has("sidenotes") ? "" : undefined}
   data-has-images={features.has("images") ? "" : undefined}

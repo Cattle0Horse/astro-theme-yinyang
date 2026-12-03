@@ -38,7 +38,9 @@ const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection 
             {entry.data.title && (
               <h3 class="note-entry-title">
                 <a class="entry-name" href={href}>
-                  <span data-entry-part="title">{entry.data.title}</span>
+                  <span data-entry-part="title" lang={entry.data.lang}>
+                    {entry.data.title}
+                  </span>
                 </a>
               </h3>
             )}
@@ -60,7 +62,9 @@ const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection 
               {dateLabel}
             </time>
             <a href={href} class="entry-name">
-              <span data-entry-part="title">{entryTitle(entry)}</span>
+              <span data-entry-part="title" lang={entry.data.lang}>
+                {entryTitle(entry)}
+              </span>
             </a>
           </div>
         )

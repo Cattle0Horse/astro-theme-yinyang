@@ -28,7 +28,7 @@ const rendered = await renderEntry(entry)
 <SiteLayout title={title} description={description} image={image} article hasKatex={rendered.hasKatex}>
   <article class="article shell" data-entry-detail={href}>
     <header class="article-heading">
-      <h1 class="article-title">
+      <h1 class="article-title" lang={entry.data.lang}>
         <span data-entry-part="title">{title}</span>
       </h1>
       <div class="article-meta-row">

@@ -6,10 +6,11 @@ import { IconButton } from "./ui/IconButton"
 interface Props {
   scope: string
   title: string
+  lang?: string
   headings: MarkdownHeading[]
 }
 
-const { scope, title, headings } = Astro.props
+const { scope, title, headings, lang } = Astro.props
 const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + encodeURIComponent(slug), text }))
 ---
 
@@ -21,7 +22,7 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
         <ol class="toc-links" data-toc-scroll>
           {links.map(({ depth, href, text }) => (
             <li data-depth={depth}>
-              <a href={href} data-astro-reload>
+              <a href={href} lang={lang} data-astro-reload>
                 {text}
               </a>
             </li>
@@ -40,7 +41,9 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
             <h2 id={scope + "-toc-title"} class="toc-heading">
               文章目录
             </h2>
-            <p class="toc-article-title">{title}</p>
+            <p class="toc-article-title" lang={lang}>
+              {title}
+            </p>
           </div>
           <IconButton label="关闭目录">
             <X aria-hidden="true" />
@@ -51,7 +54,7 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
             <ol class="toc-links">
               {links.map(({ depth, href, text }) => (
                 <li data-depth={depth}>
-                  <a href={href} data-astro-reload>
+                  <a href={href} lang={lang} data-astro-reload>
                     {text}
                   </a>
                 </li>

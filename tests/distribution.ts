@@ -79,7 +79,8 @@ try {
     "src/content/posts/nested/mine/index.md": '---\ntitle: "我的文章"\ndate: 2026-01-01\n---\n\n$\\ce{H2O}$ [附件](attachment.txt)\n',
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
     "src/content/notes/2026-01/001.md":
-      noteBody + '\n<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16"><image xlink:href="./extra.svg" width="16" height="16"/></svg>\n',
+      noteBody.replace("date: 2026-01-01", "date: 2026-01-01\nlang: en\ntitle: An English note") +
+      '\n<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16"><image xlink:href="./extra.svg" width="16" height="16"/></svg>\n',
     "src/content/notes/2026-01/002.md": noteBody,
     "src/content/notes/2026-01/extra.svg": svg
   }
@@ -106,6 +107,13 @@ try {
   const notes = await output("notes/index.html")
   for (const id of ["001", "002"]) assert.ok(notes.includes('href="/my-blog/notes/2026-01/' + id + '/"'))
   const detail = await output("notes/2026-01/001/index.html")
+  assert.match(notes, /<html\b[^>]* lang="zh-CN"/u)
+  assert.match(notes, /<span [^>]*lang="en">An English note<\/span>/u)
+  assert.match(notes, /id="entry-notes_2F2026-01_2F001" class="reading" lang="en"/u)
+  assert.doesNotMatch(notes, /id="entry-notes_2F2026-01_2F002" class="reading" lang=/u)
+  assert.match(detail, /<h1 class="article-title" lang="en">/u)
+  assert.match(await output("notes/index.xml"), /<language>zh-CN<\/language>/u)
+  assert.equal(await output("notes/2026-01/001/index.md"), filesToKeep["src/content/notes/2026-01/001.md"])
   assert.match(detail, /xlink:href="\/my-blog\/notes\/2026-01\/001\/extra\.svg"/u)
   assert.equal(await output("notes/2026-01/001/extra.svg"), svg)
 
