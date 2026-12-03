@@ -34,7 +34,11 @@ test("the ten 404 scenes respond to their main controls", async ({ page }) => {
   await expect(page.locator(".nf-scene").getByRole("status")).toContainText("到家频道")
 
   await page.goto("/404.html?scene=draw-home")
-  await page.getByRole("link", { name: /沿虚线回家/u }).click()
+  const staticHome = page.getByRole("link", { name: "返回首页", exact: true })
+  await staticHome.focus()
+  await expect(staticHome).toBeFocused()
+  await expect(staticHome).toHaveAttribute("href", "/")
+  await page.getByRole("link", { name: /沿虚线回家/u }).press("Enter")
   await expect(page.locator(".nf-scene").getByRole("status")).toHaveText("沿着你画的路，出发啦")
   await page.getByRole("button", { name: "清空路线，重新画" }).click()
   await expect(page.locator(".nf-scene").getByRole("status")).toBeHidden()

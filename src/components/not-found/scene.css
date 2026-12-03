@@ -11,8 +11,16 @@
 .not-found [hidden] {
   display: none !important;
 }
-.not-found:has(.nf-scene) > .nf-fallback {
+.not-found:has(.nf-scene) > .nf-fallback h1 {
   display: none;
+}
+.not-found:has(.nf-scene) > .nf-fallback:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .nf-scene {
   margin: 12px auto 0;
