@@ -94,3 +94,20 @@
   background: color-mix(in srgb, var(--accent) 9%, var(--paper));
   color: var(--accent);
 }
+
+@media (forced-colors: active) {
+  .appearance :is(.icon-button, .palette-option) {
+    border: 1px solid ButtonText;
+  }
+  .appearance :is(.icon-button, .palette-option):focus-visible {
+    outline-color: Highlight;
+  }
+  .palette-toggle::before,
+  .palette-option::before {
+    forced-color-adjust: none;
+    outline: 1px solid ButtonText;
+  }
+  .palette-option[aria-pressed="true"] {
+    border: 3px double ButtonText;
+  }
+}
