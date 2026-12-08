@@ -19,6 +19,7 @@ const date = z
   .refine(validDate, "Use YYYY-MM-DD or an ISO timestamp with a timezone")
 const common = {
   date,
+  tags: z.array(z.string().trim().min(1)).default([]),
   draft: z.boolean().default(false),
   lang: z
     .string()
@@ -38,14 +39,13 @@ const common = {
 }
 const posts = defineCollection({
   loader: glob({ base: "./src/content/posts", pattern: "**/index.md", generateId }),
-  schema: z.object({ ...common, title: z.string().trim().min(1), tags: z.array(z.string().trim().min(1)).default([]), priorityImage: z.boolean().default(false) })
+  schema: z.object({ ...common, title: z.string().trim().min(1), priorityImage: z.boolean().default(false) })
 })
 const notes = defineCollection({
   loader: glob({ base: "./src/content/notes", pattern: "[0-9][0-9][0-9][0-9]-{01,02,03,04,05,06,07,08,09,10,11,12}/[0-9][0-9][0-9].md", generateId }),
   schema: z.object({
     ...common,
     title: z.string().trim().optional(),
-    note_tags: z.array(z.string().trim().min(1)).default([]),
     source: z.union([z.string(), z.array(z.string())]).optional()
   })
 })

@@ -27,10 +27,6 @@ export function entryPath(entry: Entry) {
   return basePath(`${entry.collection}/${entry.id.split("/").map(encodeURIComponent).join("/")}/`)
 }
 
-export function entryTags(entry: Entry): string[] {
-  return entry.collection === "posts" ? entry.data.tags : entry.data.note_tags
-}
-
 export function tagsPath(section: Section, id?: string) {
   const root = section === "posts" ? "tags/" : "notes/tags/"
   return basePath(id ? `${root}${encodeURIComponent(id)}/` : root)
@@ -40,7 +36,7 @@ export function tagsFor<T extends Entry>(entries: readonly T[]) {
   const tags = new Map<string, { label: string; entries: T[] }>()
   for (const entry of entries) {
     const seen = new Set<string>()
-    for (const label of entryTags(entry)) {
+    for (const label of entry.data.tags) {
       const id = tagId(label)
       if (seen.has(id)) continue
       seen.add(id)

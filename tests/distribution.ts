@@ -69,14 +69,14 @@ try {
   const config = await readFile(join(consumer, "astro.config.ts"), "utf8")
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>'
   const noteBody =
-    '---\ndate: 2026-01-01\nnote_tags: [".", "🧪", "!!!", "阅读"]\n---\n\n' +
+    '---\ndate: 2026-01-01\ntags: [".", "🧪", "!!!", "阅读"]\n---\n\n' +
     "A <!-- sidenote:1 -->reference<!-- /sidenote:1 -->.\n\n<!-- sidenote:1\nA sidenote.\n-->\n\n" +
     "![Site logo](/logo.png)\n\n~~~text\n" +
     "code line\n".repeat(16) +
     "~~~\n"
   const filesToKeep = {
     "astro.config.ts": config.replace("我的博客", "我的独立博客").replace('author: "作者"', 'author: "作者", postsPerPage: 0'),
-    "src/content/posts/nested/mine/index.md": '---\ntitle: "我的文章"\ndate: 2026-01-01\n---\n\n$\\ce{H2O}$ [附件](attachment.txt)\n',
+    "src/content/posts/nested/mine/index.md": '---\ntitle: "我的文章"\ndate: 2026-01-01\ntags: [阅读]\n---\n\n$\\ce{H2O}$ [附件](attachment.txt)\n',
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
     "src/content/notes/2026-01/001.md":
       noteBody.replace("date: 2026-01-01", "date: 2026-01-01\nlang: en\ntitle: An English note") +
@@ -112,7 +112,9 @@ try {
   assert.match(notes, /id="entry-notes_2F2026-01_2F001" class="reading" lang="en"/u)
   assert.doesNotMatch(notes, /id="entry-notes_2F2026-01_2F002" class="reading" lang=/u)
   assert.match(detail, /<h1 class="article-title" lang="en">/u)
-  assert.match(await output("notes/index.xml"), /<language>zh-CN<\/language>/u)
+  const notesFeed = await output("notes/index.xml")
+  assert.match(notesFeed, /<language>zh-CN<\/language>/u)
+  assert.equal([...notesFeed.matchAll(/<category>阅读<\/category>/gu)].length, 2)
   assert.equal(await output("notes/2026-01/001/index.md"), filesToKeep["src/content/notes/2026-01/001.md"])
   assert.match(detail, /xlink:href="\/my-blog\/notes\/2026-01\/001\/extra\.svg"/u)
   assert.equal(await output("notes/2026-01/001/extra.svg"), svg)
@@ -123,11 +125,18 @@ try {
   assert.equal(tags.get("!!!"), "notes/tags/!!!/")
   assert.equal(tags.get("阅读"), "notes/tags/" + encodeURIComponent("阅读") + "/")
   assert.equal(new Set(tags.values()).size, 4)
+  const readingTag = encodeURIComponent("阅读")
+  assert.ok(notes.includes('href="/my-blog/notes/tags/' + readingTag + '/"'))
+  assert.ok(detail.includes('href="/my-blog/notes/tags/' + readingTag + '/"'))
+  const blogTag = await output("tags/阅读/index.html")
+  assert.ok(blogTag.includes('href="/my-blog/posts/nested/mine/"'))
+  assert.ok(!blogTag.includes('href="/my-blog/notes/2026-01/'))
   for (const label of [".", "🧪", "!!!", "阅读"]) {
     const url = tags.get(label)
     assert.ok(url, `Missing link for ${label}`)
     const tag = await output(decodeURIComponent(url) + "index.html")
     for (const id of ["001", "002"]) assert.ok(tag.includes('href="/my-blog/notes/2026-01/' + id + '/"'))
+    assert.ok(!tag.includes('href="/my-blog/posts/nested/mine/"'))
     const redirect = await output(decodeURIComponent(url) + "page/1/index.html")
     assert.ok(redirect.includes("/my-blog/" + url), `Wrong redirect for ${label}`)
   }

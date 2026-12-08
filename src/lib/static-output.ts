@@ -2,7 +2,7 @@ import { readFile, realpath, stat } from "node:fs/promises"
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path"
 import { render } from "astro:content"
 import rss from "@astrojs/rss"
-import { entryPath, entryTags, entryTitle, published } from "./content"
+import { entryPath, entryTitle, published } from "./content"
 import type { Entry, Section } from "./content"
 import { basePath } from "./content-format"
 import { isRelativeResource } from "./markdown/resources"
@@ -35,7 +35,7 @@ export async function feed(section: Section, origin: URL) {
         description: entry.data.description || title,
         link: new URL(entryPath(entry), origin).href,
         pubDate: new Date(entry.data.date),
-        categories: entryTags(entry)
+        categories: entry.data.tags
       }
     })
   })

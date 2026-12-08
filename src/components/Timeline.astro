@@ -46,9 +46,9 @@ const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection 
             )}
             <NoteSources source={entry.data.source} />
             <EntryContent entry={entry} rendered={rendered} embedded pageFeatures={pageFeatures} />
-            {entry.data.note_tags.length > 0 && (
+            {entry.data.tags.length > 0 && (
               <div class="note-tags" aria-label="标签">
-                {entry.data.note_tags.map((tag) => (
+                {entry.data.tags.map((tag) => (
                   <a class="tag-link" href={tagsPath("notes", tagId(tag))}>
                     #{tag}
                   </a>
