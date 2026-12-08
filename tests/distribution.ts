@@ -68,6 +68,13 @@ try {
 
   const config = await readFile(join(consumer, "astro.config.ts"), "utf8")
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>'
+  const navigation = [
+    { label: "Notebook", href: "/notes/", section: "/notes/", icon: "src/assets/icons/custom-notebook.svg" },
+    { label: "Notebook feed", href: "/notes/index.xml", icon: "legacy-feed" },
+    { label: "Source", href: "https://example.org/source", icon: "missing" }
+  ]
+  const navigationIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="currentColor"/></svg>'
+  const legacyIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M3 3h14v14H3z" fill="currentColor"/></svg>'
   const noteBody =
     '---\ndate: 2026-01-01\ntags: [".", "🧪", "!!!", "阅读"]\n---\n\n' +
     "A <!-- sidenote:1 -->reference<!-- /sidenote:1 -->.\n\n<!-- sidenote:1\nA sidenote.\n-->\n\n" +
@@ -75,7 +82,13 @@ try {
     "code line\n".repeat(16) +
     "~~~\n"
   const filesToKeep = {
-    "astro.config.ts": config.replace("我的博客", "我的独立博客").replace('author: "作者"', 'author: "作者", postsPerPage: 0'),
+    "astro.config.ts": config
+      .replace("我的博客", "我的独立博客")
+      .replace('author: "作者"', 'author: "作者", postsPerPage: 0, favicon: "favicon.svg"')
+      .replace(/navigation: \[[\s\S]*?\n      \],/u, "navigation: " + JSON.stringify(navigation) + ","),
+    "src/assets/icons/custom-notebook.svg": navigationIcon,
+    "assets/icons/legacy-feed.svg": legacyIcon,
+    "public/favicon.svg": svg,
     "src/content/posts/nested/mine/index.md": '---\ntitle: "我的文章"\ndate: 2026-01-01\ntags: [阅读]\n---\n\n$\\ce{H2O}$ [附件](attachment.txt)\n',
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
     "src/content/notes/2026-01/001.md":
@@ -100,6 +113,8 @@ try {
   for (const [path, contents] of Object.entries(filesToKeep)) assert.deepEqual(await readFile(join(consumer, path)), Buffer.from(contents), path)
   const article = await output("posts/nested/mine/index.html")
   assert.match(await output("index.html"), /我的独立博客/u)
+  assert.match(article, /href="\/my-blog\/favicon\.svg"/u)
+  assert.equal(await output("favicon.svg"), svg)
   assert.match(article, /我的文章/u)
   assert.match(article, /class="katex"/u)
   assert.match(article, /href="\/my-blog\/posts\/nested\/mine\/attachment\.txt"/u)
@@ -107,6 +122,14 @@ try {
   const notes = await output("notes/index.html")
   for (const id of ["001", "002"]) assert.ok(notes.includes('href="/my-blog/notes/2026-01/' + id + '/"'))
   const detail = await output("notes/2026-01/001/index.html")
+  const detailNavigation = [...detail.matchAll(/<nav\b[^>]*aria-label="Primary navigation"[^>]*>([\s\S]*?)<\/nav>/gu)]
+  assert.equal(detailNavigation.length, 2)
+  for (const [, menu] of detailNavigation) {
+    assert.match(menu, /href="\/my-blog\/notes\/"[^>]*aria-current="location"[^>]*>[\s\S]*?Notebook/u)
+    assert.ok(menu.includes(navigationIcon))
+    assert.ok(menu.includes(legacyIcon))
+    assert.match(menu, /href="https:\/\/example\.org\/source"[^>]*>\s*Source\s*<\/a>/u)
+  }
   assert.match(notes, /<html\b[^>]* lang="zh-CN"/u)
   assert.match(notes, /<span [^>]*lang="en">An English note<\/span>/u)
   assert.match(notes, /id="entry-notes_2F2026-01_2F001" class="reading" lang="en"/u)
@@ -144,7 +167,7 @@ try {
   for (const feature of ["sidenotes", "code-folds", "images"]) {
     assert.equal(inlineScripts.filter((script) => script.includes("[data-has-" + feature + "]")).length, 1, feature)
   }
-  assert.match(await output("404.html"), /href="\/my-blog\/logo\.png"/u)
+  assert.match(await output("404.html"), /href="\/my-blog\/favicon\.svg"/u)
   assert.match(await output("sitemap.xml"), /https:\/\/example\.com\/my-blog\/posts\/nested\/mine\//u)
   assert.deepEqual(await readdir(join(consumer, "dist/posts")), ["nested"])
   console.log("Theme installed and updated from main without tags. Root and subpath builds passed.")

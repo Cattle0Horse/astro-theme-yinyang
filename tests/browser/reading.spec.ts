@@ -800,7 +800,7 @@ test("short display math leaves room for the copy button focus ring", async ({ p
 test("formula copy stays centered after returning by link or browser history", async ({ context, page }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/posts/math-demo/")
-  const blog = page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "Blog" })
+  const blog = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Blog" })
   const source = "\\sqrt{2} \\approx 1.414 \\qquad \\sqrt[3]{27} = 3"
   const formula = page.locator(".katex-display").filter({ has: page.locator("annotation").filter({ hasText: source }) })
 

@@ -20,12 +20,16 @@ const { initial, palettes } = Astro.props
   <span id="appearance-mode-description" hidden>
     切换为浅色
   </span>
-  <IconButton label="选择主题色" className="palette-toggle" popoverTarget="palette-menu" disabled />
-  <div id="palette-menu" class="appearance-menu palette-menu" role="group" aria-label="主题色" popover="auto">
-    {palettes.map(({ id, name }) => (
-      <button class="palette-option" type="button" data-swatch={id} data-tooltip={name} aria-label={name} aria-pressed={initial.palette === id ? "true" : "false"}></button>
-    ))}
-  </div>
+  {palettes.length > 0 && (
+    <>
+      <IconButton label="选择主题色" className="palette-toggle" popoverTarget="palette-menu" disabled />
+      <div id="palette-menu" class="appearance-menu palette-menu" role="group" aria-label="主题色" popover="auto">
+        {palettes.map(({ id, name }) => (
+          <button class="palette-option" type="button" data-swatch={id} data-tooltip={name} aria-label={name} aria-pressed={initial.palette === id ? "true" : "false"}></button>
+        ))}
+      </div>
+    </>
+  )}
   <IconButton label="调整字号" popoverTarget="font-menu" disabled>
     <ALargeSmall aria-hidden="true" />
   </IconButton>

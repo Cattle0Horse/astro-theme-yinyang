@@ -1,9 +1,12 @@
 ---
 import SiteLayout from "../layouts/SiteLayout.astro"
 import NotFound from "../components/not-found/NotFound"
+import { resolveScenes } from "../components/not-found/catalog"
 import sceneStyles from "../components/not-found/scene.css?inline"
 import { basePath } from "../lib/content-format"
 import { site } from "../site.config"
+
+const enabled = resolveScenes(site.notFound?.available)
 ---
 
 <SiteLayout title="页面未找到" notFound>
@@ -20,6 +23,6 @@ import { site } from "../site.config"
         </a>
       </div>
     </div>
-    <NotFound home={basePath("")} articles={basePath("404-articles.json")} enabled={site.notFound.available} client:load />
+    {enabled.length > 0 && <NotFound home={basePath("")} articles={basePath("404-articles.json")} {enabled} client:load />}
   </section>
 </SiteLayout>

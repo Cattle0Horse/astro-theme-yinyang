@@ -144,7 +144,7 @@ test("untitled Notes share the date only and unrelated pages use the regular tra
 test("short and long navigation underlines sweep at the same speed", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/")
-  const navigation = page.getByRole("navigation", { name: "主导航" })
+  const navigation = page.getByRole("navigation", { name: "Primary navigation" })
   const speeds: number[] = []
 
   for (const name of ["Blog", "Notes"]) {
@@ -174,7 +174,7 @@ test("short and long navigation underlines sweep at the same speed", async ({ pa
 test("desktop navigation keeps the hovered underline through the page swap", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/")
-  const navigation = page.getByRole("navigation", { name: "主导航" })
+  const navigation = page.getByRole("navigation", { name: "Primary navigation" })
   const notes = navigation.getByRole("link", { name: "Notes" })
   await notes.hover()
   await expect(notes).toHaveCSS("--link-underline-end", "100%")
@@ -228,7 +228,7 @@ test("repeated Notes navigation loads once and reselecting Notes returns to the 
     await route.continue()
   })
   await page.goto("/")
-  const notes = page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "Notes" })
+  const notes = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Notes" })
   try {
     await notes.click()
     await expect(page.getByRole("status").filter({ hasText: "正在加载" })).toBeVisible()
@@ -254,9 +254,9 @@ test("reselecting Notes from the mobile menu clears the fragment and restores me
   await page.setViewportSize({ width: 375, height: 750 })
   await page.goto("/notes/#main")
   const historyLength = await page.evaluate(() => history.length)
-  const trigger = page.getByLabel("Notes · 主导航")
+  const trigger = page.getByLabel("Notes · Primary navigation")
   await trigger.press("Enter")
-  const notes = page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "Notes" })
+  const notes = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Notes" })
   await notes.press("Enter")
   await expect(page).toHaveURL(/\/notes\/$/u)
   await expect(notes).toBeHidden()
@@ -296,7 +296,7 @@ test("reselecting the current page cancels a slow navigation without remounting 
   try {
     await page.locator('a[href="/notes/2026-11/001/"]').first().click()
     await expect(loading).toBeVisible()
-    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "Notes" }).click()
+    await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Notes" }).click()
     await expect(loading).toBeHidden()
   } finally {
     release()

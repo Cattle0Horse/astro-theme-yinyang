@@ -17,9 +17,13 @@ function isSceneName(name: unknown): name is SceneName {
   return typeof name === "string" && Object.hasOwn(scenes, name)
 }
 
-export function selectScene(enabled: readonly string[], mobile: boolean, requested: string | null, random = Math.random) {
-  const configured = [...new Set(enabled.map((name) => name.toLowerCase()).filter(isSceneName))]
-  const candidates = (configured.length ? configured : Object.keys(scenes).filter(isSceneName)).filter((name) => !mobile || scenes[name].mobile)
+export function resolveScenes(available: readonly string[] | undefined) {
+  if (available === undefined) return Object.keys(scenes).filter(isSceneName)
+  return [...new Set(available.map((name) => name.toLowerCase()).filter(isSceneName))]
+}
+
+export function selectScene(enabled: readonly SceneName[], mobile: boolean, requested: string | null, random = Math.random) {
+  const candidates = enabled.filter((name) => !mobile || scenes[name].mobile)
   if (requested !== null) return isSceneName(requested) && candidates.includes(requested) ? requested : undefined
   return candidates[Math.floor(random() * candidates.length)]
 }

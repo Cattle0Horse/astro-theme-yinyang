@@ -13,7 +13,7 @@ import { remarkTableSource } from "./lib/markdown/tables.ts"
 import { inlineReading } from "./lib/inline-reading.ts"
 import type { ThemeOptions } from "./site.config.ts"
 
-export type { ThemeOptions } from "./site.config.ts"
+export type { NavigationItem, ThemeOptions } from "./site.config.ts"
 
 const routes = {
   "/": "index.astro",

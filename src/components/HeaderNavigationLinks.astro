@@ -1,0 +1,16 @@
+---
+import type { NavigationLink } from "./header-navigation"
+
+interface Props {
+  links: readonly NavigationLink[]
+}
+
+const { links } = Astro.props
+---
+
+{links.map(({ href, label, icon: Icon, current }) => (
+  <a href={href} class="header-link" aria-current={current}>
+    {typeof Icon === "string" ? <span class="header-link-icon" aria-hidden="true" set:html={Icon} /> : Icon && <Icon aria-hidden="true" />}
+    {label}
+  </a>
+))}

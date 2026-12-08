@@ -1,11 +1,11 @@
 import { Component, useEffect, useState, type ComponentType, type ReactNode } from "react"
-import { scenes, selectScene } from "./catalog"
+import { scenes, selectScene, type SceneName } from "./catalog"
 import type { ArticleLink, SceneProps } from "./Scene"
 
 interface Props {
   home: string
   articles: string
-  enabled: readonly string[]
+  enabled: readonly SceneName[]
 }
 
 interface LoadedScene {

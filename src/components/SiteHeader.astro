@@ -1,8 +1,10 @@
 ---
 import Appearance from "./Appearance.astro"
+import HeaderNavigationLinks from "./HeaderNavigationLinks.astro"
+import { resolveHeaderNavigation } from "./header-navigation"
 import { site } from "../site.config"
 import { basePath } from "../lib/content-format"
-import { ChevronDown, House, NotebookPen, Rss, Tags } from "lucide-react"
+import { ChevronDown } from "lucide-react"
 import type { Appearance as Preference } from "../lib/appearance"
 
 interface Props {
@@ -10,17 +12,8 @@ interface Props {
 }
 
 const { initial } = Astro.props
-const pathname = Astro.url.pathname.replace(/\/$/u, "")
-const links = [
-  { href: basePath(""), section: basePath("posts/"), label: "Blog", icon: House },
-  { href: basePath("notes/"), section: basePath("notes/"), label: "Notes", icon: NotebookPen },
-  { href: basePath("tags/"), section: basePath("tags/"), label: "标签", icon: Tags },
-  { href: basePath("index.xml"), label: "RSS", icon: Rss }
-].map((link) => ({
-  ...link,
-  current: pathname === link.href.replace(/\/$/u, "") ? ("page" as const) : link.section && Astro.url.pathname.startsWith(link.section) ? ("location" as const) : undefined
-}))
-const currentLabel = links.find(({ current }) => current)?.label ?? "导航"
+const { links, currentLabel } = resolveHeaderNavigation(site.navigation, Astro.url)
+const navigationLabel = "Primary navigation"
 ---
 
 <header class="site-header shell">
@@ -29,29 +22,23 @@ const currentLabel = links.find(({ current }) => current)?.label ?? "导航"
   </a>
   <p class="site-description">{site.description}</p>
   <div class="header-row flex items-center justify-between">
-    <Appearance initial={initial} palettes={site.palettes} />
-    <nav aria-label="主导航" class="header-desktop flex shrink-0 flex-wrap justify-end" transition:persist="desktop-navigation">
-      {links.map(({ href, label, icon: Icon, current }) => (
-        <a href={href} class="header-link" aria-current={current}>
-          <Icon aria-hidden="true" />
-          {label}
-        </a>
-      ))}
-    </nav>
-    <details class="header-menu">
-      <summary class="header-menu-toggle" aria-label={currentLabel + " · 主导航"}>
-        <span>{currentLabel}</span>
-        <ChevronDown aria-hidden="true" />
-      </summary>
-      <nav aria-label="主导航">
-        {links.map(({ href, label, icon: Icon, current }) => (
-          <a href={href} class="header-link" aria-current={current}>
-            <Icon aria-hidden="true" />
-            {label}
-          </a>
-        ))}
+    <Appearance initial={initial} palettes={site.allowPaletteChoice ? site.palettes : []} />
+    {links.length > 0 && (
+      <nav aria-label={navigationLabel} class="header-desktop flex min-w-0 flex-wrap justify-end" transition:persist="desktop-navigation">
+        <HeaderNavigationLinks {links} />
       </nav>
-    </details>
+    )}
+    {links.length > 0 && (
+      <details class="header-menu">
+        <summary class="header-menu-toggle" aria-label={currentLabel + " · " + navigationLabel}>
+          <span>{currentLabel}</span>
+          <ChevronDown aria-hidden="true" />
+        </summary>
+        <nav aria-label={navigationLabel}>
+          <HeaderNavigationLinks {links} />
+        </nav>
+      </details>
+    )}
   </div>
 </header>
 
@@ -61,13 +48,10 @@ const currentLabel = links.find(({ current }) => current)?.label ?? "导航"
 
   document.addEventListener("astro:before-swap", (event) => {
     const { newDocument } = event as TransitionBeforeSwapEvent
-    const incoming = newDocument.querySelector(".header-desktop")
-    if (!incoming) return
-    const current = incoming.querySelector("a[aria-current]")
-    const currentHref = current?.getAttribute("href")
-    const currentState = current?.getAttribute("aria-current")
-    for (const link of document.querySelectorAll(".header-desktop a")) {
-      if (currentState && link.getAttribute("href") === currentHref) link.setAttribute("aria-current", currentState)
+    const incoming = newDocument.querySelectorAll(".header-desktop a")
+    for (const [index, link] of document.querySelectorAll(".header-desktop a").entries()) {
+      const current = incoming[index]?.getAttribute("aria-current")
+      if (current) link.setAttribute("aria-current", current)
       else link.removeAttribute("aria-current")
     }
   })

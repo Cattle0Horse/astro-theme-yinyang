@@ -14,6 +14,30 @@ pnpm dev
 
 在 `astro.config.ts` 的 `yinyang()` 中设置标题、描述和作者。
 
+### 导航
+
+默认导航为 Blog、Notes、Tags 和 RSS。设置 `navigation` 后，桌面页头和手机菜单按数组顺序显示自定义链接。`navigation: []` 会隐藏导航。
+
+```ts
+yinyang({
+  navigation: [
+    { label: "Blog", href: "/", icon: "home", section: "/posts/" },
+    { label: "Notes", href: "/notes/", icon: "src/assets/icons/notebook.svg", section: "/notes/" },
+    { label: "Projects", href: "https://example.com/projects", icon: "link" }
+  ]
+})
+```
+
+站内 `href` 以 `/` 开头，构建时自动加上 Astro 的 `base`。外链使用完整的 HTTP 或 HTTPS URL。`section` 可选，用于高亮对应栏目。精确匹配优先，其次选最具体的栏目。
+
+`icon` 可用内置名称 `home`、`notes`、`tags`、`rss`、`link`、`file`、`tag` 和 `image`。自定义 SVG 放到 `src/assets/icons/`，可填写 `notebook` 或 `src/assets/icons/notebook.svg`。从 Hugo 迁移的站点也可沿用根目录的 `assets/icons/`。按名称查找时，优先使用 `src/assets/icons/`，其次是 `assets/icons/`，最后是主题内置图标。图标在构建期内联，使用 `currentColor` 可跟随文字颜色。省略 `icon` 或找不到对应图标时显示文字链接。
+
+### 404 场景与配色
+
+- `notFound.available` 选择 404 场景。省略时启用全部场景，设为 `[]` 时只显示静态 404。可用场景有 `sleep`、`black-hole`、`flashlight`、`receipt`、`constellation`、`puzzle`、`terminal`、`channel`、`cat` 和 `draw-home`。`flashlight`、`constellation` 和 `terminal` 仅在宽屏显示。无效的名称会被忽略，当前设备没有可用场景时显示静态 404。
+- `colorScheme.available` 按顺序选择 `indigo`、`violet`、`teal`、`amber`、`rose` 和 `graphite` 中的配色。空数组使用全部配色。`colorScheme.default` 指定默认配色，缺省为靛蓝。默认配色不在可用列表时使用列表的第一项。
+- `colorScheme.allowUserChoice` 默认为 `true`。设为 `false` 后隐藏配色选择并固定为站点默认配色。
+
 ## 主题仓库开发
 
 使用 Node 24 和 pnpm。
