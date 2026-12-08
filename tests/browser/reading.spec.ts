@@ -681,7 +681,7 @@ test("long mobile sidenotes scroll inside a centered window without moving the a
   await expect(trigger).toBeFocused()
 })
 
-test("chemistry arrows, fraction bars, and root indices render with the KaTeX stylesheet", async ({ page }) => {
+test("KaTeX renders inline powers, chemistry arrows, fractions, and root indices", async ({ page }) => {
   const hasKatexFont = () => page.evaluate(() => Array.from(document.fonts).some(({ family }) => family === "KaTeX_Main"))
   await page.goto("/")
   await expect.poll(hasKatexFont).toBe(false)
@@ -691,6 +691,14 @@ test("chemistry arrows, fraction bars, and root indices render with the KaTeX st
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     const formulas = page.locator(".katex")
+    const power = formulas.filter({ has: page.locator("annotation").filter({ hasText: /^a\^2 \+ b\^2 = c\^2$/u }) })
+    await expect(power).toBeVisible()
+    const tallestPowerSegment = await power.locator(".katex-html > .base").evaluateAll((segments) => {
+      return Math.max(...segments.map((segment) => segment.getBoundingClientRect().height / parseFloat(getComputedStyle(segment).fontSize)))
+    })
+    expect(tallestPowerSegment).toBeGreaterThan(0)
+    expect(tallestPowerSegment).toBeLessThan(1.6)
+
     const chemistry = formulas.filter({ has: page.locator("annotation").filter({ hasText: /^\\ce\{/u }) })
     await expect(chemistry).toHaveCount(2)
     for (const reaction of await chemistry.all()) {
@@ -1802,10 +1810,12 @@ test("scrolls a narrow wide table using the keyboard before reaching its copy bu
 
 test("reflows long inline math at 200 percent text size on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 })
-  await page.goto("/posts/csapp/2-representation-and-processing-of-information/")
-  await page.addStyleTag({ content: "html { font-size: 200% !important }" })
-  await expect(page.locator(".reading .katex").first()).toBeVisible()
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  for (const path of ["/posts/math-demo/", "/posts/csapp/2-representation-and-processing-of-information/"]) {
+    await page.goto(path)
+    await page.addStyleTag({ content: "html { font-size: 200% !important }" })
+    await expect(page.locator(".reading .katex").first()).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  }
 })
 
 test("reveals a browser text match below the visible lines of folded code", async ({ page }) => {

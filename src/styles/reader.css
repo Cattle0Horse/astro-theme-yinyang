@@ -241,6 +241,8 @@
   user-select: all;
 }
 .reading .katex:not(.katex-display .katex) .base {
+  /* Let a formula segment use its natural width before wrapping. */
+  width: auto;
   white-space: normal;
 }
 .reading :is(.katex-mathml, .math-actions) {
