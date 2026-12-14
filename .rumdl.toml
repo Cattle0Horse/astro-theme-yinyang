@@ -1,0 +1,3 @@
+[MD057]
+absolute-links = "relative_to_roots"
+roots = ["src/assets"]
