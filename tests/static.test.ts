@@ -46,6 +46,7 @@ test("renders nested content, original Markdown and the referenced source image"
   assert.match(html, /data-footnote-ref/u)
   assert.ok(html.includes(base + "/_astro/"))
   assert.ok(source.includes("<!-- sidenote:1 -->**阅读**"))
+  assert.ok(source.includes(":::sidenote{#1}"))
   assert.ok(source.includes("./附件/阅读背景.png"))
   assert.ok(source.startsWith("---"))
   assert.ok(body.startsWith("##"))
@@ -96,7 +97,12 @@ test("keeps Blog and Notes feeds separate and scopes repeated Notes IDs", async 
 
 test("sidenotes and body share a numbered footnote list in each published entry", async () => {
   for (const path of ["posts/sidenote-demo/", "notes/2026-11/003/", "notes/"]) {
-    const page = fromHtml(await file(path + "index.html"))
+    const html = await file(path + "index.html")
+    if (path.startsWith("notes/")) {
+      assert.match(html, /data-sidenote="图文"/u)
+      assert.match(html, /data-sidenote-refs="图文"/u)
+    }
+    const page = fromHtml(html)
     let checked = false
     visit(page, "element", (reading) => {
       if (!Array.isArray(reading.properties.className) || !reading.properties.className.includes("reading")) return

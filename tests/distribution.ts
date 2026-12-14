@@ -77,7 +77,7 @@ try {
   const legacyIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M3 3h14v14H3z" fill="currentColor"/></svg>'
   const noteBody =
     '---\ndate: 2026-01-01\ntags: [".", "🧪", "!!!", "阅读"]\n---\n\n' +
-    "A <!-- sidenote:1 -->reference<!-- /sidenote:1 -->.\n\n<!-- sidenote:1\nA sidenote.\n-->\n\n" +
+    ":::sidenote{#note2}\nA sidenote.\n:::\n\nA <!-- sidenote:note2 -->reference<!-- /sidenote:note2 -->.\n\n" +
     "![Site logo](/logo.png)\n\n~~~text\n" +
     "code line\n".repeat(16) +
     "~~~\n"
