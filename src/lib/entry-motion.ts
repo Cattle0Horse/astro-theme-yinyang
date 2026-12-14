@@ -2,7 +2,88 @@ import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from
 
 const partNames = ["title", "time"] as const
 const root = document.documentElement
+const sharedPart = "[data-entry-part], [data-entry-tag-heading]"
 let cleanupShared: (() => void) | undefined
+
+interface EntryMotion {
+  position: number[]
+  velocity: number[]
+}
+
+function geometry(transform: string, width: string, height: string) {
+  const matrix = new DOMMatrixReadOnly(transform === "none" ? undefined : transform)
+  return [matrix.e, matrix.f, parseFloat(width), parseFloat(height)]
+}
+
+function groupEffect(name: string) {
+  const pseudo = `::view-transition-group(${name})`
+  return document
+    .getAnimations()
+    .map(({ effect }) => effect)
+    .find((effect): effect is KeyframeEffect => effect instanceof KeyframeEffect && effect.pseudoElement === pseudo)
+}
+
+function keyframeGeometry(frame: ComputedKeyframe | undefined) {
+  if (!frame) return
+  const { transform, width, height } = frame
+  if (typeof transform === "string" && typeof width === "string" && typeof height === "string") return geometry(transform, width, height)
+}
+
+function easingSlope(easing: string, progress: number) {
+  const match = /^cubic-bezier\(([^)]+)\)$/u.exec(easing)
+  if (!match) return 1
+  const [x1, y1, x2, y2] = match[1].split(",").map(Number)
+  let low = 0
+  let high = 1
+  for (let i = 0; i < 16; i++) {
+    const t = (low + high) / 2
+    const x = 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t ** 2 * (1 - t) + t ** 3
+    if (x < progress) low = t
+    else high = t
+  }
+  const t = (low + high) / 2
+  const slope = (p1: number, p2: number) => 3 * (p1 * (1 - t) ** 2 + 2 * (p2 - p1) * t * (1 - t) + (1 - p2) * t ** 2)
+  return slope(y1, y2) / slope(x1, x2)
+}
+
+function sampleEntryMotion(name: string): EntryMotion | undefined {
+  const effect = groupEffect(name)
+  if (!effect) return
+  const style = getComputedStyle(root, `::view-transition-group(${name})`)
+  const position = geometry(style.transform, style.width, style.height)
+  if (!position.every(Number.isFinite)) return
+
+  const { progress, activeDuration } = effect.getComputedTiming()
+  const frames = effect.getKeyframes()
+  const start = keyframeGeometry(frames[0])
+  const end = keyframeGeometry(frames.at(-1))
+  const rate =
+    frames.length === 2 && typeof progress === "number" && typeof activeDuration === "number" && activeDuration > 0 ? easingSlope(frames[0].easing, progress) / activeDuration : 0
+  return { position, velocity: start && end ? end.map((value, axis) => (value - start[axis]) * rate) : [0, 0, 0, 0] }
+}
+
+function continueEntryMotion(name: string, motion: EntryMotion) {
+  const effect = groupEffect(name)
+  if (!effect) return
+  const frames = effect.getKeyframes()
+  const destination = keyframeGeometry(frames.at(-1))
+  const { activeDuration } = effect.getComputedTiming()
+  if (!destination || typeof activeDuration !== "number") return
+  // Keep the incoming velocity at the join and dissipate it as the path turns.
+  effect.setKeyframes(
+    Array.from({ length: 31 }, (_, index) => {
+      const t = index / 30
+      const blend = t * t * (3 - 2 * t)
+      const carry = 55 * -Math.expm1((-t * activeDuration) / 55) * (1 - blend)
+      const [x, y, width, height] = motion.position.map((value, axis) => value + (destination[axis] - value) * blend + motion.velocity[axis] * carry)
+      return { transform: `translate(${x}px, ${y}px)`, width: Math.max(1, width) + "px", height: Math.max(1, height) + "px" }
+    })
+  )
+}
+
+export function entryTagLink(target: EventTarget | null | undefined) {
+  return target instanceof Element ? target.closest<HTMLAnchorElement>("[data-entry-detail] a.tag-link") : null
+}
 
 function visibleBounds(element: HTMLElement) {
   const rect = element.getBoundingClientRect()
@@ -37,15 +118,19 @@ function prepareOutgoingContent(signal: AbortSignal) {
   document.addEventListener("astro:after-swap", cleanup, { once: true })
 }
 
-function prepareEntryTransition({ newDocument, signal }: TransitionBeforePreparationEvent) {
+function prepareEntryTransition({ newDocument, signal }: TransitionBeforePreparationEvent, sourceTag: HTMLAnchorElement | null) {
   const pair = entryPair(document, newDocument)
-  if (!pair) return
-  const parts = partNames.flatMap((part) => {
-    const from = pair.from.querySelector<HTMLElement>('[data-entry-part="' + part + '"]')
-    const to = pair.to.querySelector<HTMLElement>('[data-entry-part="' + part + '"]')
+  const tagHeading = sourceTag && newDocument.querySelector<HTMLElement>("[data-entry-tag-heading]")
+  const parts = (tagHeading ? [...partNames, "tag"] : partNames).flatMap((part) => {
+    const selector = '[data-entry-part="' + part + '"]'
+    const from = part === "tag" ? sourceTag : pair?.from.querySelector<HTMLElement>(selector)
+    const to = part === "tag" ? tagHeading : pair?.to.querySelector<HTMLElement>(selector)
+    const name = "entry-" + part
+    const motion = tagHeading && part !== "tag" ? sampleEntryMotion(name) : undefined
     const before = from && visibleBounds(from)
-    return from && to && before ? [{ from, to, before, name: "entry-" + part }] : []
+    return from && to && before ? [{ from, to, before, name, motion }] : []
   })
+  cancelSharedEntryMotion()
   if (!parts.length) return
 
   const cleanup = () => {
@@ -66,20 +151,29 @@ function prepareEntryTransition({ newDocument, signal }: TransitionBeforePrepara
     "astro:before-swap",
     (event) => {
       const { viewTransition } = event as TransitionBeforeSwapEvent
+      signal.removeEventListener("abort", cleanup)
       // Astro restores the destination scroll position before capturing its snapshot.
       document.addEventListener(
         "astro:after-swap",
         () => {
           let distance = 0
-          for (const { to, before, name } of parts) {
+          for (const { to, before, name, motion } of parts) {
             const after = visibleBounds(to)
             if (!after) continue
             to.style.viewTransitionName = name
-            distance = Math.max(distance, Math.hypot(after.left - before.left, after.top - before.top))
+            distance = Math.max(distance, Math.hypot(after.left - (motion?.position[0] ?? before.left), after.top - (motion?.position[1] ?? before.top)))
           }
           root.style.setProperty("--entry-transition-duration", Math.min(420, Math.round(180 + distance * 0.8)) + "ms")
         },
         { once: true, signal }
+      )
+      void viewTransition.ready.then(
+        () => {
+          for (const { name, motion, to } of parts) {
+            if (motion && to.style.viewTransitionName === name) continueEntryMotion(name, motion)
+          }
+        },
+        () => {}
       )
       void viewTransition.finished.then(cleanup, cleanup)
     },
@@ -94,7 +188,7 @@ export function animateEntrance() {
   const animations: Animation[] = []
   for (const element of candidates) {
     if (!visibleBounds(element) || element.closest("[hidden]")) continue
-    if (element.matches("[data-entry-part]") || [...element.querySelectorAll<HTMLElement>("[data-entry-part]")].some((part) => part.style.viewTransitionName)) continue
+    if (element.matches(sharedPart) || [...element.querySelectorAll<HTMLElement>(sharedPart)].some((part) => part.style.viewTransitionName)) continue
     const delay = 80 + Math.min(animations.length * 45, 240)
     animations.push(
       element.animate(
@@ -148,9 +242,9 @@ export function animateEntrance() {
   return animations
 }
 
-export function prepareEntryMotion(preparation: TransitionBeforePreparationEvent) {
+export function prepareEntryMotion(preparation: TransitionBeforePreparationEvent, sourceTag: HTMLAnchorElement | null) {
   prepareOutgoingContent(preparation.signal)
-  if (!preparation.to.hash) prepareEntryTransition(preparation)
+  if (!preparation.to.hash) prepareEntryTransition(preparation, sourceTag)
 }
 
 export function cancelSharedEntryMotion() {

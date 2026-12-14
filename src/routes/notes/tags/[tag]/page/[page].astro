@@ -12,4 +12,4 @@ const root = tagsPath("notes", Astro.params.tag)
 if (page.currentPage === 1) return Astro.redirect(root, 301)
 ---
 
-<NoteListing title={"#" + label} entries={page.data} root={root} current={page.currentPage} total={page.lastPage} />
+<NoteListing title={"#" + label} tagged entries={page.data} root={root} current={page.currentPage} total={page.lastPage} />

@@ -56,43 +56,70 @@ async function pauseNextEntrance(page: Page) {
 
 test.describe("touch-capable navigation", () => {
   test.use({ hasTouch: true })
-  test("pointer clicks on entering content neither skip the animation nor follow its tag link", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto("/")
-    await pauseNextEntrance(page)
-    await page.getByRole("link", { name: "阅读与记录之间" }).click()
-    await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "title time")
+  for (const input of ["mouse", "touch", "keyboard"] as const) {
+    test(`a ${input} tag activation continues the moving title and date into the tag page`, async ({ page }) => {
+      await page.setViewportSize(input === "touch" ? { width: 390, height: 800 } : { width: 1440, height: 900 })
+      await page.goto("/")
+      await page.evaluate(() => {
+        const names = ["entry-title", "entry-time"]
+        document.addEventListener("astro:before-swap", (event) => {
+          const { viewTransition, to } = event as TransitionBeforeSwapEvent
+          if (!/\/(posts|tags)\//u.test(to.pathname)) return
+          const opening = to.pathname.startsWith("/posts/")
+          void viewTransition.ready.then(
+            () => {
+              const effects = names.map((name) => {
+                const pseudo = "::view-transition-group(" + name + ")"
+                const animation = document.getAnimations().find(({ effect }) => effect instanceof KeyframeEffect && effect.pseudoElement === pseudo)!
+                animation.pause()
+                animation.currentTime = opening ? Number(animation.effect!.getComputedTiming().activeDuration) * 0.2 : 0
+                return { pseudo, effect: animation.effect as KeyframeEffect }
+              })
+              // Read the target animation after its ready handler has installed the continued path.
+              queueMicrotask(() => {
+                const root = document.documentElement
+                const geometry = effects.map(({ pseudo, effect }) => {
+                  const { transform, width, height } = getComputedStyle(root, pseudo)
+                  const { e, f } = new DOMMatrixReadOnly(transform)
+                  const frames = effect.getKeyframes()
+                  const first = new DOMMatrixReadOnly(String(frames[0].transform))
+                  const next = new DOMMatrixReadOnly(String(frames[1].transform))
+                  return { x: e, y: f, width: parseFloat(width), height: parseFloat(height), dx: next.e - first.e, dy: next.f - first.f }
+                })
+                document.body.dataset.entryGeometry = JSON.stringify(geometry)
+                if (!opening) document.body.dataset.tagShared = String(getComputedStyle(root, "::view-transition-new(entry-tag)").animationName !== "none")
+              })
+            },
+            () => {}
+          )
+        })
+      })
 
-    const article = /\/posts\/reading\/markdown\/$/u
-    const tag = page.getByRole("link", { name: "#Markdown" })
-    await tag.evaluate((link) => link.addEventListener("click", () => link.setAttribute("data-clicked", "")))
-    const { x, y, width, height } = (await tag.boundingBox())!
-    await page.mouse.dblclick(x + width / 2, y + height / 2)
-    await page.touchscreen.tap(x + width / 2, y + height / 2)
-    await expect(page).toHaveURL(article)
-    expect(
-      await page.evaluate(() =>
-        document.getAnimations().some((animation) => animation.playState === "paused" && (animation.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition"))
-      )
-    ).toBe(true)
+      await page.getByRole("link", { name: "阅读与记录之间" }).click()
+      const body = page.locator("body")
+      await expect(body).toHaveAttribute("data-entry-geometry", /.+/u)
+      const readGeometry = async () => JSON.parse((await body.getAttribute("data-entry-geometry"))!) as Array<Record<"x" | "y" | "width" | "height" | "dx" | "dy", number>>
+      const incoming = await readGeometry()
+      const tag = page.getByRole("link", { name: "#Markdown" })
+      const { x, y, width, height } = (await tag.boundingBox())!
+      if (input === "mouse") await page.mouse.click(x + width / 2, y + height / 2)
+      else if (input === "touch") await page.touchscreen.tap(x + width / 2, y + height / 2)
+      else await tag.press("Enter")
 
-    // A press that starts before the entrance ends must still be ignored on release.
-    await page.mouse.down()
-    await page.evaluate(async () => {
-      const paused = document.getAnimations().filter((animation) => animation.playState === "paused" && Number.isFinite(animation.effect?.getComputedTiming().endTime))
-      paused.forEach((animation) => animation.finish())
-      await Promise.allSettled(paused.map((animation) => animation.finished))
+      await expect(page).toHaveURL(/\/tags\/markdown\/$/u)
+      await expect(body).toHaveAttribute("data-tag-shared", "true")
+      const outgoing = await readGeometry()
+      for (const [index, from] of incoming.entries()) {
+        const to = outgoing[index]
+        for (const axis of ["x", "y", "width", "height"] as const) expect(Math.abs(to[axis] - from[axis])).toBeLessThan(0.2)
+        expect(from.dx * to.dx + from.dy * to.dy).toBeGreaterThan(0)
+      }
+      await expect(page.getByRole("heading", { name: "#Markdown" })).toBeVisible()
+      await expect(page.getByRole("link", { name: "阅读与记录之间" })).toBeVisible()
+      await page.goBack()
+      await expect(page).toHaveURL(/\/posts\/reading\/markdown\/$/u)
     })
-    await expect(page.getByRole("heading", { name: "阅读与记录之间", exact: true })).toBeVisible()
-    await waitForPageEntrance(page)
-    await page.mouse.up()
-    await expect(tag).not.toHaveAttribute("data-clicked", "")
-    await expect(page).toHaveURL(article)
-    await tag.click()
-    await expect(page).toHaveURL(/\/tags\/markdown\/$/u)
-    await page.goBack()
-    await expect(page).toHaveURL(article)
-  })
+  }
 })
 
 test("the site title and table of contents work before the article entrance ends", async ({ page }) => {

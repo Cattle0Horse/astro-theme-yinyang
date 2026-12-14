@@ -11,4 +11,4 @@ const { label, entries } = Astro.props
 const root = tagsPath("notes", Astro.params.tag)
 ---
 
-<NoteListing title={"#" + label} entries={entries.slice(0, site.postsPerPage)} root={root} total={Math.ceil(entries.length / site.postsPerPage)} />
+<NoteListing title={"#" + label} tagged entries={entries.slice(0, site.postsPerPage)} root={root} total={Math.ceil(entries.length / site.postsPerPage)} />

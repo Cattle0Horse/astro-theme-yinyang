@@ -1,7 +1,8 @@
 #main {
   padding-bottom: 2rem;
 }
-[data-entry-part] {
+[data-entry-part],
+[data-entry-tag-heading] {
   display: inline-block;
   max-width: 100%;
 }
@@ -14,7 +15,8 @@
   pointer-events: none;
 }
 ::view-transition-group(entry-title),
-::view-transition-group(entry-time) {
+::view-transition-group(entry-time),
+::view-transition-group(entry-tag) {
   z-index: 2;
   animation-duration: var(--entry-transition-duration, 300ms);
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
@@ -28,7 +30,9 @@
 ::view-transition-old(entry-title),
 ::view-transition-new(entry-title),
 ::view-transition-old(entry-time),
-::view-transition-new(entry-time) {
+::view-transition-new(entry-time),
+::view-transition-old(entry-tag),
+::view-transition-new(entry-tag) {
   width: 100%;
   height: 100%;
   object-fit: contain;

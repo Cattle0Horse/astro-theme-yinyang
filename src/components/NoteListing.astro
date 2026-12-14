@@ -11,12 +11,13 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 interface Props {
   entries: CollectionEntry<"notes">[]
   title: string
+  tagged?: boolean
   root?: string
   current?: number
   total?: number
 }
 
-const { entries, title, root = basePath("notes/"), current = 1, total = 1 } = Astro.props
+const { entries, title, tagged, root = basePath("notes/"), current = 1, total = 1 } = Astro.props
 const numbered = (page: number) => (page === 1 ? root : root + "page/" + page + "/")
 const notes = await Promise.all(entries.map(async (entry) => ({ entry, rendered: await renderEntry(entry) })))
 const features = new Set<InlineReadingFeature>()
@@ -24,7 +25,7 @@ const features = new Set<InlineReadingFeature>()
 
 <SiteLayout title={title} hasReading={notes.length > 0} hasKatex={notes.some(({ rendered }) => rendered.hasKatex)}>
   <section class="shell">
-    <h1 class="section-title">{title}</h1>
+    <h1 class="section-title">{tagged ? <span data-entry-tag-heading>{title}</span> : title}</h1>
     <ReadingScripts features={features}>
       <Timeline entries={notes} pageFeatures={features} />
     </ReadingScripts>
