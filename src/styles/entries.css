@@ -180,6 +180,10 @@ a.note-source:focus-visible {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+.entry-title-phrases {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .entry-line > .entry-name,
 .note-entry-title > .entry-name {
   display: inline-flex;

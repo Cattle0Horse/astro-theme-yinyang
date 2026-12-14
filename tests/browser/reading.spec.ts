@@ -496,28 +496,52 @@ test("the saved theme and code toolbar are usable while external scripts are del
   expect((await code.boundingBox())!.y - (await toolbar.boundingBox())!.y).toBeCloseTo(codeOffset, 0)
 })
 
-test("appearance and copy icons blend between states", async ({ context, page }) => {
+test("the theme icon morphs and copy feedback blends between states", async ({ context, page }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.emulateMedia({ colorScheme: "light" })
   await page.goto(article)
-  const theme = page.getByRole("button", { name: "明暗模式：跟随系统" })
+  const theme = page.getByRole("button", { name: /^明暗模式/u })
   const copy = page.getByRole("button", { name: "复制正文 Markdown" })
 
-  for (const [button, outgoing, incoming] of [
-    [theme, page.locator('[data-mode-icon="system"]'), page.locator('[data-mode-icon="light"]')],
-    [copy, copy.locator(".copy-idle"), copy.locator(".copy-success")]
-  ] as const) {
-    await expect(outgoing).toHaveCSS("opacity", "1")
-    await outgoing.evaluate((icon) => {
-      icon.addEventListener("transitionrun", (event) => {
-        if (event instanceof TransitionEvent && event.propertyName === "filter") icon.setAttribute("data-test-blur-transition", "")
-      })
+  await theme.click()
+  const icon = page.locator(".appearance-morph-icon path")
+  await expect(icon).toBeVisible()
+  const lightPath = await icon.getAttribute("d")
+  await theme.click()
+  await expect(page.getByRole("button", { name: "明暗模式：深色" })).toBeVisible()
+  await expect(icon).not.toHaveAttribute("d", lightPath!)
+
+  const outgoing = copy.locator(".copy-idle")
+  await expect(outgoing).toHaveCSS("opacity", "1")
+  await outgoing.evaluate((icon) => {
+    icon.addEventListener("transitionrun", (event) => {
+      if (event instanceof TransitionEvent && event.propertyName === "filter") icon.setAttribute("data-test-blur-transition", "")
     })
-    await button.click()
-    await expect(outgoing).toHaveAttribute("data-test-blur-transition", "")
-    await expect(outgoing).toBeHidden()
-    await expect(incoming).toHaveCSS("opacity", "1")
-  }
+  })
+  await copy.click()
+  await expect(outgoing).toHaveAttribute("data-test-blur-transition", "")
+  await expect(outgoing).toBeHidden()
+  await expect(copy.locator(".copy-success")).toHaveCSS("opacity", "1")
+})
+
+test("the responsive image opens its original from the keyboard and returns focus", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(article)
+  const link = page.getByRole("link", { name: "查看原图（YinYang 示例站的页面背景）" })
+  const image = link.locator("img")
+  await link.scrollIntoViewIfNeeded()
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  await expect(image).toHaveAttribute("srcset", /400w,/u)
+  await expect(link).toHaveAttribute("href", /\/posts\/reading\/markdown\/.*\.png$/u)
+  await link.focus()
+  await page.keyboard.press("Enter")
+  const viewer = page.getByRole("dialog", { name: "图片预览" })
+  await expect(viewer).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(viewer).toBeHidden()
+  await expect(link).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(viewer.getByRole("img", { name: "YinYang 示例站的页面背景" })).toHaveAttribute("src", /\/posts\/reading\/markdown\/.*\.png$/u)
 })
 
 test("copy buttons suppress repeat writes and extend their feedback on each click", async ({ page }) => {

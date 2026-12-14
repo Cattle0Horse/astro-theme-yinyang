@@ -1,0 +1,1 @@
+exclude = ['[\\/]posts[\\/]test-image-fail[\\/]attachments[\\/]does-not-exist\.png$']

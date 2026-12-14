@@ -60,6 +60,10 @@ function mountAppearance(appearance: HTMLElement) {
   const swatches = appearance.querySelectorAll<HTMLButtonElement>("button[data-swatch]")
   let drag: SizeDrag | null = null
   let previewLayout: ReturnType<typeof createFontPreviewLayout> | undefined
+  let mode = preferences.read().mode
+  let morph: ReturnType<typeof import("./appearance-icon").mountAppearanceIcon> | undefined
+  let loadingMorph = false
+  let revealing = false
 
   const clearSizeDrag = () => {
     const session = drag
@@ -76,6 +80,10 @@ function mountAppearance(appearance: HTMLElement) {
 
   const sync = () => {
     const current = preferences.read()
+    if (current.mode !== mode) {
+      mode = current.mode
+      if (!revealing) morph?.animate(mode)
+    }
     const index = modes.findIndex(({ id }) => id === current.mode)
     const label = modes[index].label
     modeButton.setAttribute("aria-label", "明暗模式：" + label)
@@ -136,7 +144,21 @@ function mountAppearance(appearance: HTMLElement) {
   }
 
   const switchMode = (event: MouseEvent) => {
-    const index = modes.findIndex(({ id }) => id === preferences.read().mode)
+    if (!morph && !loadingMorph) {
+      loadingMorph = true
+      const previousMode = mode
+      void import("./appearance-icon")
+        .then(({ mountAppearanceIcon }) => {
+          if (signal.aborted) return
+          morph = mountAppearanceIcon(modeButton, previousMode)
+          if (!revealing) morph.animate(mode)
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          loadingMorph = false
+        })
+    }
+    const index = modes.findIndex(({ id }) => id === mode)
     const nextMode = modes[(index + 1) % modes.length]
     const root = document.documentElement
     const resolved = nextMode.id === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : nextMode.id
@@ -151,6 +173,7 @@ function mountAppearance(appearance: HTMLElement) {
       y = bounds.y + bounds.height / 2
     }
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+    revealing = true
     root.classList.add("theme-revealing")
     const transition = document.startViewTransition(() => {
       preferences.update({ mode: nextMode.id })
@@ -163,7 +186,11 @@ function mountAppearance(appearance: HTMLElement) {
         )
       })
       .catch(() => transition.skipTransition())
-    const cleanup = () => root.classList.remove("theme-revealing")
+    const cleanup = () => {
+      root.classList.remove("theme-revealing")
+      revealing = false
+      if (!signal.aborted) morph?.animate(mode)
+    }
     void transition.finished.then(cleanup, cleanup)
   }
 
@@ -208,6 +235,7 @@ function mountAppearance(appearance: HTMLElement) {
   for (const button of [modeButton, ...triggers]) button.disabled = false
   return () => {
     controller.abort()
+    morph?.destroy()
     unsubscribe()
     clearSizeDrag()
     previewLayout?.clear()

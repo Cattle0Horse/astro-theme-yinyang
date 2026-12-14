@@ -28,6 +28,8 @@
 - 标签路由使用未编码的 ID，生成链接时编码单个路径段。无法生成有效路径段的标签使用带 `~` 前缀的稳定哈希。
 - 启用 `originalMarkdown` 时，详情路径下的 `index.md` 保留原文件及 front matter。点击复制时读取同路径下的 `body.md`。普通链接、章节锚点和基础阅读在关闭 JavaScript 时可用。
 - 构建时输出目录、代码、表格和块级公式控件，并标记脚注回跳的分句起点。公式复制使用 KaTeX 的 `application/x-tex` 注释作为源文。浏览器绑定控件事件、定位当前章节，并用实际排版范围绘制旁注和脚注的圈选。旁注布局与代码折叠初始化仅随对应内容输出。
+- Astro 为本地 Markdown 图片生成响应式尺寸。阅读页根据正文宽度选择图片，保留原有的首图优先级。可预览的独立图片使用普通链接，点击后按需加载 PhotoSwipe。已发布的附件原图优先作为预览来源。
+- Blog 和 Notes 的中文条目标题在构建时用 BudouX 生成可换行位置。标题文本继续用于搜索、链接和复制。
 - `ReadingEntries.astro` 在页面布局渲染前准备各篇正文。正文处理结果提供 HTML、目录所用标题和启用的功能。旧缓存内的表格包装先还原为表格，再按当前规则生成控件。
 - `ArticleToc.astro` 输出静态目录，由同级脚本管理定位、弹窗和焦点。页面按需为旁注、代码折叠和图片重试各内联一份脚本，使外部脚本延迟或失败时仍可用。`reading-features.ts` 按条目挂载功能，并在 Astro 换页后清理失效的条目。
 - 正文含 KaTeX 时，布局链接公式样式并加载公式选区脚本。正文样式和 KaTeX 字体随静态构建发布，站内导航在换页前加载目标页样式。开发服务器以 CSS 响应提供 KaTeX 样式链接。
@@ -69,6 +71,7 @@ Astro 页面输出缺页提示和返回链接。省略 `notFound.available` 时�
 - 本仓库的格式基线为 2 空格缩进、LF、`printWidth: 188`、无分号、无尾逗号，保留 `package.json` 键顺序。Oxfmt 与 Astro 官方 Prettier 插件分别检查源码和 `.astro` 模板，沿用相同风格。
 - `.oxlintrc.json` 使用 `@stylistic/eslint-plugin` 检查声明前后及类方法之间的空行。批量格式化排除构建产物、锁文件和 Markdown 内容。
 - 本地及 CI 共用 `package.json` 中的检查命令。格式化、Oxlint、`astro check` 和静态构建分别核对格式、源码规则、类型和发布产物。
+- 静态构建后，`pnpm test:links` 使用 Lychee 检查发布页面的站内链接。构建时设置 `ANALYZE_BUNDLE=1` 可在 `.astro/reports/bundle.html` 查看客户端模块的体积分布。
 
 ## 验收
 

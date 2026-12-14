@@ -4,6 +4,7 @@ import { entryPath, entryTitle, tagsPath } from "../lib/content"
 import type { CollectionEntry } from "astro:content"
 import type { RenderedEntry } from "../lib/entry-render"
 import ArticleBody from "./ArticleBody.astro"
+import EntryTitle from "./EntryTitle.astro"
 import NoteSources from "./NoteSources.astro"
 
 type TimelineEntry = { entry: CollectionEntry<"posts">; rendered?: never } | { entry: CollectionEntry<"notes">; rendered: RenderedEntry }
@@ -36,9 +37,7 @@ const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection 
             {entry.data.title && (
               <h3 class="note-entry-title">
                 <a class="entry-name" href={href}>
-                  <span data-entry-part="title" lang={entry.data.lang}>
-                    {entry.data.title}
-                  </span>
+                  <EntryTitle title={entry.data.title} lang={entry.data.lang} />
                 </a>
               </h3>
             )}
@@ -60,9 +59,7 @@ const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection 
               {dateLabel}
             </time>
             <a href={href} class="entry-name">
-              <span data-entry-part="title" lang={entry.data.lang}>
-                {entryTitle(entry)}
-              </span>
+              <EntryTitle title={entryTitle(entry)} lang={entry.data.lang} />
             </a>
           </div>
         )

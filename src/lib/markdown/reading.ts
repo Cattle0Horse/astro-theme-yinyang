@@ -13,7 +13,11 @@ export function rehypeReading() {
       }
     }
     visit(tree, (node: Element | { type: string; value?: unknown }) => {
-      if ("properties" in node) collect(node)
+      if ("properties" in node) {
+        collect(node)
+        const { src } = node.properties
+        if (node.tagName === "img" && isRelativeResource(src)) node.properties["data-original"] = src
+      }
       if (node.type === "raw" && "value" in node && typeof node.value === "string") {
         visit(fromHtml(node.value, { fragment: true }), "element", collect)
       }

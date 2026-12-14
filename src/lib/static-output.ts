@@ -53,10 +53,8 @@ export async function staticFiles() {
     if (site.originalMarkdown) add(entry, "index.md", { file: source })
     const metadata = entry.rendered?.metadata?.frontmatter
     const references = metadata && typeof metadata === "object" && "assetReferences" in metadata ? metadata.assetReferences : (await render(entry)).remarkPluginFrontmatter.assetReferences
-    for (const href of [...(Array.isArray(references) ? references : []), entry.data.cover]) {
-      if (!isRelativeResource(href)) continue
-      const asset = await localAttachment(source, href)
-      if (asset) add(entry, asset.path, { file: asset.file })
+    for (const { path, file } of await resolveAttachments(source, [...(Array.isArray(references) ? references : []), entry.data.cover])) {
+      add(entry, path, { file })
     }
   }
   return [...paths.values()]
@@ -68,6 +66,16 @@ export async function staticFiles() {
     if (existing && !("file" in existing.props.source && "file" in source && existing.props.source.file === source.file)) throw new Error("Conflicting static resource: " + key)
     paths.set(key, { params: { section: entry.collection, asset }, props: { source } })
   }
+}
+
+export async function resolveAttachments(source: string, references: readonly unknown[]) {
+  const attachments = await Promise.all(
+    references.filter(isRelativeResource).map(async (href) => {
+      const attachment = await localAttachment(source, href)
+      return attachment && { href, ...attachment }
+    })
+  )
+  return attachments.filter((attachment) => attachment !== undefined)
 }
 
 async function localAttachment(source: string, href: string) {

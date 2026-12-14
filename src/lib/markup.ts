@@ -29,7 +29,7 @@ function unwrapCachedTables(root: ReturnType<typeof fromHtml>) {
   })
 }
 
-export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/", priorityImage = false) {
+export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/", priorityImage = false, originals?: ReadonlySet<string>) {
   const root = fromHtml(html, { fragment: true })
   unwrapCachedTables(root)
   resolveArticleLinks(root, canonical, namespace, base)
@@ -46,7 +46,7 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
     }
   })
 
-  if (prepareImageFrames(root, priorityImage)) features.add("images")
+  if (prepareImageFrames(root, canonical, priorityImage, originals)) features.add("images")
   let hasKatex = false
   let hasReadingActions = false
   let codeIndex = 0

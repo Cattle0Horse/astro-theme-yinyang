@@ -66,6 +66,9 @@
 .copy-error {
   color: var(--ink);
 }
+.icon-button[data-morph-icon] > [data-mode-icon] {
+  display: none;
+}
 :where(.math-actions) .copy-feedback > svg {
   transition-property: opacity, filter, transform;
 }

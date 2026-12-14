@@ -508,3 +508,12 @@ html:has([data-sidenote-dialog][open]) {
     width: 100%;
   }
 }
+.reading [data-image-zoom] {
+  cursor: zoom-in;
+}
+.reading [data-image-zoom]:focus-visible {
+  outline-offset: -2px;
+}
+.loading-image-frame:is(.is-failed, .is-retrying) > [data-image-zoom] {
+  visibility: hidden;
+}

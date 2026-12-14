@@ -1,5 +1,6 @@
 ---
 import EntryMeta from "./EntryMeta.astro"
+import EntryTitle from "./EntryTitle.astro"
 import ArticleBody from "./ArticleBody.astro"
 import ReadingEntries from "./ReadingEntries.astro"
 import CopyText from "./CopyText"
@@ -30,7 +31,7 @@ const editUrl = articleEditUrl(entry)
     <article class="article shell" data-entry-detail={href}>
       <header class="article-heading">
         <h1 class="article-title" lang={entry.data.lang}>
-          <span data-entry-part="title">{title}</span>
+          <EntryTitle {title} lang={entry.data.lang} />
         </h1>
         <div class="article-meta-row">
           <EntryMeta entry={entry} />
