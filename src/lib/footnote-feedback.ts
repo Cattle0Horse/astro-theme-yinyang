@@ -1,7 +1,7 @@
 import { annotationTextRects } from "./annotation-contour"
 import { isAnnotationOutlinePlaying, playAnnotationOutline } from "./annotation-outline"
 import { scrollToReadingTarget } from "./reading-scroll"
-import type { SidenoteReveal } from "./sidenotes-reader"
+import type { SidenoteReveal } from "./sidenote-dialog"
 
 const links = "a[data-footnote-ref], a[data-footnote-backref]"
 let current: HTMLElement | undefined

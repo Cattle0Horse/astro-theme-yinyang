@@ -89,7 +89,9 @@ try {
     "src/assets/icons/custom-notebook.svg": navigationIcon,
     "assets/icons/legacy-feed.svg": legacyIcon,
     "public/favicon.svg": svg,
-    "src/content/posts/nested/mine/index.md": '---\ntitle: "我的文章"\ndate: 2026-01-01\ntags: [阅读]\n---\n\n$\\ce{H2O}$ [附件](attachment.txt)\n',
+    "src/content/posts/nested/mine/index.md":
+      '---\ntitle: "我的文章"\ndate: 2026-01-01\ntags: [阅读]\n---\n\n## Sidenote examples\n\n' +
+      "$\\ce{H2O}$ [附件](attachment.txt) <!-- sidenote:a -->reference<!-- /sidenote:a -->\n\n:::sidenote{#a}\n## Examples\n\nNote.\n:::\n",
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
     "src/content/notes/2026-01/001.md":
       noteBody.replace("date: 2026-01-01", "date: 2026-01-01\nlang: en\ntitle: An English note") +
@@ -117,6 +119,13 @@ try {
   assert.equal(await output("favicon.svg"), svg)
   assert.match(article, /我的文章/u)
   assert.match(article, /class="katex"/u)
+  const contents = [...article.matchAll(/<ol class="toc-links"[^>]*>([\s\S]*?)<\/ol>/gu)]
+  assert.equal(contents.length, 2)
+  for (const [, list] of contents) {
+    assert.match(list, /href="#sidenote-examples"/u)
+    assert.doesNotMatch(list, /href="#sidenote-a-examples"/u)
+  }
+  assert.match(article, /<h2 id="sidenote-a-examples">/u)
   assert.match(article, /href="\/my-blog\/posts\/nested\/mine\/attachment\.txt"/u)
   assert.equal(await output("posts/nested/mine/attachment.txt"), "my attachment\n")
   const notes = await output("notes/index.html")

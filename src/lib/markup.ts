@@ -18,16 +18,41 @@ function scrollFade(scroller: Element): Element {
   return { type: "element", tagName: scroller.tagName === "span" ? "span" : "div", properties: { className: ["scroll-fade"] }, children: [scroller] }
 }
 
+function unwrapCachedTables(root: ReturnType<typeof fromHtml>) {
+  // Older rehype output wrapped the table before adding reading controls.
+  visit(root, "element", (node, index, parent) => {
+    if (node.properties.dataTable === undefined || !parent || index === undefined || node.children.length !== 1) return
+    const [table] = node.children
+    if (table.type !== "element" || table.tagName !== "table") return
+    parent.children[index] = table
+    return ["skip", index]
+  })
+}
+
 export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/", priorityImage = false) {
   const root = fromHtml(html, { fragment: true })
+  unwrapCachedTables(root)
   resolveArticleLinks(root, canonical, namespace, base)
   const features = new Set<InlineReadingFeature>()
-  if (prepareImageFrames(root, priorityImage)) features.add("images")
+  const headings = new Set<string>()
+  visit(root, "element", ({ tagName, properties }) => {
+    if (properties.dataSidenote !== undefined) {
+      features.add("sidenotes")
+      return "skip"
+    }
+    if (properties.dataFootnotes !== undefined) return "skip"
+    if (/^h[2-4]$/u.test(tagName) && typeof properties.id === "string" && properties.ariaHidden !== "true") {
+      headings.add(properties.id)
+    }
+  })
 
+  if (prepareImageFrames(root, priorityImage)) features.add("images")
+  let hasKatex = false
   let hasReadingActions = false
   let codeIndex = 0
   visit(root, "element", (node, index, parent) => {
-    if (node.properties.dataSidenote !== undefined) features.add("sidenotes")
+    const classes = node.properties.className
+    if (Array.isArray(classes) && classes.includes("katex")) hasKatex = true
     if (node.properties.dataCodeBlock !== undefined) {
       hasReadingActions = true
       const pre = node.children.find((child): child is Element => child.type === "element" && child.tagName === "pre")
@@ -36,8 +61,6 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
         node.children[node.children.indexOf(pre)] = scrollFade(pre)
       }
     }
-    // Cached Markdown can still contain the wrapper previously emitted by rehype.
-    if (node.properties.dataTable !== undefined && parent && index !== undefined) parent.children[index] = scrollFade(node)
     if (node.tagName === "table" && parent && index !== undefined) {
       const controls = tableControls(node)
       const caption = node.children.find((child) => child.type === "element" && child.tagName === "caption")
@@ -49,17 +72,12 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
       }
       const properties = { tabIndex: 0, role: "region", ariaLabel: label.trim() || "可横向滚动的表格" }
       hasReadingActions ||= controls.length > 0
-      if (parent.type === "element" && parent.properties.dataTable !== undefined) {
-        Object.assign(parent.properties, properties)
-        parent.children.push(...controls)
-      } else {
-        parent.children[index] = scrollFade({
-          type: "element",
-          tagName: "div",
-          properties: { className: ["table-scroll"], dataTable: "", ...properties },
-          children: [node, ...controls]
-        })
-      }
+      parent.children[index] = scrollFade({
+        type: "element",
+        tagName: "div",
+        properties: { className: ["table-scroll"], dataTable: "", ...properties },
+        children: [node, ...controls]
+      })
     }
     if (node.tagName === "span" && Array.isArray(node.properties.className) && node.properties.className.includes("katex-display")) {
       hasReadingActions = addMathControls(node) || hasReadingActions
@@ -76,5 +94,5 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
     })
   })
   markFootnoteClauses(root)
-  return { html: toHtml(root), features, hasReadingActions }
+  return { html: toHtml(root), features, headings, hasKatex, hasReadingActions }
 }

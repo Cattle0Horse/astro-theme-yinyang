@@ -1,13 +1,12 @@
-import { navigate, supportsViewTransitions, type TransitionBeforePreparationEvent, type TransitionBeforeSwapEvent } from "astro:transitions/client"
-import { animateEntrance, cancelSharedEntryMotion, entryTagLink, prepareEntryMotion } from "./entry-motion"
+import { supportsViewTransitions, type TransitionBeforePreparationEvent } from "astro:transitions/client"
+import { cancelSharedEntryMotion, entryTagLink, interruptEntryEntrance, prepareEntryMotion } from "./entry-motion"
 import { clearHeadingFeedback } from "./heading-feedback"
 import { clearFootnoteFeedback } from "./footnote-feedback"
 import { closeHeaderMenu, openHeaderMenu } from "../components/header-menu"
+import { returnToPageStart } from "./reading-history"
 
-const interruptEvents = ["wheel", "touchmove"] as const
 let pendingNavigation: { href: string } | undefined
 let loadingTimer = 0
-let stopEntrance: (() => void) | undefined
 
 document.addEventListener(
   "click",
@@ -21,19 +20,11 @@ document.addEventListener(
     }
     if (link.href.includes("#") || link.origin !== location.origin || link.pathname !== location.pathname || link.search !== location.search) return
     event.preventDefault()
-    stopEntrance?.()
-    if (location.hash) history.replaceState(history.state, "", link.href)
+    interruptEntryEntrance()
     clearHeadingFeedback()
     clearFootnoteFeedback()
     closeHeaderMenu(link.closest<HTMLDetailsElement>(openHeaderMenu), true)
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" })
-    if (pendingNavigation) {
-      // Astro aborts the pending preparation for same-document fragment navigation.
-      const cancellation = new URL("#yinyang-cancel-navigation", link.href)
-      void navigate(cancellation.href, { history: "replace" }).then(() => {
-        if (location.href === cancellation.href) history.replaceState(history.state, "", link.href)
-      })
-    }
+    returnToPageStart(new URL(link.href), Boolean(pendingNavigation))
   },
   { capture: true }
 )
@@ -46,65 +37,12 @@ function setNavigationLoading(active: boolean) {
   loadingTimer = window.setTimeout(() => loading.toggleAttribute("data-loading", active), active ? 150 : 0)
 }
 
-document.addEventListener("astro:before-swap", (event) => {
-  const { viewTransition, signal, to } = event as TransitionBeforeSwapEvent
-  if (signal.aborted) return
-  stopEntrance?.()
-  let animations: Animation[] = []
-  let swapped = false
-  const listeners = new AbortController()
-  const abortBeforeSwap = () => {
-    if (!swapped) stop()
-  }
-  const cleanup = () => {
-    listeners.abort()
-    signal.removeEventListener("abort", abortBeforeSwap)
-    if (stopEntrance === stop) stopEntrance = undefined
-  }
-  const stop = () => {
-    animations.forEach((animation) => animation.cancel())
-    viewTransition.skipTransition()
-    cleanup()
-  }
-  stopEntrance = stop
-  signal.addEventListener("abort", abortBeforeSwap, { once: true })
-  for (const type of interruptEvents) document.addEventListener(type, stop, { capture: true, passive: true, signal: listeners.signal })
-  document.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key !== "Enter" || !entryTagLink(event.target)) stop()
-    },
-    { capture: true, signal: listeners.signal }
-  )
-  document.addEventListener(
-    "click",
-    (event) => {
-      if (!entryTagLink(event.target) && (event.detail === 0 || (event.target instanceof Element && event.target.closest("a[href]")))) stop()
-    },
-    { capture: true, passive: true, signal: listeners.signal }
-  )
-  window.addEventListener("popstate", stop, { signal: listeners.signal })
-  document.addEventListener(
-    "astro:after-swap",
-    () => {
-      swapped = true
-      // Let the other swap handlers mark the shared elements before choosing what slides in.
-      queueMicrotask(() => {
-        if (listeners.signal.aborted) return
-        if (!to.hash) animations = animateEntrance()
-        void Promise.allSettled([viewTransition.finished, ...animations.map((animation) => animation.finished)]).then(cleanup)
-      })
-    },
-    { once: true, signal: listeners.signal }
-  )
-})
-
 document.addEventListener("astro:before-preparation", (event) => {
   const preparation = event as TransitionBeforePreparationEvent
   const { signal, to } = preparation
   const sourceTag = entryTagLink(preparation.sourceElement)
   if (!sourceTag) {
-    stopEntrance?.()
+    interruptEntryEntrance()
     cancelSharedEntryMotion()
   }
   const load = preparation.loader

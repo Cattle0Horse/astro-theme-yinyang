@@ -6,9 +6,7 @@ import { imageCandidates, isRelativeResource, resourceAttributes } from "./resou
 export function rehypeReading() {
   return (tree: Root, file: { data: { astro?: { frontmatter?: Record<string, unknown> } } }) => {
     const assets = new Set<string>()
-    let hasKatex = false
     const collect = ({ properties }: Element) => {
-      if (Array.isArray(properties.className) && properties.className.includes("katex")) hasKatex = true
       const candidates = typeof properties.srcSet === "string" ? imageCandidates(properties.srcSet).map(({ source }) => source.value) : []
       for (const value of [...resourceAttributes.map((key) => properties[key]), ...candidates]) {
         if (isRelativeResource(value)) assets.add(value)
@@ -22,7 +20,6 @@ export function rehypeReading() {
     })
     if (file.data.astro?.frontmatter) {
       file.data.astro.frontmatter.assetReferences = [...assets]
-      file.data.astro.frontmatter.hasKatex = hasKatex
     }
     visit(tree, "element", (node, index, parent) => {
       if (!parent || index === undefined) return

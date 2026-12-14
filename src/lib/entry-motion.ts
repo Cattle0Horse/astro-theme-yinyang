@@ -181,7 +181,7 @@ function prepareEntryTransition({ newDocument, signal }: TransitionBeforePrepara
   )
 }
 
-export function animateEntrance() {
+function animateEntrance() {
   const candidates = document.querySelectorAll<HTMLElement>(
     "#main .article-heading, #main .article > .reading > *, #main .article-edit, #main .timeline-heading, #main .timeline-item, #main .section-title, #main .notes-pagination, #main .tag-list > li"
   )
@@ -250,3 +250,63 @@ export function prepareEntryMotion(preparation: TransitionBeforePreparationEvent
 export function cancelSharedEntryMotion() {
   cleanupShared?.()
 }
+
+const interruptEvents = ["wheel", "touchmove"] as const
+let stopEntrance: (() => void) | undefined
+
+export function interruptEntryEntrance() {
+  stopEntrance?.()
+}
+
+document.addEventListener("astro:before-swap", (event) => {
+  const { viewTransition, signal, to } = event as TransitionBeforeSwapEvent
+  if (signal.aborted) return
+  interruptEntryEntrance()
+  let animations: Animation[] = []
+  let swapped = false
+  const listeners = new AbortController()
+  const abortBeforeSwap = () => {
+    if (!swapped) stop()
+  }
+  const cleanup = () => {
+    listeners.abort()
+    signal.removeEventListener("abort", abortBeforeSwap)
+    if (stopEntrance === stop) stopEntrance = undefined
+  }
+  const stop = () => {
+    animations.forEach((animation) => animation.cancel())
+    viewTransition.skipTransition()
+    cleanup()
+  }
+  stopEntrance = stop
+  signal.addEventListener("abort", abortBeforeSwap, { once: true })
+  for (const type of interruptEvents) document.addEventListener(type, stop, { capture: true, passive: true, signal: listeners.signal })
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Enter" || !entryTagLink(event.target)) stop()
+    },
+    { capture: true, signal: listeners.signal }
+  )
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!entryTagLink(event.target) && (event.detail === 0 || (event.target instanceof Element && event.target.closest("a[href]")))) stop()
+    },
+    { capture: true, passive: true, signal: listeners.signal }
+  )
+  window.addEventListener("popstate", stop, { signal: listeners.signal })
+  document.addEventListener(
+    "astro:after-swap",
+    () => {
+      swapped = true
+      // Let the other swap handlers mark the shared elements before choosing what slides in.
+      queueMicrotask(() => {
+        if (listeners.signal.aborted) return
+        if (!to.hash) animations = animateEntrance()
+        void Promise.allSettled([viewTransition.finished, ...animations.map((animation) => animation.finished)]).then(cleanup)
+      })
+    },
+    { once: true, signal: listeners.signal }
+  )
+})

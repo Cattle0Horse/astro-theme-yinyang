@@ -144,6 +144,29 @@ function renderSidenotes(tree: Root, definitions: ReadonlyMap<string, ContainerD
   walk(tree, true)
 }
 
+function resolveSharedFootnotes(tree: Root, source: string, bodies: Map<string, ContainerDirective>, parse: (source: string) => Root) {
+  const labels = new Set<string>()
+  for (const definition of bodies.values()) {
+    visit(definition, "footnoteDefinition", ({ position }) => {
+      const offset = position?.start.offset
+      if (offset === undefined) return
+      const label = /^\[\^(?:\\.|[^\r\n\\\]])+\]:/u.exec(source.slice(offset))?.[0]
+      if (label) labels.add(label)
+    })
+  }
+  if (!labels.size) return
+
+  // GFM resolves body references before definitions inside directive containers are available.
+  const definitions = [...labels].map((label) => label + " reference").join("\n\n") + "\n\n<!-- -->\n\n"
+  const parsed = parse(definitions + source)
+  tree.children = parsed.children.filter((node) => (node.position?.start.offset ?? 0) >= definitions.length)
+  visit(tree, "containerDirective", (node) => {
+    const id = node.attributes?.id ?? ""
+    if (bodies.has(id)) bodies.set(id, node)
+    return SKIP
+  })
+}
+
 export const remarkSidenotes: Plugin<[], Root> = function () {
   enableSidenoteBlocks(this)
   const parse = (source: string) => this.parse(source) as Root
@@ -181,7 +204,6 @@ export const remarkSidenotes: Plugin<[], Root> = function () {
       if (range) getParts(range[2])[range[1] ? "closes" : "opens"].push(node)
     })
     const bodies = new Map<string, ContainerDirective>()
-    const labels = new Set<string>()
     for (const [id, { opens, closes, definitions }] of partsByKey) {
       const [opening] = opens
       const [closing] = closes
@@ -201,25 +223,9 @@ export const remarkSidenotes: Plugin<[], Root> = function () {
         continue
       }
       bodies.set(id, definition)
-      visit(definition, "footnoteDefinition", ({ position }) => {
-        const offset = position?.start.offset
-        if (offset === undefined) return
-        const label = /^\[\^(?:\\.|[^\r\n\\\]])+\]:/u.exec(source.slice(offset))?.[0]
-        if (label) labels.add(label)
-      })
     }
 
-    if (labels.size) {
-      // Let GFM resolve references outside the sidenote. Keep only the real definitions.
-      const prelude = [...labels].map((label) => label + " reference").join("\n\n") + "\n\n<!-- -->\n\n"
-      const parsed = parse(prelude + source)
-      tree.children = parsed.children.filter((node) => (node.position?.start.offset ?? 0) >= prelude.length)
-      visit(tree, "containerDirective", (node) => {
-        const id = node.attributes?.id ?? ""
-        if (bodies.has(id)) bodies.set(id, node)
-        return SKIP
-      })
-    }
+    resolveSharedFootnotes(tree, source, bodies, parse)
     for (const [id, body] of bodies) scopeHeadings(body, id)
 
     renderSidenotes(tree, bodies, lineStarts.length !== 0)

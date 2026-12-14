@@ -1,10 +1,8 @@
 ---
-import SiteLayout from "../layouts/SiteLayout.astro"
 import Timeline from "./Timeline.astro"
-import ReadingScripts from "./ReadingScripts.astro"
+import ReadingEntries from "./ReadingEntries.astro"
 import type { CollectionEntry } from "astro:content"
-import { renderEntry } from "../lib/entry-render"
-import type { InlineReadingFeature } from "../lib/markup"
+import type { MarkdownContent, RenderedEntry } from "../lib/entry-render"
 import { basePath } from "../lib/content-format"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
@@ -19,40 +17,39 @@ interface Props {
 
 const { entries, title, tagged, root = basePath("notes/"), current = 1, total = 1 } = Astro.props
 const numbered = (page: number) => (page === 1 ? root : root + "page/" + page + "/")
-const notes = await Promise.all(entries.map(async (entry) => ({ entry, rendered: await renderEntry(entry) })))
-const features = new Set<InlineReadingFeature>()
 ---
 
-<SiteLayout title={title} hasReading={notes.length > 0} hasKatex={notes.some(({ rendered }) => rendered.hasKatex)}>
-  <section class="shell">
-    <h1 class="section-title">{tagged ? <span data-entry-tag-heading>{title}</span> : title}</h1>
-    <ReadingScripts features={features}>
-      <Timeline entries={notes} pageFeatures={features} />
-    </ReadingScripts>
-    {total > 1 && (
-      <nav class="notes-pagination" aria-label="分页">
-        {current > 1 ? (
-          <a class="notes-page-link" href={numbered(current - 1)} rel="prev" aria-label="上一页">
-            <ChevronLeft aria-hidden="true" />
-          </a>
-        ) : (
-          <span class="notes-page-link" aria-hidden="true">
-            <ChevronLeft />
+<ReadingEntries entries={entries} title={title} embedded>
+  <fragment slot="source">{(Content: MarkdownContent) => <Content />}</fragment>
+  {(notes: { entry: CollectionEntry<"notes">; rendered: RenderedEntry }[]) => (
+    <section class="shell">
+      <h1 class="section-title">{tagged ? <span data-entry-tag-heading>{title}</span> : title}</h1>
+      <Timeline entries={notes} />
+      {total > 1 && (
+        <nav class="notes-pagination" aria-label="分页">
+          {current > 1 ? (
+            <a class="notes-page-link" href={numbered(current - 1)} rel="prev" aria-label="上一页">
+              <ChevronLeft aria-hidden="true" />
+            </a>
+          ) : (
+            <span class="notes-page-link" aria-hidden="true">
+              <ChevronLeft />
+            </span>
+          )}
+          <span class="notes-page-count">
+            {current} / {total}
           </span>
-        )}
-        <span class="notes-page-count">
-          {current} / {total}
-        </span>
-        {current < total ? (
-          <a class="notes-page-link" href={numbered(current + 1)} rel="next" aria-label="下一页">
-            <ChevronRight aria-hidden="true" />
-          </a>
-        ) : (
-          <span class="notes-page-link" aria-hidden="true">
-            <ChevronRight />
-          </span>
-        )}
-      </nav>
-    )}
-  </section>
-</SiteLayout>
+          {current < total ? (
+            <a class="notes-page-link" href={numbered(current + 1)} rel="next" aria-label="下一页">
+              <ChevronRight aria-hidden="true" />
+            </a>
+          ) : (
+            <span class="notes-page-link" aria-hidden="true">
+              <ChevronRight />
+            </span>
+          )}
+        </nav>
+      )}
+    </section>
+  )}
+</ReadingEntries>

@@ -1,14 +1,7 @@
-import { render } from "astro:content"
-import type { Entry } from "./content"
+import type { MarkdownHeading } from "astro"
+import type { articleMarkup } from "./markup"
+import type { render } from "astro:content"
 
-export async function renderEntry(entry: Entry) {
-  const { Content, headings, remarkPluginFrontmatter } = await render(entry)
-  const hasKatex = remarkPluginFrontmatter.hasKatex
-  return {
-    Content,
-    headings,
-    hasKatex: typeof hasKatex === "boolean" ? hasKatex : /<span class="katex"/u.test(entry.rendered?.html ?? "")
-  }
-}
+export type RenderedEntry = Omit<ReturnType<typeof articleMarkup>, "headings"> & { scope: string; toc: MarkdownHeading[] }
 
-export type RenderedEntry = Awaited<ReturnType<typeof renderEntry>>
+export type MarkdownContent = Awaited<ReturnType<typeof render>>["Content"]

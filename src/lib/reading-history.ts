@@ -1,3 +1,5 @@
+import { navigate } from "astro:transitions/client"
+
 interface ScrollPosition {
   scrollX: number
   scrollY: number
@@ -10,13 +12,24 @@ function position(): ScrollPosition {
   return { scrollX, scrollY }
 }
 
+export function returnToPageStart(url: URL, navigationPending: boolean) {
+  if (location.hash) history.replaceState(history.state, "", url)
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" })
+  if (!navigationPending) return
+  // Astro aborts the previous load when starting an in-page navigation.
+  const cancellation = new URL("#yinyang-cancel-navigation", url)
+  void navigate(cancellation.href, { history: "replace" }).then(() => {
+    if (location.href === cancellation.href) history.replaceState(history.state, "", url)
+  })
+}
+
 export function pushReadingFragment(link: HTMLAnchorElement) {
   if (link.hash === location.hash) return
   const state = { ...history.state, ...position() }
   history.replaceState(state, "")
   const next = { ...state, index: (state.index ?? 0) + 1, yinyangReadingEntry: newEntryKey() }
   history.pushState(next, "", link.href)
-  // Update Astro's router without triggering the browser's immediate anchor scroll.
+  // Synchronize Astro without triggering the native jump before the scroll animation.
   window.dispatchEvent(new PopStateEvent("popstate", { state: next }))
 }
 

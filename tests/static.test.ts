@@ -33,6 +33,23 @@ test("resolves embedded reading resources and keeps local references with their 
   assert.match(html, /href="\/\/example\.org\/docs"/u)
 })
 
+test("only headings outside the sidenote and footnote sections appear in the article directory", () => {
+  const { headings } = articleMarkup(
+    '<h2 id="sidenote-examples">Sidenote examples</h2><details data-sidenote="1"><summary>Note</summary><h2 id="sidenote-1-examples">Examples</h2></details>' +
+      '<section data-footnotes><h2 id="footnote-label">Footnotes</h2></section>',
+    new URL("https://example.com/posts/example/")
+  )
+  assert.deepEqual([...headings], ["sidenote-examples"])
+})
+
+test("cached and current Markdown tables render the same reading controls", () => {
+  const table = "<table><thead><tr><th>Value</th></tr></thead><tbody><tr><td>One</td></tr></tbody></table>"
+  const url = new URL("https://example.com/posts/example/")
+  const fresh = articleMarkup(table, url)
+  assert.match(fresh.html, /data-reading-action="copy"/u)
+  assert.deepEqual(articleMarkup('<div class="table-scroll" data-table>' + table + "</div>", url), fresh)
+})
+
 test("renders nested content, original Markdown and the referenced source image", async () => {
   const home = await file("index.html")
   const html = await file(article + "index.html")
