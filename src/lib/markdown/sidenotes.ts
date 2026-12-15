@@ -103,7 +103,7 @@ function scopeHeadings(note: ContainerDirective, id: string) {
   })
 }
 
-function renderSidenotes(tree: Root, definitions: ReadonlyMap<string, ContainerDirective>, stripParagraphPrefix: boolean) {
+function renderSidenotes(tree: Root, definitions: ReadonlyMap<string, ContainerDirective>) {
   const active = new Set<string>()
   const pending: Blockquote[] = []
 
@@ -126,7 +126,6 @@ function renderSidenotes(tree: Root, definitions: ReadonlyMap<string, ContainerD
           }
         }
       } else if (node.type === "text") {
-        if (stripParagraphPrefix) node.value = node.value.replaceAll(paragraphPrefix, "")
         if (node.value) output.push(active.size ? markSelection(node, active) : node)
         continue
       } else if (node.type === "inlineCode" && active.size) {
@@ -144,7 +143,7 @@ function renderSidenotes(tree: Root, definitions: ReadonlyMap<string, ContainerD
   walk(tree, true)
 }
 
-function resolveSharedFootnotes(tree: Root, source: string, bodies: Map<string, ContainerDirective>, parse: (source: string) => Root) {
+function resolveSharedFootnotes(tree: Root, source: string, bodies: Map<string, ContainerDirective>, parse: (source: string, prelude: string) => Root) {
   const labels = new Set<string>()
   for (const definition of bodies.values()) {
     visit(definition, "footnoteDefinition", ({ position }) => {
@@ -158,7 +157,7 @@ function resolveSharedFootnotes(tree: Root, source: string, bodies: Map<string, 
 
   // GFM resolves body references before definitions inside directive containers are available.
   const definitions = [...labels].map((label) => label + " reference").join("\n\n") + "\n\n<!-- -->\n\n"
-  const parsed = parse(definitions + source)
+  const parsed = parse(source, definitions)
   tree.children = parsed.children.filter((node) => (node.position?.start.offset ?? 0) >= definitions.length)
   visit(tree, "containerDirective", (node) => {
     const id = node.attributes?.id ?? ""
@@ -169,7 +168,6 @@ function resolveSharedFootnotes(tree: Root, source: string, bodies: Map<string, 
 
 export const remarkSidenotes: Plugin<[], Root> = function () {
   enableSidenoteBlocks(this)
-  const parse = (source: string) => this.parse(source) as Root
   return (tree, file) => {
     // CommonMark consumes the entire line as HTML when a range marker starts it.
     const lineStarts: number[] = []
@@ -180,8 +178,26 @@ export const remarkSidenotes: Plugin<[], Root> = function () {
       }
     })
     let source = file.toString()
+    const prefixEnds = new Set<number>()
+    const parse = (input: string, prelude = "") => {
+      const parsed = this.parse(prelude + input) as Root
+      if (prefixEnds.size) {
+        visit(parsed, "text", (node) => {
+          const end = node.position?.end.offset
+          // The HTML marker starts the next node, so the inserted prefix ends this text node.
+          if (end !== undefined && prefixEnds.has(end - prelude.length) && node.value.endsWith(paragraphPrefix)) {
+            node.value = node.value.slice(0, -paragraphPrefix.length)
+          }
+        })
+      }
+      return parsed
+    }
     if (lineStarts.length) {
-      for (const offset of lineStarts.sort((a, b) => b - a)) source = source.slice(0, offset) + paragraphPrefix + source.slice(offset)
+      for (const start of lineStarts.sort((a, b) => a - b)) {
+        const offset = start + prefixEnds.size * paragraphPrefix.length
+        source = source.slice(0, offset) + paragraphPrefix + source.slice(offset)
+        prefixEnds.add(offset + paragraphPrefix.length)
+      }
       tree.children = parse(source).children
     }
 
@@ -228,6 +244,6 @@ export const remarkSidenotes: Plugin<[], Root> = function () {
     resolveSharedFootnotes(tree, source, bodies, parse)
     for (const [id, body] of bodies) scopeHeadings(body, id)
 
-    renderSidenotes(tree, bodies, lineStarts.length !== 0)
+    renderSidenotes(tree, bodies)
   }
 }

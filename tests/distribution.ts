@@ -90,12 +90,12 @@ try {
     "assets/icons/legacy-feed.svg": legacyIcon,
     "public/favicon.svg": svg,
     "src/content/posts/nested/mine/index.md":
-      '---\ntitle: "我的文章"\ndate: 2026-01-01\ntags: [阅读]\n---\n\n## Sidenote examples\n\n' +
-      "$\\ce{H2O}$ [附件](attachment.txt) <!-- sidenote:a -->reference<!-- /sidenote:a -->\n\n:::sidenote{#a}\n## Examples\n\nNote.\n:::\n",
+      '---\ntitle: "我的文章"\ndate: 2026-01-01\ntags: [阅读]\ncover: /favicon.svg\n---\n\n## Sidenote examples\n\n## Sidenote a examples\n\n' +
+      "$\\ce{H2O}$ [附件](attachment.txt) <!-- sidenote:a -->reference<!-- /sidenote:a -->\n\n:::sidenote{#a}\n## Examples\n\n[Local heading](#examples).\n:::\n",
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
     "src/content/notes/2026-01/001.md":
       noteBody.replace("date: 2026-01-01", "date: 2026-01-01\nlang: en\ntitle: An English note") +
-      '\n<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16"><image xlink:href="./extra.svg" width="16" height="16"/></svg>\n',
+      '\n<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16"><defs><clipPath id="crop"><rect width="8" height="8"/></clipPath></defs><g clip-path="url(#crop)"><image xlink:href="./extra.svg" width="16" height="16"/></g></svg>\n',
     "src/content/notes/2026-01/002.md": noteBody,
     "src/content/notes/2026-01/extra.svg": svg
   }
@@ -116,6 +116,7 @@ try {
   const article = await output("posts/nested/mine/index.html")
   assert.match(await output("index.html"), /我的独立博客/u)
   assert.match(article, /href="\/my-blog\/favicon\.svg"/u)
+  assert.match(article, /property="og:image" content="https:\/\/example\.com\/my-blog\/favicon\.svg"/u)
   assert.equal(await output("favicon.svg"), svg)
   assert.match(article, /我的文章/u)
   assert.match(article, /class="katex"/u)
@@ -123,9 +124,12 @@ try {
   assert.equal(contents.length, 2)
   for (const [, list] of contents) {
     assert.match(list, /href="#sidenote-examples"/u)
-    assert.doesNotMatch(list, /href="#sidenote-a-examples"/u)
+    assert.equal(Array.from(list.matchAll(/href="#sidenote-a-examples"/gu)).length, 1)
+    assert.doesNotMatch(list, /href="#sidenote-a-examples-1"/u)
   }
-  assert.match(article, /<h2 id="sidenote-a-examples">/u)
+  assert.equal(Array.from(article.matchAll(/id="sidenote-a-examples"/gu)).length, 1)
+  assert.match(article, /<h2 id="sidenote-a-examples-1">/u)
+  assert.match(article, /href="#sidenote-a-examples-1">Local heading/u)
   assert.match(article, /href="\/my-blog\/posts\/nested\/mine\/attachment\.txt"/u)
   assert.equal(await output("posts/nested/mine/attachment.txt"), "my attachment\n")
   const notes = await output("notes/index.html")
@@ -149,6 +153,9 @@ try {
   assert.equal([...notesFeed.matchAll(/<category>阅读<\/category>/gu)].length, 2)
   assert.equal(await output("notes/2026-01/001/index.md"), filesToKeep["src/content/notes/2026-01/001.md"])
   assert.match(detail, /xlink:href="\/my-blog\/notes\/2026-01\/001\/extra\.svg"/u)
+  assert.match(detail, /clip-path="url\(#crop\)"/u)
+  assert.match(notes, /<clipPath id="entry-notes_2F2026-01_2F001-crop"/u)
+  assert.match(notes, /clip-path="url\(#entry-notes_2F2026-01_2F001-crop\)"/u)
   assert.equal(await output("notes/2026-01/001/extra.svg"), svg)
 
   const index = await output("notes/tags/index.html")

@@ -5,11 +5,21 @@ interface ScrollPosition {
   scrollY: number
 }
 
+// The Astro router keys its saved positions by index and reads scrollX/scrollY during traversal.
+interface ReadingHistoryState extends Partial<ScrollPosition> {
+  index?: number
+  yinyangReadingEntry?: string
+}
+
 const interruptedPositions = new Map<string, ScrollPosition>()
 let nextEntry = 0
 
 function position(): ScrollPosition {
   return { scrollX, scrollY }
+}
+
+function currentState(): ReadingHistoryState {
+  return history.state ?? {}
 }
 
 export function returnToPageStart(url: URL, navigationPending: boolean) {
@@ -25,7 +35,7 @@ export function returnToPageStart(url: URL, navigationPending: boolean) {
 
 export function pushReadingFragment(link: HTMLAnchorElement) {
   if (link.hash === location.hash) return
-  const state = { ...history.state, ...position() }
+  const state = { ...currentState(), ...position() }
   history.replaceState(state, "")
   const next = { ...state, index: (state.index ?? 0) + 1, yinyangReadingEntry: newEntryKey() }
   history.pushState(next, "", link.href)
@@ -41,15 +51,16 @@ window.addEventListener(
   "popstate",
   (event) => {
     if (!event.isTrusted) return
-    const state = history.state
-    const saved = interruptedPositions.get(state?.yinyangReadingEntry)
-    if (!saved) return
+    const state = currentState()
     const key = state.yinyangReadingEntry
+    if (!key) return
+    const saved = interruptedPositions.get(key)
+    if (!saved) return
     interruptedPositions.delete(key)
     history.replaceState({ ...state, ...saved }, "")
     // The router may already have read the original position for this traversal.
     requestAnimationFrame(() => {
-      if (history.state?.yinyangReadingEntry === key) window.scrollTo({ left: saved.scrollX, top: saved.scrollY, behavior: "instant" })
+      if (currentState().yinyangReadingEntry === key) window.scrollTo({ left: saved.scrollX, top: saved.scrollY, behavior: "instant" })
     })
   },
   // Astro reads history.state in its bubble-phase listener.
@@ -57,10 +68,11 @@ window.addEventListener(
 )
 
 export function trackReadingHistory(signal: AbortSignal, stop: () => void) {
-  const state = history.state
-  const entry = state?.yinyangReadingEntry ?? newEntryKey()
-  if (state && !state.yinyangReadingEntry) history.replaceState({ ...state, yinyangReadingEntry: entry }, "")
+  const state = currentState()
+  const entry = state.yinyangReadingEntry ?? newEntryKey()
+  if (history.state && !state.yinyangReadingEntry) history.replaceState({ ...state, yinyangReadingEntry: entry }, "")
   let last = position()
+  document.addEventListener("astro:before-swap", stop, { signal })
   window.addEventListener(
     "scrollend",
     (event) => {
@@ -83,8 +95,8 @@ export function trackReadingHistory(signal: AbortSignal, stop: () => void) {
       last = position()
     },
     save() {
-      const current = history.state
-      if (current?.yinyangReadingEntry === entry && (current.scrollX !== last.scrollX || current.scrollY !== last.scrollY)) {
+      const current = currentState()
+      if (current.yinyangReadingEntry === entry && (current.scrollX !== last.scrollX || current.scrollY !== last.scrollY)) {
         history.replaceState({ ...current, ...last }, "")
       }
     }

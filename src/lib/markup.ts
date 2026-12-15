@@ -29,7 +29,7 @@ function unwrapCachedTables(root: ReturnType<typeof fromHtml>) {
   })
 }
 
-export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/", priorityImage = false, originals?: ReadonlySet<string>) {
+export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/", priorityImage = false, originals?: ReadonlyMap<string, { path: string }>) {
   const root = fromHtml(html, { fragment: true })
   unwrapCachedTables(root)
   resolveArticleLinks(root, canonical, namespace, base)

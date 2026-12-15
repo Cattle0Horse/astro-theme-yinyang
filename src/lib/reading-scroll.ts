@@ -102,6 +102,5 @@ export function scrollToReadingPosition(target: HTMLElement, align: ReadingPosit
     },
     { signal }
   )
-  document.addEventListener("astro:before-swap", stop, { signal })
   return stop
 }

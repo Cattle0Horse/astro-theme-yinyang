@@ -1,10 +1,15 @@
 import type { Element, Root } from "hast"
+import { rehypeHeadingIds } from "@astrojs/markdown-remark"
 import { fromHtml } from "hast-util-from-html"
+import type { Plugin } from "unified"
 import { visit } from "unist-util-visit"
+import { resolveSidenoteHeadingConflicts } from "./article-links"
 import { imageCandidates, isRelativeResource, resourceAttributes } from "./resources"
 
-export function rehypeReading() {
-  return (tree: Root, file: { data: { astro?: { frontmatter?: Record<string, unknown> } } }) => {
+export const rehypeReading: Plugin<[], Root> = function () {
+  const assignHeadingIds = rehypeHeadingIds()
+  return (tree, file) => {
+    let hasSidenotes = false
     const assets = new Set<string>()
     const collect = ({ properties }: Element) => {
       const candidates = typeof properties.srcSet === "string" ? imageCandidates(properties.srcSet).map(({ source }) => source.value) : []
@@ -14,6 +19,7 @@ export function rehypeReading() {
     }
     visit(tree, (node: Element | { type: string; value?: unknown }) => {
       if ("properties" in node) {
+        hasSidenotes ||= node.properties.dataSidenote !== undefined
         collect(node)
         const { src } = node.properties
         if (node.tagName === "img" && isRelativeResource(src)) node.properties["data-original"] = src
@@ -24,6 +30,11 @@ export function rehypeReading() {
     })
     if (file.data.astro?.frontmatter) {
       file.data.astro.frontmatter.assetReferences = [...assets]
+    }
+    if (hasSidenotes) {
+      // Reserve Astro's heading IDs before disambiguating sidenotes and collecting the final heading list.
+      assignHeadingIds?.(tree, file, () => {})
+      resolveSidenoteHeadingConflicts(tree)
     }
     visit(tree, "element", (node, index, parent) => {
       if (!parent || index === undefined) return

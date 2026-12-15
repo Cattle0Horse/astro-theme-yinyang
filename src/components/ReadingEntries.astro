@@ -3,7 +3,7 @@ import type { Entry } from "../lib/content"
 import { entryPath } from "../lib/content"
 import { render } from "astro:content"
 import { articleMarkup, articleScope } from "../lib/markup"
-import { resolveAttachments } from "../lib/static-output"
+import { publishedAttachments } from "../lib/attachments"
 import SiteLayout from "../layouts/SiteLayout.astro"
 import ReadingScripts from "./ReadingScripts.astro"
 
@@ -23,11 +23,8 @@ const articles = await Promise.all(
     const scope = articleScope(entry)
     const canonical = new URL(entryPath(entry), Astro.site)
     const priorityImage = !embedded && entry.collection === "posts" && entry.data.priorityImage
-    const { assetReferences } = remarkPluginFrontmatter
-    const references: unknown[] = Array.isArray(assetReferences) ? assetReferences : []
-    const images = references.filter((href) => typeof href === "string" && /\.(?:avif|gif|jpe?g|png|webp)(?:[?#]|$)/iu.test(href))
-    const originals = entry.filePath && images.length ? new Set((await resolveAttachments(entry.filePath, images)).map(({ href }) => href)) : undefined
-    const markup = articleMarkup(html, canonical, embedded ? scope : undefined, import.meta.env.BASE_URL, priorityImage, originals)
+    const attachments = await publishedAttachments(entry, remarkPluginFrontmatter)
+    const markup = articleMarkup(html, canonical, embedded ? scope : undefined, import.meta.env.BASE_URL, priorityImage, attachments)
     const toc = entry.data.toc && !embedded ? headings.filter(({ depth, slug }) => depth >= 2 && depth <= 4 && markup.headings.has(slug)) : []
     const { headings: _headings, ...body } = markup
     return { entry, rendered: { ...body, scope, toc } }

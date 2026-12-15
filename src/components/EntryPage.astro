@@ -6,6 +6,7 @@ import CopyText from "./CopyText"
 import { entryPath, entryTitle, tagsPath } from "../lib/content"
 import { dateParts, tagId } from "../lib/content-format"
 import { articleEditUrl } from "../lib/edit-page"
+import { resolveResourceUrl } from "../lib/markdown/resources"
 import type { MarkdownContent, RenderedEntry } from "../lib/entry-render"
 import type { Entry } from "../lib/content"
 import { site } from "../site.config"
@@ -20,7 +21,7 @@ const { entry } = Astro.props
 const title = entryTitle(entry)
 const href = entryPath(entry)
 const description = entry.data.description || title
-const image = entry.data.cover ? new URL(entry.data.cover, new URL(href, Astro.site)).href : undefined
+const image = entry.data.cover ? resolveResourceUrl(entry.data.cover, new URL(href, Astro.site), import.meta.env.BASE_URL).href : undefined
 const ai = entry.data.ai
 const editUrl = articleEditUrl(entry)
 const { date, tags } = entry.data

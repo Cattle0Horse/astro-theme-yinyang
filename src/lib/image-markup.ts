@@ -1,7 +1,7 @@
 import type { Element, Root } from "hast"
 import { visitParents } from "unist-util-visit-parents"
 
-export function prepareImageFrames(root: Root, canonical: URL, priorityImage: boolean, originals?: ReadonlySet<string>) {
+export function prepareImageFrames(root: Root, canonical: URL, priorityImage: boolean, originals?: ReadonlyMap<string, { path: string }>) {
   let hasImages = false
   visitParents(root, { type: "element", tagName: "img" }, (node, ancestors) => {
     const { src, alt } = node.properties
@@ -47,9 +47,12 @@ export function prepareImageFrames(root: Root, canonical: URL, priorityImage: bo
       return "skip"
     }
     let href = src
-    if (typeof dataOriginal === "string" && originals?.has(dataOriginal)) {
-      const { pathname, search, hash } = new URL(dataOriginal, canonical)
-      href = pathname + search + hash
+    const original = typeof dataOriginal === "string" ? originals?.get(dataOriginal) : undefined
+    if (original && typeof dataOriginal === "string") {
+      const suffix = dataOriginal.match(/[?#].*$/u)?.[0] ?? ""
+      const path = original.path.split("/").map(encodeURIComponent).join("/")
+      const url = new URL(path + suffix, canonical)
+      href = url.pathname + url.search + url.hash
     }
     if (/^(?:\/|https?:\/\/)/iu.test(href) && !ancestors.some((ancestor) => ancestor.type === "element" && ["a", "button"].includes(ancestor.tagName))) {
       const label = typeof alt === "string" && alt.trim() ? "查看原图（" + alt.trim() + "）" : "查看原图"

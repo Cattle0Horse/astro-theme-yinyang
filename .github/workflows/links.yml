@@ -1,4 +1,4 @@
-name: Check links
+name: Check theme
 
 on:
   pull_request:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  links:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -18,8 +18,12 @@ jobs:
         with:
           node-version: 24
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm check
+      - run: pnpm test
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           lycheeVersion: v0.24.2
           args: --offline --root-dir dist --config lychee.toml --no-progress 'dist/**/*.html'
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:browser --workers=2
+      - run: pnpm test:distribution

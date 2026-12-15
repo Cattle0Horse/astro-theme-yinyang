@@ -8,6 +8,7 @@ import rehypeKatex from "rehype-katex"
 import remarkMath from "remark-math"
 import { visit } from "unist-util-visit"
 import { remarkLegacyMath } from "../src/lib/markdown/legacy-math.ts"
+import { remarkSidenotes } from "../src/lib/markdown/sidenotes.ts"
 import { articleMarkup } from "../src/lib/markup.ts"
 
 const dist = process.env.TEST_DIST ?? "dist"
@@ -40,6 +41,21 @@ test("only headings outside the sidenote and footnote sections appear in the art
     new URL("https://example.com/posts/example/")
   )
   assert.deepEqual([...headings], ["sidenote-examples"])
+})
+
+test("preserves authored text when line-start sidenotes share footnotes with the body", async () => {
+  const processor = await createMarkdownProcessor({ remarkPlugins: [remarkSidenotes] })
+  const original = "Keep \uE001 and &#xE001;.[^source]"
+  const { code } = await processor.render(
+    original +
+      "\n<!-- sidenote:a -->Selected<!-- /sidenote:a -->.\n\n<!-- sidenote:b -->Again<!-- /sidenote:b -->.\n\n" +
+      ":::sidenote{#a}\nA note with a definition.\n\n[^source]: Shared footnote.\n:::\n\n:::sidenote{#b}\nAnother note.\n:::"
+  )
+  assert.equal(code.match(/\uE001/gu)?.length, 2)
+  assert.match(code, /data-sidenote-refs="a">Selected/u)
+  assert.match(code, /data-sidenote-refs="b">Again/u)
+  assert.match(code, /data-footnote-ref/u)
+  assert.match(code, /Shared footnote/u)
 })
 
 test("cached and current Markdown tables render the same reading controls", () => {
