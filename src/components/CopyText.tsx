@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react"
-import { copyStatus, createCopyFeedback, type CopyState } from "../lib/copy-state"
+import { useEffect, useState, type MouseEvent } from "react"
+import { copyStatus, createCopyFeedback, prepareCopyIcon, type CopyState } from "../lib/copy-state"
 import { CopyFeedback } from "./ui/CopyFeedback"
 import { IconButton } from "./ui/IconButton"
 
@@ -8,10 +8,13 @@ export default function CopyText({ source }: { source: string }) {
   const [state, setState] = useState<CopyState>()
   const [feedback] = useState(() => createCopyFeedback(setState))
   const status = state ? copyStatus[state] : ""
-  useEffect(() => feedback.reset, [feedback])
+  useEffect(() => {
+    prepareCopyIcon()
+    return feedback.reset
+  }, [feedback])
 
-  function copy() {
-    void feedback.copy(async () => {
+  function copy(event: MouseEvent<HTMLButtonElement>) {
+    void feedback.copy(event.currentTarget, async () => {
       const clipboard = navigator.clipboard
       if (!clipboard) throw new Error("Clipboard unavailable")
       const markdown = fetch(source).then((response) => {

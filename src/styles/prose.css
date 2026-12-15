@@ -12,7 +12,7 @@
 :root[data-reading-scroll] :where(body, body *):not(:where(.toc-desktop, .toc-desktop *)) {
   cursor: default !important;
 }
-.reading :where(p, ul, ol, dl, blockquote, .scroll-fade:has(> .table-scroll), pre, figure) {
+.reading :where(p, ul, ol, dl, blockquote, .table-frame, pre, figure) {
   margin-block: 0 1rem;
 }
 .reading > p[data-font-preview-deferred] {
@@ -270,8 +270,7 @@
   pointer-events: none;
   transition: opacity 160ms ease;
 }
-.table-scroll:focus-within .table-actions,
-.table-scroll[data-actions-open] .table-actions {
+.table-frame:is(:focus-within, [data-actions-open]) > .table-actions {
   opacity: 1;
   pointer-events: auto;
 }
@@ -282,7 +281,7 @@
     transition: opacity 160ms ease;
   }
   [data-code-block]:is(:hover, :focus-within) .code-actions:not(.code-toolbar),
-  .table-scroll:hover > .table-actions {
+  .table-frame:hover > .table-actions {
     opacity: 1;
     pointer-events: auto;
   }

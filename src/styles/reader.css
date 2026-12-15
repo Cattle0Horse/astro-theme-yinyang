@@ -211,8 +211,14 @@
   height: 100%;
   pointer-events: none;
 }
-.reading .table-scroll {
+.reading .table-frame {
   position: relative;
+  inline-size: fit-content;
+  min-inline-size: 50%;
+  max-inline-size: 100%;
+  margin-inline: auto;
+}
+.reading .table-scroll {
   overflow-x: auto;
   max-width: 100%;
   overscroll-behavior-x: contain;
@@ -322,6 +328,9 @@
   margin-inline: auto;
   background: var(--paper);
   overflow-wrap: break-word;
+}
+.reading .table-scroll > table {
+  min-inline-size: 100%;
 }
 .reading tbody > tr:nth-child(even) {
   background: var(--table-stripe);

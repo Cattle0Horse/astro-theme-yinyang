@@ -1,11 +1,12 @@
 import { animateCodeHeight } from "../lib/code-block"
-import { copyStatus, createCopyFeedback } from "../lib/copy-state"
+import { copyStatus, createCopyFeedback, prepareCopyIcon } from "../lib/copy-state"
 
 export function mountReadingActions(article: HTMLElement) {
   const controller = new AbortController()
   const { signal } = controller
   const copyButtons = new Map<HTMLButtonElement, ReturnType<typeof createCopyFeedback>>()
   let openTable: Element | null = null
+  if (article.querySelector('[data-reading-action="copy"]')) prepareCopyIcon()
 
   function copy(button: HTMLButtonElement, text: string) {
     let feedback = copyButtons.get(button)
@@ -20,7 +21,7 @@ export function mountReadingActions(article: HTMLElement) {
       })
       copyButtons.set(button, feedback)
     }
-    void feedback.copy(() => navigator.clipboard.writeText(text))
+    void feedback.copy(button, () => navigator.clipboard.writeText(text))
   }
 
   article.addEventListener(
@@ -33,7 +34,7 @@ export function mountReadingActions(article: HTMLElement) {
       if (action === "copy") {
         const text =
           pre?.textContent ??
-          button.closest("[data-table]")?.querySelector(":scope > table")?.getAttribute("data-table-markdown") ??
+          button.closest(".table-frame")?.querySelector(":scope > .table-scroll > table")?.getAttribute("data-table-markdown") ??
           button.closest("[data-math-block]")?.getAttribute("data-math-source")
         if (text !== undefined && text !== null) copy(button, text)
         return
@@ -65,7 +66,7 @@ export function mountReadingActions(article: HTMLElement) {
       "pointerdown",
       (event) => {
         if (event.pointerType === "mouse") return
-        const table = event.target instanceof Element ? event.target.closest(".table-scroll") : null
+        const table = event.target instanceof Element ? event.target.closest(".table-frame") : null
         if (openTable === table) return
         openTable?.removeAttribute("data-actions-open")
         openTable = table && article.contains(table) ? table : null

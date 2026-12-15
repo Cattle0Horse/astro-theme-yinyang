@@ -496,12 +496,10 @@ test("the saved theme and code toolbar are usable while external scripts are del
   expect((await code.boundingBox())!.y - (await toolbar.boundingBox())!.y).toBeCloseTo(codeOffset, 0)
 })
 
-test("the theme icon morphs and copy feedback blends between states", async ({ context, page }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+test("the theme icon morphs between color modes", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" })
   await page.goto(article)
   const theme = page.getByRole("button", { name: /^明暗模式/u })
-  const copy = page.getByRole("button", { name: "复制正文 Markdown" })
 
   await theme.click()
   const icon = page.locator(".appearance-morph-icon path")
@@ -510,18 +508,6 @@ test("the theme icon morphs and copy feedback blends between states", async ({ c
   await theme.click()
   await expect(page.getByRole("button", { name: "明暗模式：深色" })).toBeVisible()
   await expect(icon).not.toHaveAttribute("d", lightPath!)
-
-  const outgoing = copy.locator(".copy-idle")
-  await expect(outgoing).toHaveCSS("opacity", "1")
-  await outgoing.evaluate((icon) => {
-    icon.addEventListener("transitionrun", (event) => {
-      if (event instanceof TransitionEvent && event.propertyName === "filter") icon.setAttribute("data-test-blur-transition", "")
-    })
-  })
-  await copy.click()
-  await expect(outgoing).toHaveAttribute("data-test-blur-transition", "")
-  await expect(outgoing).toBeHidden()
-  await expect(copy.locator(".copy-success")).toHaveCSS("opacity", "1")
 })
 
 test("the responsive image opens its original from the keyboard and returns focus", async ({ page }) => {
@@ -544,7 +530,7 @@ test("the responsive image opens its original from the keyboard and returns focu
   await expect(viewer.getByRole("img", { name: "YinYang 示例站的页面背景" })).toHaveAttribute("src", /\/posts\/reading\/markdown\/.*\.png$/u)
 })
 
-test("copy buttons suppress repeat writes and extend their feedback on each click", async ({ page }) => {
+test("copy buttons retarget the moving icon and suppress repeat writes", async ({ page }) => {
   await page.addInitScript(() => {
     let writes = 0
     const write = () =>
@@ -556,7 +542,14 @@ test("copy buttons suppress repeat writes and extend their feedback on each clic
     Object.defineProperty(navigator.clipboard, "write", { value: write })
     Object.defineProperty(navigator.clipboard, "writeText", { value: write })
   })
+  const iconModule = page.waitForResponse(/\/copy-icon\.[^/]+\.js$/u)
   await page.goto(article)
+  await page.evaluate(
+    async (url) => {
+      await import(url)
+    },
+    (await iconModule).url()
+  )
   await page.clock.install()
   const finishCopy = () => page.evaluate(() => document.dispatchEvent(new Event("finish-copy")))
   let writes = 0
@@ -564,10 +557,19 @@ test("copy buttons suppress repeat writes and extend their feedback on each clic
     const copy = page.getByRole("button", { name: label, exact: true }).first()
     await copy.click()
     await expect(copy).toHaveAttribute("data-copy-state", "pending")
+    const path = await copy.locator(".copy-morph path").elementHandle()
+    await expect(copy.locator(".copy-pending")).toBeHidden()
     await copy.click()
     await expect(page.locator("body")).toHaveAttribute("data-clipboard-writes", String(++writes))
-    await finishCopy()
+    const sameShapeOnCompletion = await path.evaluate(async (path) => {
+      const before = path.getAttribute("d")
+      document.dispatchEvent(new Event("finish-copy"))
+      await Promise.resolve()
+      return path.getAttribute("d") === before
+    })
+    expect(sameShapeOnCompletion).toBe(true)
     await expect(copy).toHaveAttribute("data-copy-state", "success")
+    expect(await path.evaluate((path) => path.isConnected)).toBe(true)
 
     await page.clock.runFor(950)
     await copy.click()
@@ -580,6 +582,80 @@ test("copy buttons suppress repeat writes and extend their feedback on each clic
     await expect(page.locator("body")).toHaveAttribute("data-clipboard-writes", String(++writes))
     await finishCopy()
   }
+})
+
+test("the same copy icon spins while waiting and settles upright after success", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      value: () => new Promise<void>((resolve) => document.addEventListener("finish-copy", () => resolve(), { once: true }))
+    })
+  })
+  const iconModule = page.waitForResponse(/\/copy-icon\.[^/]+\.js$/u)
+  await page.goto("/posts/markdown-table-demo/")
+  await page.evaluate(
+    async (url) => {
+      await import(url)
+    },
+    (await iconModule).url()
+  )
+  const copy = page.getByRole("button", { name: "复制 Markdown 表格", exact: true }).first()
+  const checkLength = await copy.locator(".copy-success path").evaluate((path) => (path as SVGPathElement).getTotalLength())
+  await copy.focus()
+  await copy.press("Enter")
+  const glyph = copy.locator(".copy-morph")
+  await expect(glyph).toHaveCSS("rotate", /^(?!(?:0deg|none)$).+deg$/u)
+  const original = await glyph.elementHandle()
+  await page.evaluate(() => document.dispatchEvent(new Event("finish-copy")))
+  await expect(copy).toHaveAttribute("data-copy-state", "success")
+  await expect(glyph).toHaveCSS("rotate", /^(?:0deg|none)$/u)
+  await expect.poll(() => glyph.locator("path").evaluate((path) => (path as SVGPathElement).getTotalLength())).toBeCloseTo(checkLength, 2)
+  expect(await original.evaluate((glyph) => glyph.isConnected)).toBe(true)
+})
+
+test("copy keeps a static success icon when the animation loads after the result", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      value: () => new Promise<void>((resolve) => document.addEventListener("finish-copy", () => resolve(), { once: true }))
+    })
+  })
+
+  const animationModule = /\/copy-icon\.[^/]+\.js$/u
+  let releaseModule!: () => void
+  const allowModule = new Promise<void>((resolve) => {
+    releaseModule = resolve
+  })
+  await page.route(animationModule, async (route) => {
+    await allowModule
+    await route.continue()
+  })
+
+  const request = page.waitForRequest(animationModule)
+  await page.goto(article, { waitUntil: "domcontentloaded" })
+  const copy = page.getByRole("button", { name: "复制代码", exact: true }).first()
+  const path = copy.locator(".copy-success path")
+  const original = await path.getAttribute("d")
+  await copy.click()
+  const moduleUrl = (await request).url()
+  try {
+    await expect(copy.locator(".copy-pending")).toHaveCSS("opacity", "1")
+    const fading = await copy.evaluate(async (button) => {
+      document.dispatchEvent(new Event("finish-copy"))
+      await new Promise(requestAnimationFrame)
+      const style = getComputedStyle(button.querySelector(".copy-pending")!)
+      return { opacity: Number(style.opacity), spin: style.animationName }
+    })
+    expect(fading.opacity).toBeGreaterThan(0)
+    expect(fading.spin).toBe("copy-pending-spin")
+    await expect(copy).toHaveAttribute("data-copy-state", "success")
+    expect(await path.getAttribute("d")).toBe(original)
+  } finally {
+    releaseModule()
+  }
+  await page.evaluate(async (url) => {
+    await import(url)
+    await new Promise(requestAnimationFrame)
+  }, moduleUrl)
+  expect(await path.getAttribute("d")).toBe(original)
 })
 
 test("fetches only the Markdown body when the reader copies it", async ({ page, context }) => {
@@ -796,8 +872,8 @@ test("display math reveals a ghost copy button and copies its TeX source", async
   expect(iconBounds.y + iconBounds.height / 2).toBeCloseTo(button!.y + button!.height / 2)
   await copy.click()
   await expect(copy).toHaveAttribute("data-copy-state", "success")
-  await expect(copy.locator(".copy-success")).toHaveCSS("opacity", "1")
-  await expect(copy.locator(".copy-success path")).not.toHaveCSS("stroke", "none")
+  await expect(copy.locator(".copy-feedback > svg:visible")).toHaveCSS("opacity", "1")
+  await expect(copy.locator(".copy-feedback > svg:visible path").first()).not.toHaveCSS("stroke", "none")
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source)
 })
 
@@ -868,7 +944,7 @@ test("formula copy displays one icon when clipboard states change quickly", asyn
     const counts: number[] = []
     return new Promise<number[]>((resolve) => {
       const observer = new MutationObserver(() => {
-        counts.push([...button.querySelectorAll("svg")].filter((icon) => getComputedStyle(icon).visibility === "visible").length)
+        counts.push([...button.querySelectorAll("svg")].filter((icon) => icon.getClientRects().length && getComputedStyle(icon).visibility === "visible").length)
         if (button.getAttribute("data-copy-state") === "success") {
           observer.disconnect()
           resolve(counts)
@@ -1384,17 +1460,20 @@ test("serves the original asset and lets a no-script reader open a sidenote", as
   }
 })
 
-test("the theme reveal switches reading colors together and keeps the circular animation", async ({ page }) => {
+test("the theme reveal updates reading colors and morphs its icon during the circular animation", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/posts/syntax-highlighting-test/")
   const button = page.getByRole("button", { name: /明暗模式/u })
   await button.press("Enter")
   await expect(page.locator("html")).toHaveAttribute("data-theme-mode", "light")
+  await expect(button.locator(".appearance-morph-icon path")).toBeVisible()
   const result = await button.evaluate(async (element) => {
     if (!(element instanceof HTMLButtonElement)) throw new Error("Expected the theme button")
     const code = document.querySelector(".reading pre")!
     const prior = getComputedStyle(code).backgroundColor
+    const path = element.querySelector(".appearance-morph-icon path")!
+    const priorPath = path.getAttribute("d")
     element.click()
     const deadline = performance.now() + 1500
     while (performance.now() < deadline) {
@@ -1404,16 +1483,17 @@ test("the theme reveal switches reading colors together and keeps the circular a
         const effect = animation.effect
         return effect instanceof KeyframeEffect && effect.pseudoElement === "::view-transition-new(root)" && effect.getKeyframes().some((frame) => frame.clipPath)
       })
-      if (!reveal) continue
+      if (!reveal || reveal.playState !== "running" || path.getAttribute("d") === priorPath) continue
       const paintTransitions = animations.filter((animation) => {
         const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null
         return animation instanceof CSSTransition && /^(color|background-color)$/u.test(animation.transitionProperty) && Boolean(target?.closest(".reading, .toc-desktop"))
       })
-      return { colorChanged: getComputedStyle(code).backgroundColor !== prior, paintTransitions: paintTransitions.length }
+      const iconLayer = getComputedStyle(element.ownerDocument.documentElement, "::view-transition-group(theme-toggle)")
+      return { colorChanged: getComputedStyle(code).backgroundColor !== prior, paintTransitions: paintTransitions.length, iconLayer: iconLayer.zIndex }
     }
-    throw new Error("Theme reveal did not start")
+    throw new Error("The icon did not morph during the theme reveal")
   })
-  expect(result).toEqual({ colorChanged: true, paintTransitions: 0 })
+  expect(result).toEqual({ colorChanged: true, paintTransitions: 0, iconLayer: "3" })
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
   await expect(page.locator(".reading pre").first()).toHaveCSS("transition-duration", "0.3s")
 })
@@ -1796,7 +1876,7 @@ test("the palette menu fits in a short landscape viewport", async ({ page }) => 
 test("copies a rendered table with its alignment", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/posts/markdown-table-demo/")
-  const wrapper = page.locator(".table-scroll").filter({ hasText: "默认居左" })
+  const wrapper = page.locator(".table-frame").filter({ hasText: "默认居左" })
   const cells = wrapper.locator("tbody tr").first().locator("td")
   await expect(cells.nth(1)).toHaveCSS("text-align", "center")
   await expect(cells.nth(2)).toHaveCSS("text-align", "right")
@@ -1804,15 +1884,19 @@ test("copies a rendered table with its alignment", async ({ page, context }) => 
   await expect(copy).toHaveCSS("pointer-events", "none")
   await copy.focus()
   await page.keyboard.press("Shift+Tab")
-  await expect(wrapper).not.toBeFocused()
+  await expect(wrapper.locator(".table-scroll")).not.toBeFocused()
   await copy.blur()
   await cells.first().hover()
   await expect(copy).toHaveCSS("pointer-events", "auto")
+  const tableBounds = (await wrapper.locator("table").boundingBox())!
+  const copyBounds = (await copy.boundingBox())!
+  expect(tableBounds.x + tableBounds.width - copyBounds.x - copyBounds.width).toBeCloseTo(8, 0)
+  expect(copyBounds.y - tableBounds.y).toBeCloseTo(4, 0)
   await copy.click()
   const copied = await page.evaluate(() => navigator.clipboard.readText())
   expect(copied).toMatch(/\| :-+ \| :-+: \| -+: \|/u)
   expect(copied).toContain("| 默认居左 | 居中显示 | 数字右对齐 |")
-  const codeTable = page.locator(".table-scroll").filter({ hasText: "2 + 3" })
+  const codeTable = page.locator(".table-frame").filter({ hasText: "2 + 3" })
   await codeTable.getByText("2 + 3", { exact: true }).hover()
   await codeTable.getByRole("button", { name: "复制 Markdown 表格" }).click()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("`2 + 3`")
@@ -1822,14 +1906,16 @@ test("scrolls a narrow wide table using the keyboard before reaching its copy bu
   await page.setViewportSize({ width: 320, height: 720 })
   await page.goto("/posts/csapp/2-representation-and-processing-of-information/")
   const table = page.getByRole("region", { name: "可横向滚动的表格" }).first()
-  const copy = table.getByRole("button", { name: "复制 Markdown 表格" })
+  const copy = page.locator(".table-frame").filter({ has: table }).getByRole("button", { name: "复制 Markdown 表格" })
   await copy.focus()
+  const copyBeforeScroll = (await copy.boundingBox())!
   await page.keyboard.press("Shift+Tab")
   await expect(table).toBeFocused()
   for (let step = 0; step < 8; step++) await page.keyboard.press("ArrowRight")
   await expect.poll(() => table.evaluate((element) => Math.abs(element.scrollWidth - element.clientWidth - element.scrollLeft))).toBeLessThan(2)
   await page.keyboard.press("Tab")
   await expect(copy).toBeFocused()
+  expect((await copy.boundingBox())!.x).toBeCloseTo(copyBeforeScroll.x, 0)
 })
 
 test("reflows long inline math at 200 percent text size on a narrow screen", async ({ page }) => {

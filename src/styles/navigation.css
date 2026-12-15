@@ -149,6 +149,19 @@
 :root.theme-revealing :is(#main, .navigation-loading) {
   view-transition-name: none;
 }
+:root.theme-revealing [data-appearance-mode] {
+  view-transition-name: theme-toggle;
+}
+:root.theme-revealing::view-transition-group(theme-toggle) {
+  animation: none;
+  z-index: 3;
+}
+:root.theme-revealing::view-transition-old(theme-toggle) {
+  display: none;
+}
+:root.theme-revealing::view-transition-new(theme-toggle) {
+  animation: none;
+}
 :root.theme-revealing::view-transition-group(root) {
   animation: none;
 }

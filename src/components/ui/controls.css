@@ -66,11 +66,33 @@
 .copy-error {
   color: var(--ink);
 }
+.icon-button[data-copy-state] .copy-pending {
+  animation: copy-pending-spin 800ms linear infinite;
+}
+@keyframes copy-pending-spin {
+  to {
+    rotate: 1turn;
+  }
+}
 .icon-button[data-morph-icon] > [data-mode-icon] {
   display: none;
 }
 :where(.math-actions) .copy-feedback > svg {
   transition-property: opacity, filter, transform;
+}
+.copy-feedback[data-copy-morph] > :not(.copy-morph) {
+  display: none;
+}
+.copy-feedback[data-copy-morph] > .copy-morph {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  visibility: visible;
+  rotate: 0deg;
+  transition: none;
+}
+[data-copy-state="error"] .copy-morph {
+  color: var(--ink);
 }
 .ui-tooltip {
   position: fixed;

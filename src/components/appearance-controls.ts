@@ -63,7 +63,7 @@ function mountAppearance(appearance: HTMLElement) {
   let mode = preferences.read().mode
   let morph: ReturnType<typeof import("./appearance-icon").mountAppearanceIcon> | undefined
   let loadingMorph = false
-  let revealing = false
+  let waitingForReveal = false
 
   const clearSizeDrag = () => {
     const session = drag
@@ -82,7 +82,7 @@ function mountAppearance(appearance: HTMLElement) {
     const current = preferences.read()
     if (current.mode !== mode) {
       mode = current.mode
-      if (!revealing) morph?.animate(mode)
+      if (!waitingForReveal) morph?.animate(mode)
     }
     const index = modes.findIndex(({ id }) => id === current.mode)
     const label = modes[index].label
@@ -146,12 +146,10 @@ function mountAppearance(appearance: HTMLElement) {
   const switchMode = (event: MouseEvent) => {
     if (!morph && !loadingMorph) {
       loadingMorph = true
-      const previousMode = mode
       void import("./appearance-icon")
         .then(({ mountAppearanceIcon }) => {
           if (signal.aborted) return
-          morph = mountAppearanceIcon(modeButton, previousMode)
-          if (!revealing) morph.animate(mode)
+          morph = mountAppearanceIcon(modeButton, mode)
         })
         .catch(() => undefined)
         .finally(() => {
@@ -173,24 +171,28 @@ function mountAppearance(appearance: HTMLElement) {
       y = bounds.y + bounds.height / 2
     }
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
-    revealing = true
+    waitingForReveal = true
     root.classList.add("theme-revealing")
     const transition = document.startViewTransition(() => {
       preferences.update({ mode: nextMode.id })
     })
+    const startIconMotion = () => {
+      waitingForReveal = false
+      if (!signal.aborted) morph?.animate(mode)
+    }
     void transition.ready
       .then(() => {
         root.animate(
           { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"] },
           { duration: 450, easing: "ease-in-out", fill: "both", pseudoElement: "::view-transition-new(root)" }
         )
+        startIconMotion()
       })
-      .catch(() => transition.skipTransition())
-    const cleanup = () => {
-      root.classList.remove("theme-revealing")
-      revealing = false
-      if (!signal.aborted) morph?.animate(mode)
-    }
+      .catch(() => {
+        transition.skipTransition()
+        startIconMotion()
+      })
+    const cleanup = () => root.classList.remove("theme-revealing")
     void transition.finished.then(cleanup, cleanup)
   }
 

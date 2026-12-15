@@ -72,12 +72,15 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
       }
       const properties = { tabIndex: 0, role: "region", ariaLabel: label.trim() || "可横向滚动的表格" }
       hasReadingActions ||= controls.length > 0
-      parent.children[index] = scrollFade({
+      const frame = scrollFade({
         type: "element",
         tagName: "div",
         properties: { className: ["table-scroll"], dataTable: "", ...properties },
-        children: [node, ...controls]
+        children: [node]
       })
+      frame.properties.className = ["scroll-fade", "table-frame"]
+      frame.children.push(...controls)
+      parent.children[index] = frame
     }
     if (node.tagName === "span" && Array.isArray(node.properties.className) && node.properties.className.includes("katex-display")) {
       hasReadingActions = addMathControls(node) || hasReadingActions
