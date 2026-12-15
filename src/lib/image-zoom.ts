@@ -6,7 +6,15 @@ export function openImageZoom(link: HTMLAnchorElement, image: HTMLImageElement) 
   style.textContent = styles
   document.head.append(style)
   const viewer = new PhotoSwipe({
-    dataSource: [{ src: link.href, width: Number(image.getAttribute("width")) || image.naturalWidth, height: Number(image.getAttribute("height")) || image.naturalHeight, alt: image.alt }],
+    dataSource: [
+      {
+        src: link.href,
+        msrc: image.currentSrc || image.src,
+        width: Number(image.getAttribute("width")) || image.naturalWidth,
+        height: Number(image.getAttribute("height")) || image.naturalHeight,
+        alt: image.alt
+      }
+    ],
     closeTitle: "关闭",
     zoomTitle: "缩放",
     showHideAnimationType: "fade",

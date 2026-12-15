@@ -510,7 +510,7 @@ test("the theme icon morphs between color modes", async ({ page }) => {
   await expect(icon).not.toHaveAttribute("d", lightPath!)
 })
 
-test("the responsive image opens its original from the keyboard and returns focus", async ({ page }) => {
+test("image zoom shows the loaded thumbnail while waiting for the original and returns focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(article)
   const link = page.getByRole("link", { name: "查看原图（YinYang 示例站的页面背景）" })
@@ -519,15 +519,44 @@ test("the responsive image opens its original from the keyboard and returns focu
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await expect(image).toHaveAttribute("srcset", /400w,/u)
   await expect(link).toHaveAttribute("href", /\/posts\/reading\/markdown\/.*\.png$/u)
-  await link.focus()
-  await page.keyboard.press("Enter")
+  const thumbnail = await image.evaluate((img: HTMLImageElement) => img.currentSrc)
+  const originalUrl = await link.evaluate((anchor: HTMLAnchorElement) => anchor.href)
+  expect(thumbnail).not.toBe(originalUrl)
+  let releaseOriginal!: () => void
+  const pendingOriginal = new Promise<void>((resolve) => {
+    releaseOriginal = resolve
+  })
+  await page.route(originalUrl, async (route) => {
+    await pendingOriginal
+    await route.continue()
+  })
+
   const viewer = page.getByRole("dialog", { name: "图片预览" })
-  await expect(viewer).toBeVisible()
+  try {
+    await link.focus()
+    await page.keyboard.press("Enter")
+    const placeholder = viewer.locator("img.pswp__img--placeholder")
+    await expect(placeholder).toBeVisible()
+    await expect(placeholder).toHaveAttribute("src", thumbnail)
+    await expect.poll(() => placeholder.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    await expect(viewer.locator("div.pswp__img--placeholder")).toHaveCount(0)
+    await expect(viewer.locator(".pswp__bg")).toHaveCSS("opacity", "0.8")
+    await page.keyboard.press("Escape")
+    await expect(viewer).toBeHidden()
+    await expect(link).toBeFocused()
+  } finally {
+    releaseOriginal()
+  }
+
+  await page.keyboard.press("Enter")
+  const original = viewer.getByRole("img", { name: "YinYang 示例站的页面背景" })
+  await expect(original).toHaveAttribute("src", originalUrl)
+  await expect.poll(() => original.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  await expect(viewer.locator(".pswp__img--placeholder")).toHaveCount(0)
+  await expect(viewer.locator(".pswp__bg")).toHaveCSS("opacity", "0.8")
   await page.keyboard.press("Escape")
   await expect(viewer).toBeHidden()
   await expect(link).toBeFocused()
-  await page.keyboard.press("Enter")
-  await expect(viewer.getByRole("img", { name: "YinYang 示例站的页面背景" })).toHaveAttribute("src", /\/posts\/reading\/markdown\/.*\.png$/u)
 })
 
 test("copy buttons retarget the moving icon and suppress repeat writes", async ({ page }) => {
