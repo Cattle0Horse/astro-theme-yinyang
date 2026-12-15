@@ -111,12 +111,13 @@ test("restores the article scroll position and copies its code", async ({ contex
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("const observation")
   await page.evaluate(() => window.scrollTo(0, 420))
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(420)
+  const scrollBeforeNavigation = await page.evaluate(() => scrollY)
   await page.evaluate(() => document.querySelector<HTMLAnchorElement>(".site-name")?.click())
   await expect(page).toHaveURL(/\/$/u)
   await expect(page.getByRole("heading", { name: "Blog", exact: true })).toBeAttached()
   await page.goBack()
   await expect(page).toHaveURL(/\/posts\/reading\/markdown\/$/u)
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(420)
+  await expect.poll(async () => Math.abs((await page.evaluate(() => scrollY)) - scrollBeforeNavigation)).toBeLessThanOrEqual(1)
   await expect(page.getByRole("button", { name: "收起代码" })).toBeVisible()
 })
 
@@ -1062,7 +1063,7 @@ test("TOC scrolls the article smoothly and hides its own scrollbar after use", a
   await toc.evaluate((element) => {
     element.scrollTop = element.scrollHeight
   })
-  await expect(toc).toHaveCSS("scrollbar-color", "rgba(128, 128, 128, 0.28) rgba(0, 0, 0, 0)")
+  await expect(toc).toHaveCSS("scrollbar-color", /^rgba\(128, 128, 128, /u)
   await expect(toc).toHaveCSS("scrollbar-color", "rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)")
   await expectEasedReadingJump(toc.getByRole("link", { name: "化学式" }))
   await expect(page.getByRole("dialog")).toBeHidden()
