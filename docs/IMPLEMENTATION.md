@@ -68,7 +68,7 @@ Astro 页面输出缺页提示和返回链接。省略 `notFound.available` 时�
 
 ## 格式与诊断
 
-- 本仓库的格式基线为 2 空格缩进、LF、`printWidth: 188`、无分号、无尾逗号，保留 `package.json` 键顺序。Oxfmt 与 Astro 官方 Prettier 插件分别检查源码和 `.astro` 模板，沿用相同风格。
+- 本仓库的格式基线为 2 空格缩进、LF、`printWidth: 188`、无分号、无尾逗号，保留 `package.json` 键顺序。Oxfmt 统一格式化源码和 `.astro` 模板。
 - `.oxlintrc.json` 使用 `@stylistic/eslint-plugin` 检查声明前后及类方法之间的空行。批量格式化排除构建产物、锁文件和 Markdown 内容。
 - 本地及 CI 共用 `package.json` 中的检查命令。格式化、Oxlint、`astro check` 和静态构建分别核对格式、源码规则、类型和发布产物。
 - 静态构建后，`pnpm test:links` 使用 Lychee 检查发布页面的站内链接。构建时设置 `ANALYZE_BUNDLE=1` 可在 `.astro/reports/bundle.html` 查看客户端模块的体积分布。
