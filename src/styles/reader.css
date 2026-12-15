@@ -438,8 +438,8 @@
   font: var(--ui-weight-strong) var(--fs-ui) / 1.4 var(--ui-font);
 }
 .sidenote-dialog-header button {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--control-size-large);
+  height: var(--control-size-large);
   color: var(--muted);
   cursor: pointer;
   font-size: 1.4rem;

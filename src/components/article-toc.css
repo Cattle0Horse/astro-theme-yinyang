@@ -77,12 +77,12 @@
   display: inline-flex;
   align-items: center;
   position: fixed;
-  inset-inline-start: calc(100vw - 16px - 44px);
+  inset-inline-start: calc(100vw - 16px - var(--control-size-large));
   inset-block-end: calc(20px + env(safe-area-inset-bottom));
   z-index: 10;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--control-size-large);
+  height: var(--control-size-large);
   border: 1px solid var(--rule);
   border-radius: 50%;
   background: var(--paper);
@@ -137,9 +137,9 @@ html[data-toc-open] body {
   padding-top: 10px;
 }
 .toc-dialog-header .icon-button {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
+  flex: 0 0 var(--control-size-large);
+  width: var(--control-size-large);
+  height: var(--control-size-large);
 }
 .toc-article-title {
   margin-top: 8px;
@@ -159,7 +159,7 @@ html[data-toc-open] body {
   padding: 0;
 }
 .toc-dialog .toc-links a {
-  min-height: 44px;
+  min-height: var(--control-size-large);
   padding-block: 9px;
   padding-inline-end: 12px;
   border-radius: 9px;

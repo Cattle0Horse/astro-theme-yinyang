@@ -1,10 +1,10 @@
 ---
-import EntryMeta from "./EntryMeta.astro"
 import EntryTitle from "./EntryTitle.astro"
 import ArticleBody from "./ArticleBody.astro"
 import ReadingEntries from "./ReadingEntries.astro"
 import CopyText from "./CopyText"
-import { entryPath, entryTitle } from "../lib/content"
+import { entryPath, entryTitle, tagsPath } from "../lib/content"
+import { dateParts, tagId } from "../lib/content-format"
 import { articleEditUrl } from "../lib/edit-page"
 import type { MarkdownContent, RenderedEntry } from "../lib/entry-render"
 import type { Entry } from "../lib/content"
@@ -23,6 +23,9 @@ const description = entry.data.description || title
 const image = entry.data.cover ? new URL(entry.data.cover, new URL(href, Astro.site)).href : undefined
 const ai = entry.data.ai
 const editUrl = articleEditUrl(entry)
+const { date, tags } = entry.data
+const { year, month, day, time } = dateParts(date)
+const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
 ---
 
 <ReadingEntries entries={[entry]} title={title} description={description} image={image}>
@@ -34,7 +37,16 @@ const editUrl = articleEditUrl(entry)
           <EntryTitle {title} lang={entry.data.lang} />
         </h1>
         <div class="article-meta-row">
-          <EntryMeta entry={entry} />
+          <div class="article-metadata">
+            <time class="entry-date" datetime={date} data-entry-part="time">
+              {dateLabel}
+            </time>
+            {tags.map((tag) => (
+              <a class="tag-link" href={tagsPath(entry.collection, tagId(tag))}>
+                #{tag}
+              </a>
+            ))}
+          </div>
           <div class="article-toolbar" role="group" aria-label="原文操作">
             {editUrl && (
               <a class="icon-button" href={editUrl} data-tooltip="编辑原文" aria-label="编辑原文">
