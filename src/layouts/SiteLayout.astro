@@ -7,6 +7,7 @@ import { basePath } from "../lib/content-format"
 import { startAppearance } from "../lib/appearance"
 import type { Appearance } from "../lib/appearance"
 import canvas from "../styles/canvas.css?raw"
+import proseFontUrl from "lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css?url&no-inline"
 import katexStylesUrl from "katex/dist/katex.min.css?url&no-inline"
 import "../styles/site.css"
 
@@ -27,12 +28,7 @@ const initial = { mode: "system", palette: site.defaultPalette, size: 15 } satis
 const paletteIds = site.allowPaletteChoice ? site.palettes.map(({ id }) => id) : [site.defaultPalette]
 const init = "(" + startAppearance.toString() + ")(" + JSON.stringify(paletteIds) + "," + JSON.stringify(initial) + ")"
 const katexStyles = import.meta.env.DEV ? katexStylesUrl + "&direct" : katexStylesUrl
-const proseFont = {
-  href: "https://cdn.jsdelivr.net/npm/lxgw-wenkai-gb-web@1.530.0/lxgwwenkaigb-regular/result.css",
-  integrity: "sha384-a4xGAEhcGmzUBzmYy62y1vonvX8IU/OLmmmsc2MfJEVku4mWRxE8GwtiWHYnoTqJ",
-  crossorigin: "anonymous",
-  referrerpolicy: "no-referrer"
-} as const
+const proseFont = import.meta.env.DEV ? proseFontUrl + "&direct" : proseFontUrl
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@type": article ? "BlogPosting" : "WebPage",
@@ -62,7 +58,7 @@ const contentMotion = {
     <meta name="description" content={description} />
     <link rel="icon" href={basePath(site.favicon)} />
     {hasKatex && <link rel="stylesheet" href={katexStyles} />}
-    {hasReading && <link rel="stylesheet" {...proseFont} media="print" onload="this.removeAttribute('media')" />}
+    {hasReading && <link rel="stylesheet" href={proseFont} media="print" onload="this.removeAttribute('media')" />}
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical.href} />}
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
@@ -75,7 +71,7 @@ const contentMotion = {
     <script is:inline type="application/ld+json" set:html={jsonLd}></script>
     <ClientRouter />
     <noscript>
-      {hasReading && <link rel="stylesheet" {...proseFont} />}
+      {hasReading && <link rel="stylesheet" href={proseFont} />}
       <style>
         [data-enhancement] {
           display: none !important;

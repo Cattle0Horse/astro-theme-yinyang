@@ -215,6 +215,9 @@ importers:
       lucide-react:
         specifier: ^1.91.0
         version: 1.91.0(@types/react@19.3.4)(react@19.3.1)
+      lxgw-wenkai-gb-web:
+        specifier: 1.530.0
+        version: 1.530.0
       mdast-util-directive:
         specifier: ^3.2.1
         version: 3.2.1
@@ -2342,6 +2345,9 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
+
+  lxgw-wenkai-gb-web@1.530.0:
+    resolution: {integrity: sha512-hZ2FQTK56R40/UUMGxYrcoq8QP8KDKvTPLR7n3j6g/3Nj0l4RIAdqGnR9e/9hfel8sadCgmRaHBbHn5C+9y6ZQ==}
 
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
@@ -5306,6 +5312,8 @@ snapshots:
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
+
+  lxgw-wenkai-gb-web@1.530.0: {}
 
   magic-string@1.4.5:
     dependencies:

@@ -2,6 +2,7 @@
 import EntryTitle from "./EntryTitle.astro"
 import ArticleBody from "./ArticleBody.astro"
 import ReadingEntries from "./ReadingEntries.astro"
+import ReadingActions from "./ReadingActions.astro"
 import CopyText from "./CopyText"
 import { entryPath, entryTitle, tagsPath } from "../lib/content"
 import { dateParts, tagId } from "../lib/content-format"
@@ -59,7 +60,8 @@ const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
                 <FileCode aria-hidden="true" />
               </a>
             )}
-            {entry.body && <CopyText source={href + "body.md"} client:idle />}
+            {entry.body && <ReadingActions />}
+            {entry.body && <CopyText source={href + "body.md"} />}
           </div>
         </div>
         {ai && ai !== "none" && (

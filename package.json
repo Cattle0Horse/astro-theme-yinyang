@@ -55,6 +55,7 @@
     "hast-util-to-html": "^9.0.7",
     "katex": "^0.16.47",
     "lucide-react": "^1.91.0",
+    "lxgw-wenkai-gb-web": "1.530.0",
     "mdast-util-directive": "^3.2.1",
     "mdast-util-gfm": "^3.1.0",
     "mdast-util-math": "^3.0.0",

@@ -121,7 +121,7 @@ test("restores the article scroll position and copies its code", async ({ contex
   await expect(page.getByRole("button", { name: "收起代码" })).toBeVisible()
 })
 
-test("refresh uses the saved dark canvas while styles load and paints without waiting for the font CDN", async ({ page }) => {
+test("refresh uses the saved dark canvas while styles load and paints without waiting for the reading font", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" })
   await page.addInitScript(() => localStorage.setItem("yinyang:appearance", JSON.stringify({ mode: "dark", palette: "indigo", size: 15 })))
   let releaseTheme!: () => void
@@ -137,7 +137,7 @@ test("refresh uses the saved dark canvas while styles load and paints without wa
     await theme
     await route.continue()
   })
-  await page.route(/cdn\.jsdelivr\.net\/npm\/lxgw-wenkai-gb-web@[^/]+\/[^/]+\/result\.css$/u, async (route) => {
+  await page.route(/\/_astro\/result\.[^/]+\.css$/u, async (route) => {
     fontRequested = true
     await font
     await route.fulfill({ status: 503 })
@@ -574,6 +574,7 @@ test("copy buttons retarget the moving icon and suppress repeat writes", async (
   })
   const iconModule = page.waitForResponse(/\/copy-icon\.[^/]+\.js$/u)
   await page.goto(article)
+  await page.getByRole("button", { name: "复制正文 Markdown", exact: true }).first().focus()
   await page.evaluate(
     async (url) => {
       await import(url)
@@ -622,6 +623,7 @@ test("the same copy icon spins while waiting and settles upright after success",
   })
   const iconModule = page.waitForResponse(/\/copy-icon\.[^/]+\.js$/u)
   await page.goto("/posts/markdown-table-demo/")
+  await page.getByRole("button", { name: "复制 Markdown 表格", exact: true }).first().focus()
   await page.evaluate(
     async (url) => {
       await import(url)
@@ -697,6 +699,8 @@ test("fetches only the Markdown body when the reader copies it", async ({ page, 
   })
   await page.goto(article)
   expect(requests).toEqual([])
+  await expect(page.locator("astro-island")).toHaveCount(0)
+  expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("/copy-icon.")))).toBe(false)
   const actions = page.getByRole("group", { name: "原文操作" })
   await actions.getByRole("button", { name: "复制正文 Markdown" }).click()
   await expect(actions.getByRole("status")).toHaveText("已复制")
