@@ -2,7 +2,23 @@ import { supportsViewTransitions, type TransitionBeforePreparationEvent } from "
 import { cancelSharedEntryMotion, entryTagLink, interruptEntryEntrance, prepareEntryMotion } from "./entry-motion"
 import { clearHeadingFeedback } from "./heading-feedback"
 import { closeHeaderMenu, openHeaderMenu } from "../components/header-menu"
+import { prepareCopyIcon } from "./copy-state"
+import "./image-zoom-trigger"
 import { returnToPageStart } from "./reading-history"
+
+function prepareReading(page: Document) {
+  if (!page.querySelector(".reading")) return
+  const modules = []
+  if (page.querySelector("[data-reading-actions]")) modules.push(import("../components/reading-actions"))
+  if (page.querySelector('[data-reading-action="copy"]')) modules.push(prepareCopyIcon())
+  if (page.querySelector("[data-toc-for]")) modules.push(import("../components/article-toc"))
+  if (page.querySelector(".reading .katex")) modules.push(import("./math-selection"))
+  if (page.querySelector("[data-footnote-ref]")) modules.push(import("./footnote-feedback"))
+  if (page.querySelector("a[data-image-zoom]")) modules.push(import("./image-zoom"))
+  return Promise.allSettled(modules)
+}
+
+void prepareReading(document)
 
 let pendingNavigation: { href: string } | undefined
 let loadingTimer = 0
@@ -60,7 +76,17 @@ document.addEventListener("astro:before-preparation", (event) => {
     document.addEventListener("astro:after-swap", finish, { once: true, signal })
     setNavigationLoading(true)
     try {
+      const link = preparation.sourceElement
+      if (link instanceof Element && link.closest("[data-entry-preview]")?.getAttribute("data-entry-preview") === to.pathname) {
+        void Promise.allSettled([prepareCopyIcon(), import("../components/reading-actions")])
+      }
       await load()
+      if (signal.aborted || preparation.defaultPrevented) return
+      const reading = prepareReading(preparation.newDocument)
+      if (reading) {
+        // Slow optional modules must not hold the article behind the loading indicator.
+        await Promise.race([reading, new Promise<void>((resolve) => window.setTimeout(resolve, 150))])
+      }
       if (supportsViewTransitions && !signal.aborted && !preparation.defaultPrevented) {
         prepareEntryMotion(preparation, sourceTag)
       }

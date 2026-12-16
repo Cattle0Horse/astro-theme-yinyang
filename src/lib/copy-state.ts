@@ -9,19 +9,19 @@ export type CopyState = keyof typeof copyStatus
 type MountCopyIcon = typeof import("../components/ui/copy-icon").mountCopyIcon
 
 const copyFeedbackDuration = 1800
-let copyIconModule: MountCopyIcon | "loading" | undefined
+let mountIcon: MountCopyIcon | undefined
+let iconReady: Promise<void> | undefined
 
 export function prepareCopyIcon() {
-  if (copyIconModule) return
-  copyIconModule = "loading"
-  void import("../components/ui/copy-icon").then(
+  iconReady ??= import("../components/ui/copy-icon").then(
     (module) => {
-      copyIconModule = module.mountCopyIcon
+      mountIcon = module.mountCopyIcon
     },
     () => {
-      copyIconModule = undefined
+      iconReady = undefined
     }
   )
+  return iconReady
 }
 
 export function createCopyFeedback(onChange: (state: CopyState | undefined) => void) {
@@ -50,10 +50,10 @@ export function createCopyFeedback(onChange: (state: CopyState | undefined) => v
     }
 
     const operation = ++generation
-    prepareCopyIcon()
-    if (!icon && button.isConnected && typeof copyIconModule === "function") {
+    void prepareCopyIcon()
+    if (!icon && button.isConnected && mountIcon) {
       try {
-        icon = copyIconModule(button)
+        icon = mountIcon(button)
       } catch {
         // The static icons cover this operation if the morph cannot mount.
       }

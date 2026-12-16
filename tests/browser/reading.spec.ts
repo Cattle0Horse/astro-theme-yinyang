@@ -528,9 +528,33 @@ test("the theme icon morphs between color modes", async ({ page }) => {
   await expect(icon).not.toHaveAttribute("d", lightPath!)
 })
 
+test("a stalled lightbox download leaves the article and its copy controls usable", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.goto("/")
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const zoom = /\/image-zoom\.[^/]+\.js$/u
+  await page.route(zoom, async (route) => {
+    await promise
+    await route.continue()
+  })
+  try {
+    const request = page.waitForRequest(zoom)
+    await page.getByRole("link", { name: "阅读与记录之间" }).click()
+    await request
+    const copy = page.getByRole("button", { name: "复制正文 Markdown" })
+    await copy.click()
+    await expect(copy).toHaveAttribute("data-copy-state", "success")
+    await expect(copy.locator(".copy-morph")).toBeVisible()
+  } finally {
+    resolve()
+  }
+})
+
 test("image zoom shows the loaded thumbnail while waiting for the original and returns focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
+  const zoom = page.waitForResponse(/\/image-zoom\.[^/]+\.js$/u)
   await page.goto(article)
+  await zoom
   const link = page.getByRole("link", { name: "查看原图（YinYang 示例站的页面背景）" })
   const image = link.locator("img")
   await link.scrollIntoViewIfNeeded()
@@ -591,7 +615,6 @@ test("copy buttons retarget the moving icon and suppress repeat writes", async (
   })
   const iconModule = page.waitForResponse(/\/copy-icon\.[^/]+\.js$/u)
   await page.goto(article)
-  await page.getByRole("button", { name: "复制正文 Markdown", exact: true }).first().focus()
   await page.evaluate(
     async (url) => {
       await import(url)
@@ -640,7 +663,6 @@ test("the same copy icon spins while waiting and settles upright after success",
   })
   const iconModule = page.waitForResponse(/\/copy-icon\.[^/]+\.js$/u)
   await page.goto("/posts/markdown-table-demo/")
-  await page.getByRole("button", { name: "复制 Markdown 表格", exact: true }).first().focus()
   await page.evaluate(
     async (url) => {
       await import(url)
@@ -717,7 +739,6 @@ test("fetches only the Markdown body when the reader copies it", async ({ page, 
   await page.goto(article)
   expect(requests).toEqual([])
   await expect(page.locator("astro-island")).toHaveCount(0)
-  expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("/copy-icon.")))).toBe(false)
   const actions = page.getByRole("group", { name: "原文操作" })
   await actions.getByRole("button", { name: "复制正文 Markdown" }).click()
   await expect(actions.getByRole("status")).toHaveText("已复制")

@@ -52,7 +52,7 @@ async function writeUiFonts(output: string, text: string) {
   ] as const) {
     const url = new URL(import.meta.resolve(`@zf-web-font/opposans/OPPOSans-${style}.woff2`))
     const name = await saveSubset(output, url, text)
-    uiRules.push(`@font-face{font-family:"OPPO Sans";src:local("OPPO Sans ${style}"),url(${name}) format("woff2");font-weight:${weight};font-display:swap}`)
+    uiRules.push(`@font-face{font-family:"OPPO Sans";src:local("OPPO Sans ${style}"),url(${name}) format("woff2");font-weight:${weight};font-display:optional}`)
   }
   await writeFile(join(output, "ui.css"), uiRules.join("\n"))
 }

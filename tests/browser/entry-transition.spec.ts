@@ -435,6 +435,9 @@ test("shows loading on a slow navigation then staggers the entrance until readin
   try {
     await page.getByRole("link", { name: "阅读与记录之间" }).click()
     await expect(page.getByRole("status").filter({ hasText: "正在加载" })).toBeVisible()
+    const angle = () => page.locator(".navigation-loading-label").evaluate((label) => getComputedStyle(label, "::before").rotate)
+    const initial = await angle()
+    await expect.poll(angle).not.toBe(initial)
     await expect(page.getByRole("heading", { name: "Blog" })).toBeAttached()
   } finally {
     release()

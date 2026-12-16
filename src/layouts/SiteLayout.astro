@@ -1,7 +1,6 @@
 ---
 import { ClientRouter } from "astro:transitions"
 import SiteHeader from "../components/SiteHeader.astro"
-import MathSelection from "../components/MathSelection.astro"
 import { site } from "../site.config"
 import { basePath } from "../lib/content-format"
 import { startAppearance } from "../lib/appearance"
@@ -97,7 +96,6 @@ const contentMotion = {
     <main id="main" transition:name="reading-content" transition:animate={{ forwards: contentMotion, backwards: contentMotion }}>
       <slot />
     </main>
-    {hasKatex && <MathSelection />}
   </body>
 </html>
 

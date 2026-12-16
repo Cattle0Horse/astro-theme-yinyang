@@ -1,3 +1,9 @@
+@keyframes img-loading-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
 @theme inline {
   --color-paper: var(--paper);
   --color-ink: var(--ink);

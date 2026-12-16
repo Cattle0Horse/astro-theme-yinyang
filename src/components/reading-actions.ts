@@ -1,5 +1,6 @@
 import { animateCodeHeight } from "../lib/code-block"
-import { copyStatus, createCopyFeedback, prepareCopyIcon } from "../lib/copy-state"
+import { installReadingFeature } from "../lib/reading-features"
+import { copyStatus, createCopyFeedback } from "../lib/copy-state"
 
 async function copyMarkdown(source: string) {
   const clipboard = navigator.clipboard
@@ -15,18 +16,13 @@ async function copyMarkdown(source: string) {
   } else await clipboard.writeText(await markdown)
 }
 
-export function mountReadingActions(article: HTMLElement) {
+installReadingFeature("[data-reading-actions]", mountReadingActions)
+
+function mountReadingActions(article: HTMLElement) {
   const controller = new AbortController()
   const { signal } = controller
   const copyButtons = new Map<HTMLButtonElement, ReturnType<typeof createCopyFeedback>>()
   let openTable: Element | null = null
-
-  function prepareCopy(event: Event) {
-    if (event.target instanceof Element && event.target.closest('button[data-reading-action="copy"]')) prepareCopyIcon()
-  }
-
-  article.addEventListener("pointerover", prepareCopy, { signal })
-  article.addEventListener("focusin", prepareCopy, { signal })
 
   function copy(button: HTMLButtonElement, write: () => Promise<void>) {
     let feedback = copyButtons.get(button)

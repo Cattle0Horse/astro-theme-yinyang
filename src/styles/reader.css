@@ -145,11 +145,6 @@
     transform: translateX(270%);
   }
 }
-@keyframes img-loading-spin {
-  to {
-    rotate: 1turn;
-  }
-}
 .reading figcaption {
   font: var(--fs-meta)/1.5 var(--ui-font);
   color: var(--muted);

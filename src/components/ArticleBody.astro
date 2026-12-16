@@ -4,7 +4,6 @@ import type { Entry } from "../lib/content"
 import { entryTitle } from "../lib/content"
 import type { RenderedEntry } from "../lib/entry-render"
 import ArticleToc from "./ArticleToc.astro"
-import ReadingActions from "./ReadingActions.astro"
 
 interface Props {
   entry: Entry
@@ -16,7 +15,6 @@ const { features, scope, toc } = article
 ---
 
 {toc.length > 0 && <ArticleToc scope={scope} title={entryTitle(entry)} headings={toc} lang={entry.data.lang} />}
-{article.hasReadingActions && <ReadingActions />}
 <div
   id={scope}
   class="reading"

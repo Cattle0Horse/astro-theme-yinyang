@@ -31,3 +31,5 @@ document.addEventListener("astro:before-swap", () => {
   for (const formula of selected) formula.removeAttribute("data-math-selected")
   selected.clear()
 })
+
+export {}
