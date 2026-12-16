@@ -4,12 +4,17 @@
 @import "../components/appearance.css";
 @import "../components/site-header.css";
 @import "./entries.css";
-@import "./prose.css";
 @import "./navigation.css";
-@import "./reader.css";
 @import "./scroll-fade.css";
-@import "../components/article-toc.css";
 
 @source "../components";
 @source "../layouts";
 @source "../routes";
+
+@font-face {
+  font-family: "Fira Code";
+  src: url("firacode/distr/woff2/FiraCode-VF.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: optional;
+}

@@ -1,7 +1,6 @@
 import { supportsViewTransitions, type TransitionBeforePreparationEvent } from "astro:transitions/client"
 import { cancelSharedEntryMotion, entryTagLink, interruptEntryEntrance, prepareEntryMotion } from "./entry-motion"
 import { clearHeadingFeedback } from "./heading-feedback"
-import { clearFootnoteFeedback } from "./footnote-feedback"
 import { closeHeaderMenu, openHeaderMenu } from "../components/header-menu"
 import { returnToPageStart } from "./reading-history"
 
@@ -22,7 +21,7 @@ document.addEventListener(
     event.preventDefault()
     interruptEntryEntrance()
     clearHeadingFeedback()
-    clearFootnoteFeedback()
+    document.dispatchEvent(new Event("reading:reset"))
     closeHeaderMenu(link.closest<HTMLDetailsElement>(openHeaderMenu), true)
     returnToPageStart(new URL(link.href), Boolean(pendingNavigation))
   },

@@ -121,6 +121,23 @@ test("restores the article scroll position and copies its code", async ({ contex
   await expect(page.getByRole("button", { name: "收起代码" })).toBeVisible()
 })
 
+test("reading fonts load from the site without locally installed fonts", async ({ page }) => {
+  const session = await page.context().newCDPSession(page)
+  await session.send("DOM.enable")
+  await session.send("CSS.enable")
+  await session.send("CSS.setLocalFontsEnabled", { enabled: false })
+  await page.goto(article)
+  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "LXGW WenKai GB"', "阅读") && [...document.fonts].some((face) => face.family.includes("WenKai")))).toBe(true)
+  const fonts = await page.evaluate(async () => {
+    const prose = await document.fonts.load('16px "LXGW WenKai GB"', "阅读")
+    const code = await document.fonts.load('16px "Fira Code"', "const")
+    const regular = await document.fonts.load('400 16px "OPPO Sans"', "阅读")
+    const medium = await document.fonts.load('500 16px "OPPO Sans"', "阅读")
+    return [prose.length, code.length, regular.length, medium.length]
+  })
+  for (const count of fonts) expect(count).toBeGreaterThan(0)
+})
+
 test("refresh uses the saved dark canvas while styles load and paints without waiting for the reading font", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" })
   await page.addInitScript(() => localStorage.setItem("yinyang:appearance", JSON.stringify({ mode: "dark", palette: "indigo", size: 15 })))
@@ -137,7 +154,7 @@ test("refresh uses the saved dark canvas while styles load and paints without wa
     await theme
     await route.continue()
   })
-  await page.route(/\/_astro\/result\.[^/]+\.css$/u, async (route) => {
+  await page.route(/\/fonts\/reading\.css$/u, async (route) => {
     fontRequested = true
     await font
     await route.fulfill({ status: 503 })

@@ -10,6 +10,7 @@ import { remarkLegacyMath } from "./lib/markdown/legacy-math.ts"
 import { remarkSidenotes } from "./lib/markdown/sidenotes.ts"
 import { rehypeReading } from "./lib/markdown/reading.ts"
 import { remarkTableSource } from "./lib/markdown/tables.ts"
+import { buildFonts } from "./lib/build-fonts.ts"
 import { inlineReading } from "./lib/inline-reading.ts"
 import type { ThemeOptions } from "./site.config.ts"
 
@@ -40,6 +41,7 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
     {
       name: "astro-theme-yinyang",
       hooks: {
+        "astro:build:done": buildFonts,
         "astro:config:setup": ({ command, injectRoute, updateConfig }) => {
           if (!options.favicon) injectRoute({ pattern: "/logo.png", entrypoint: new URL("./routes/logo.png.ts", import.meta.url) })
           for (const [pattern, file] of Object.entries(routes)) {

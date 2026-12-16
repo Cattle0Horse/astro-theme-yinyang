@@ -7,7 +7,7 @@ import { basePath } from "../lib/content-format"
 import { startAppearance } from "../lib/appearance"
 import type { Appearance } from "../lib/appearance"
 import canvas from "../styles/canvas.css?raw"
-import proseFontUrl from "lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css?url&no-inline"
+import readingUrl from "../styles/reading.css?url&no-inline"
 import katexStylesUrl from "katex/dist/katex.min.css?url&no-inline"
 import "../styles/site.css"
 
@@ -28,7 +28,9 @@ const initial = { mode: "system", palette: site.defaultPalette, size: 15 } satis
 const paletteIds = site.allowPaletteChoice ? site.palettes.map(({ id }) => id) : [site.defaultPalette]
 const init = "(" + startAppearance.toString() + ")(" + JSON.stringify(paletteIds) + "," + JSON.stringify(initial) + ")"
 const katexStyles = import.meta.env.DEV ? katexStylesUrl + "&direct" : katexStylesUrl
-const proseFont = import.meta.env.DEV ? proseFontUrl + "&direct" : proseFontUrl
+const readingStyles = import.meta.env.DEV ? readingUrl + "&direct" : readingUrl
+const uiFont = import.meta.env.DEV ? (await import("../styles/ui-fonts.css?url&no-inline")).default + "&direct" : basePath("fonts/ui.css")
+const proseFont = import.meta.env.DEV ? (await import("lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css?url&no-inline")).default + "&direct" : basePath("fonts/reading.css")
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@type": article ? "BlogPosting" : "WebPage",
@@ -57,6 +59,8 @@ const contentMotion = {
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="icon" href={basePath(site.favicon)} />
+    <link rel="stylesheet" href={uiFont} />
+    {hasReading && <link rel="stylesheet" href={readingStyles} />}
     {hasKatex && <link rel="stylesheet" href={katexStyles} />}
     {hasReading && <link rel="stylesheet" href={proseFont} media="print" onload="this.removeAttribute('media')" />}
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical.href} />}
@@ -99,10 +103,8 @@ const contentMotion = {
 
 <script>
   import "../lib/entry-transition"
-  import "../lib/footnote-feedback"
   import "../lib/link-underline"
   import "../lib/scroll-fade"
-  import "../lib/image-zoom-trigger"
   import "../components/tooltip"
 
   const root = document.documentElement

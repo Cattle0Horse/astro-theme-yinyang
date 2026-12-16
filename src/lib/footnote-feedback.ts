@@ -32,7 +32,7 @@ function textRange(target: HTMLElement) {
   if (/[\p{L}\p{N}\p{S}]/u.test(range.toString())) return range
 }
 
-export function clearFootnoteFeedback() {
+function clearFootnoteFeedback() {
   cancelAnimationFrame(frame)
   current = undefined
 }
@@ -92,4 +92,5 @@ document.addEventListener(
 )
 window.addEventListener("hashchange", highlightCurrentFragment)
 document.addEventListener("astro:page-load", highlightCurrentFragment)
+document.addEventListener("reading:reset", clearFootnoteFeedback)
 document.addEventListener("astro:before-swap", clearFootnoteFeedback)
