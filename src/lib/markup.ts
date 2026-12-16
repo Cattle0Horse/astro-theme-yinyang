@@ -61,6 +61,9 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
         node.children[node.children.indexOf(pre)] = scrollFade(pre)
       }
     }
+    if (node.tagName === "th") {
+      node.children = [{ type: "element", tagName: "span", properties: { className: ["table-heading"] }, children: node.children }]
+    }
     if (node.tagName === "table" && parent && index !== undefined) {
       const controls = tableControls(node)
       const caption = node.children.find((child) => child.type === "element" && child.tagName === "caption")

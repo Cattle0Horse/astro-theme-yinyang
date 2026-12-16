@@ -1974,6 +1974,26 @@ test("copies a rendered table with its alignment", async ({ page, context }) => 
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("`2 + 3`")
 })
 
+test("wide tables scroll within the article and keep touch copy accessible", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true, isMobile: true, permissions: ["clipboard-read", "clipboard-write"] })
+  await page.goto("/posts/markdown-table-demo/")
+  const frame = page.locator(".table-frame").filter({ hasText: "平均时间复杂度" })
+  const table = frame.locator(".table-scroll")
+  await frame.scrollIntoViewIfNeeded()
+  const top = await page.evaluate(() => scrollY)
+  await frame.locator("td").first().tap()
+  await table.evaluate((el) => (el.scrollLeft = 32))
+  expect(await table.evaluate((el) => el.scrollLeft)).toBe(32)
+  const copy = frame.getByRole("button", { name: "复制 Markdown 表格" })
+  const bounds = (await frame.locator("thead").boundingBox())!
+  expect((await copy.boundingBox())!.y).toBeLessThan(bounds.y + bounds.height)
+  await copy.tap()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("平均时间复杂度")
+  expect(await table.evaluate((el) => el.scrollLeft)).toBe(32)
+  expect(await page.evaluate(() => scrollY)).toBe(top)
+  await page.close()
+})
+
 test("scrolls a narrow wide table using the keyboard before reaching its copy button", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 })
   await page.goto("/posts/csapp/2-representation-and-processing-of-information/")

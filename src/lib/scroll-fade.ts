@@ -6,39 +6,53 @@ function mountScrollFades(main: HTMLElement) {
 
   const controller = new AbortController()
   const { signal } = controller
-  const fades = new Map(scrollers.map((scroller) => [scroller, scroller.parentElement!]))
+  const measurements: (() => void)[] = []
   let frame = 0
-
-  function update(scroller: HTMLElement, fade: HTMLElement) {
-    const vertical = scroller.hasAttribute("data-toc-scroll")
-    const distance = vertical ? scroller.scrollHeight - scroller.clientHeight : scroller.scrollWidth - scroller.clientWidth
-    const offset = vertical ? scroller.scrollTop : scroller.scrollLeft * (scroller.matches(":dir(rtl)") ? -1 : 1)
-    // Layout and scroll offsets can round differently at the ends.
-    const tolerance = Math.min(1, distance / 3)
-    if (scroller.hasAttribute("data-table")) {
-      scroller.tabIndex = distance > 0 ? 0 : -1
-      if (distance > 0) scroller.setAttribute("role", "region")
-      else scroller.removeAttribute("role")
-    }
-    fade.toggleAttribute("data-scroll-more-start", distance > 0 && offset > tolerance)
-    fade.toggleAttribute("data-scroll-more-end", distance > 0 && distance - offset > tolerance)
-  }
 
   function queueUpdate() {
     if (frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      fades.forEach((fade, scroller) => update(scroller, fade))
+      for (const measure of measurements) measure()
     })
   }
 
   const resize = new ResizeObserver(queueUpdate)
   const codeChanges = new MutationObserver(queueUpdate)
-  for (const [scroller, fade] of fades) {
-    update(scroller, fade)
+  for (const scroller of scrollers) {
+    const fade = scroller.parentElement!
+    const vertical = scroller.hasAttribute("data-toc-scroll")
+    const table = scroller.hasAttribute("data-table")
+    let distance = 0
+    let rtl = false
+
+    function updatePosition() {
+      const offset = vertical ? scroller.scrollTop : scroller.scrollLeft * (rtl ? -1 : 1)
+      // Layout and scroll offsets can round differently at the ends.
+      const tolerance = Math.min(1, distance / 3)
+      if (table && distance > 0) scroller.style.setProperty("--table-left", (rtl ? distance - offset : offset) + "px")
+      fade.toggleAttribute("data-scroll-more-start", distance > 0 && offset > tolerance)
+      fade.toggleAttribute("data-scroll-more-end", distance > 0 && distance - offset > tolerance)
+    }
+
+    function measure() {
+      const size = vertical ? scroller.clientHeight : scroller.clientWidth
+      distance = (vertical ? scroller.scrollHeight : scroller.scrollWidth) - size
+      rtl = !vertical && scroller.matches(":dir(rtl)")
+      if (table) {
+        scroller.style.setProperty("--table-width", size + "px")
+        scroller.tabIndex = distance > 0 ? 0 : -1
+        if (distance > 0) scroller.setAttribute("role", "region")
+        else scroller.removeAttribute("role")
+      }
+      updatePosition()
+    }
+
+    measurements.push(measure)
+    measure()
     resize.observe(scroller)
     if (scroller.firstElementChild) resize.observe(scroller.firstElementChild)
-    scroller.addEventListener("scroll", () => update(scroller, fade), { passive: true, signal })
+    scroller.addEventListener("scroll", updatePosition, { passive: true, signal })
     if (scroller.tagName === "PRE") {
       codeChanges.observe(scroller, { attributes: true, attributeFilter: ["data-wrap", "data-line-numbers"] })
       // Line numbers animate their width and can change the horizontal extent without resizing the block.

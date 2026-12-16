@@ -23,7 +23,7 @@
 }
 @media (forced-colors: none) {
   /* Keep the keyboard focus ring and focused content fully visible. */
-  .scroll-fade:is([data-scroll-more-start], [data-scroll-more-end]):not(:has(:focus-visible)) {
+  .scroll-fade:not(.table-frame):is([data-scroll-more-start], [data-scroll-more-end]):not(:has(:focus-visible)) {
     mask-image: linear-gradient(var(--scroll-fade-direction), transparent, #000 var(--scroll-fade-start), #000 calc(100% - var(--scroll-fade-end)), transparent);
   }
 }
