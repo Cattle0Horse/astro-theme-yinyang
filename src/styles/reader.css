@@ -551,6 +551,6 @@ html:has([data-sidenote-dialog][open]) {
 .reading [data-image-zoom]:focus-visible {
   outline-offset: -2px;
 }
-.loading-image-frame:is(.is-failed, .is-retrying) > [data-image-zoom] {
+:root[data-js] .loading-image-frame:not(.is-loaded) > [data-image-zoom] {
   visibility: hidden;
 }

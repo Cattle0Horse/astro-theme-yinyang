@@ -550,6 +550,26 @@ test("a stalled lightbox download leaves the article and its copy controls usabl
   }
 })
 
+test("clicking a loading thumbnail stays on the article until preview is available", async ({ page }) => {
+  const pending = Promise.withResolvers<void>()
+  await page.route("**/_astro/*.webp", async (route) => {
+    await pending.promise
+    await route.continue()
+  })
+  await page.goto(article, { waitUntil: "domcontentloaded" })
+  const frame = page.locator(".loading-image-frame").filter({ has: page.getByAltText("YinYang 示例站的页面背景") })
+  const preview = page.getByRole("link", { name: "查看原图（YinYang 示例站的页面背景）" })
+  try {
+    await frame.click()
+    await expect(page).toHaveURL(article)
+    await expect(preview).toHaveCount(0)
+  } finally {
+    pending.resolve()
+  }
+  await preview.click()
+  await expect(page.getByRole("dialog", { name: "图片预览" })).toBeVisible()
+})
+
 test("image zoom shows the loaded thumbnail while waiting for the original and returns focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const zoom = page.waitForResponse(/\/image-zoom\.[^/]+\.js$/u)
@@ -557,7 +577,7 @@ test("image zoom shows the loaded thumbnail while waiting for the original and r
   await zoom
   const link = page.getByRole("link", { name: "查看原图（YinYang 示例站的页面背景）" })
   const image = link.locator("img")
-  await link.scrollIntoViewIfNeeded()
+  await page.getByAltText("YinYang 示例站的页面背景").scrollIntoViewIfNeeded()
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await expect(image).toHaveAttribute("srcset", /400w,/u)
   await expect(link).toHaveAttribute("href", /\/posts\/reading\/markdown\/.*\.png$/u)
