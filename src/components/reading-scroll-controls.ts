@@ -50,11 +50,13 @@ function mount(button: HTMLButtonElement) {
 }
 
 let cleanup: (() => void) | undefined
+
 function initialize() {
   cleanup?.()
   const button = document.querySelector<HTMLButtonElement>("[data-reading-scroll-controls] .reading-scroll-button")
   cleanup = button ? mount(button) : undefined
 }
+
 document.addEventListener("astro:before-swap", () => cleanup?.())
 document.addEventListener("astro:after-swap", initialize)
 initialize()
