@@ -1,7 +1,7 @@
 import { installReadingFeature } from "./reading-features"
 
 function mountScrollFades(main: HTMLElement) {
-  const scrollers = [...main.querySelectorAll<HTMLElement>(".scroll-fade > :is(pre, .table-scroll, .katex-display, [data-toc-scroll])")]
+  const scrollers = [...main.querySelectorAll<HTMLElement>(".scroll-fade > :is(pre, .table-scroll, .katex-display, [data-toc-scroll], .sidenote-dialog-body)")]
   if (!scrollers.length) return
 
   const controller = new AbortController()

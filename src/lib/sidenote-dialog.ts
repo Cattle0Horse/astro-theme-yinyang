@@ -23,7 +23,10 @@ export function createSidenoteDialog(article: HTMLElement, onDismiss: () => void
   const dialogBody = document.createElement("div")
   dialogBody.className = "sidenote-dialog-body"
   dialogBody.tabIndex = 0
-  dialog.append(header, dialogBody)
+  const dialogScroll = document.createElement("div")
+  dialogScroll.className = "scroll-fade scroll-fade--block"
+  dialogScroll.append(dialogBody)
+  dialog.append(header, dialogScroll)
   article.append(dialog)
   let displayed: HTMLDetailsElement | undefined
   let opener: HTMLElement | undefined

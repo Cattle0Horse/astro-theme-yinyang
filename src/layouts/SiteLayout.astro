@@ -129,7 +129,7 @@ const contentMotion = {
     (event) => {
       const target = event.target
       if (target === document) showScrollbar(root)
-      else if (target instanceof HTMLElement && target.hasAttribute("data-toc-scroll")) showScrollbar(target)
+      else if (target instanceof HTMLElement && (target.hasAttribute("data-toc-scroll") || target.classList.contains("sidenote-dialog-body"))) showScrollbar(target)
     },
     { capture: true, passive: true }
   )

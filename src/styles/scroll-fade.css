@@ -28,12 +28,12 @@
   }
 }
 
-:root:not([data-js]) .scroll-fade--block > [data-toc-scroll],
-.scroll-fade--block:has(:focus-visible) > [data-toc-scroll] {
+:root:not([data-js]) .scroll-fade--block > :is([data-toc-scroll], .sidenote-dialog-body),
+.scroll-fade--block:has(:focus-visible) > :is([data-toc-scroll], .sidenote-dialog-body) {
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 @media (forced-colors: active) {
-  :root .scroll-fade--block > [data-toc-scroll] {
+  :root .scroll-fade--block > :is([data-toc-scroll], .sidenote-dialog-body) {
     scrollbar-color: auto;
   }
 }
