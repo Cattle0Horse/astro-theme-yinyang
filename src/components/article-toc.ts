@@ -1,45 +1,9 @@
-import { mountReadingScrollIcon } from "./reading-scroll-icon"
-
-function mountToc(mobile: HTMLElement, article: HTMLElement) {
+function mountToc(toc: HTMLElement, article: HTMLElement) {
   const controller = new AbortController()
   const { signal } = controller
-  const scrollButton = mobile.querySelector<HTMLButtonElement>(".reading-scroll-button")
-  const scrollIcon = scrollButton && mountReadingScrollIcon(scrollButton)
-  let cancelProgrammaticScroll: (() => void) | undefined
-  const scrollToPosition = (target: number) => {
-    cancelProgrammaticScroll?.()
-    const start = scrollY
-    const distance = target - start
-    if (Math.abs(distance) < 1) return
-    const startedAt = performance.now()
-    let frame = 0
-    const stop = () => {
-      cancelAnimationFrame(frame)
-      cancelProgrammaticScroll = undefined
-      for (const type of ["wheel", "touchmove", "pointerdown", "keydown"] as const) window.removeEventListener(type, stop, true)
-    }
-    const step = (now: number) => {
-      const progress = Math.min(1, (now - startedAt) / Math.min(900, 280 + Math.sqrt(Math.abs(distance)) * 10))
-      const eased = progress ** 3 * (10 + progress * (-15 + 6 * progress))
-      window.scrollTo({ top: start + distance * eased, behavior: "instant" })
-      if (progress < 1) frame = requestAnimationFrame(step)
-      else stop()
-    }
-    cancelProgrammaticScroll = stop
-    for (const type of ["wheel", "touchmove", "pointerdown", "keydown"] as const) window.addEventListener(type, stop, { capture: true, passive: type !== "keydown" })
-    frame = requestAnimationFrame(step)
-  }
-  scrollButton?.addEventListener(
-    "click",
-    () => {
-      const root = document.documentElement
-      scrollToPosition(scrollY <= 2 ? root.scrollHeight - root.clientHeight : 0)
-    },
-    { signal }
-  )
   let frame = 0
   const wide = matchMedia("(min-width: 84rem)")
-  const sidebar = mobile.closest(".article")?.querySelector<HTMLElement>(".toc-desktop")
+  const sidebar = toc.closest(".article")?.querySelector<HTMLElement>(".toc-desktop")
   const scroller = sidebar?.querySelector<HTMLElement>("[data-toc-scroll]") ?? null
   const links = [...(scroller?.querySelectorAll<HTMLAnchorElement>("a[href^='#']") ?? [])]
   const indicator = scroller?.querySelector<HTMLElement>(".toc-indicator")
@@ -77,10 +41,6 @@ function mountToc(mobile: HTMLElement, article: HTMLElement) {
 
     const root = document.documentElement
     const readingY = scrollY
-    const maxScroll = Math.max(1, root.scrollHeight - root.clientHeight)
-    scrollButton?.style.setProperty("--scroll-progress", String(Math.min(1, Math.max(0, readingY / maxScroll))))
-    scrollButton?.setAttribute("aria-label", readingY <= 2 ? "滚动到底部" : "回到顶部")
-    scrollIcon?.show(readingY <= 2)
     const atBottom = readingY + root.clientHeight >= root.scrollHeight - 2
     const index = atBottom ? headingsByPosition.length - 1 : Math.max(0, boundary(66, true) - 1)
     const active = headingsByPosition[index].slug
@@ -96,7 +56,7 @@ function mountToc(mobile: HTMLElement, article: HTMLElement) {
       const bottom = end.getBoundingClientRect().bottom
       const scrollTop = scroller.scrollTop
       transform = `translateY(${top - bounds.top + scrollTop}px) scaleY(${bottom - top})`
-      if (revealedHeading !== active && !pointerOverList && !root.hasAttribute("data-reading-scroll")) {
+      if (revealedHeading !== active && !pointerOverList) {
         const item = headingsByPosition[index].link.parentElement?.getBoundingClientRect()
         if (item && (item.top < bounds.top || item.bottom > bounds.bottom)) revealAt = scrollTop + item.top - bounds.top - 8
         revealedHeading = active
@@ -155,8 +115,6 @@ function mountToc(mobile: HTMLElement, article: HTMLElement) {
   }
   return () => {
     controller.abort()
-    cancelProgrammaticScroll?.()
-    scrollIcon?.dispose()
     indicator?.removeAttribute("data-toc-active")
     if (frame) cancelAnimationFrame(frame)
   }
@@ -165,10 +123,10 @@ function mountToc(mobile: HTMLElement, article: HTMLElement) {
 let cleanupToc: (() => void) | undefined
 
 function initializeToc() {
-  const mobile = document.querySelector<HTMLElement>("[data-toc-for]")
-  const scope = mobile?.dataset.tocFor
+  const toc = document.querySelector<HTMLElement>("[data-article-toc]")
+  const scope = toc?.dataset.articleToc
   const article = scope && document.getElementById(scope)
-  if (mobile && article) cleanupToc = mountToc(mobile, article)
+  if (toc && article) cleanupToc = mountToc(toc, article)
 }
 
 document.addEventListener("astro:before-swap", () => {
@@ -177,3 +135,5 @@ document.addEventListener("astro:before-swap", () => {
 })
 document.addEventListener("astro:after-swap", initializeToc)
 initializeToc()
+
+export {}

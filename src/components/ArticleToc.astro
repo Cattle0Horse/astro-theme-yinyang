@@ -1,7 +1,5 @@
 ---
 import type { MarkdownHeading } from "astro"
-import { ArrowDown, ArrowUp } from "lucide-react"
-import { IconButton } from "./ui/IconButton"
 
 interface Props {
   scope: string
@@ -15,7 +13,7 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
 
 {links.length > 0 && (
   <>
-    <nav class="toc-desktop" aria-label="文章目录">
+    <nav class="toc-desktop" aria-label="文章目录" data-article-toc={scope}>
       <h2 class="toc-heading">文章目录</h2>
       <div class="scroll-fade scroll-fade--block">
         <ol class="toc-links" data-toc-scroll>
@@ -30,17 +28,5 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
         </ol>
       </div>
     </nav>
-    <div class="reading-scroll-root" data-enhancement data-toc-for={scope}>
-      <div class="reading-scroll-controls" aria-label="页面滚动">
-        <IconButton className="reading-scroll-button" label="滚动到底部">
-          <span class="reading-scroll-progress" aria-hidden="true">
-            <span class="reading-scroll-icon">
-              <ArrowDown data-scroll-icon="down" aria-hidden="true" />
-              <ArrowUp data-scroll-icon="up" aria-hidden="true" />
-            </span>
-          </span>
-        </IconButton>
-      </div>
-    </div>
   </>
 )}

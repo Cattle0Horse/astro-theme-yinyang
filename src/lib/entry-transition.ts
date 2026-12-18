@@ -11,7 +11,8 @@ function prepareReading(page: Document) {
   const modules = []
   if (page.querySelector("[data-reading-actions]")) modules.push(import("../components/reading-actions"))
   if (page.querySelector('[data-reading-action="copy"]')) modules.push(prepareCopyIcon())
-  if (page.querySelector("[data-toc-for]")) modules.push(import("../components/article-toc"))
+  if (page.querySelector("[data-article-toc]")) modules.push(import("../components/article-toc"))
+  if (page.querySelector("[data-reading-scroll-controls]")) modules.push(import("../components/reading-scroll-controls"))
   if (page.querySelector(".reading .katex")) modules.push(import("./math-selection"))
   if (page.querySelector("[data-footnote-ref]")) modules.push(import("./footnote-feedback"))
   if (page.querySelector("a[data-image-zoom]")) modules.push(import("./image-zoom"))

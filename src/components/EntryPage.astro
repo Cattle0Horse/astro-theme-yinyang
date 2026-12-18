@@ -12,6 +12,7 @@ import type { Entry } from "../lib/content"
 import { site } from "../site.config"
 import { FileCode, Pencil, Sparkles } from "lucide-react"
 import NoteSources from "./NoteSources.astro"
+import ReadingScrollControls from "./ReadingScrollControls.astro"
 
 interface Props {
   entry: Entry
@@ -33,6 +34,7 @@ const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
   <fragment slot="source">{(Content: MarkdownContent) => <Content />}</fragment>
   {([{ rendered }]: { rendered: RenderedEntry }[]) => (
     <article class="article shell" data-entry-detail={href}>
+      <ReadingScrollControls />
       <header class="article-heading">
         <h1 class="article-title" lang={entry.data.lang}>
           <EntryTitle {title} lang={entry.data.lang} />
