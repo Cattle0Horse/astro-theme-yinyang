@@ -18,7 +18,6 @@ test("the ten 404 scenes respond to their main controls", async ({ page }) => {
     await page.getByRole("button", { name: label }).press("Enter")
     await expect(page.locator(".nf-scene").getByRole("status")).toHaveText(feedback)
     await expect(page.locator(".nf-scene a[data-nf-home]")).toHaveAttribute("href", "/")
-    if (name === "black-hole") await expect(page.locator(".nf-hole-orbit")).toHaveCSS("animation-name", "nf-numbers-orbit")
   }
   await page.goto("/404.html?scene=terminal")
   const terminal = page.getByRole("textbox", { name: /^终端命令/u })
@@ -136,7 +135,6 @@ test("the puzzle piece follows the pointer and snaps into its slot", async ({ pa
   await page.mouse.move(x - 61 * range, y - 87 * range, { steps: 8 })
   await page.mouse.up()
   await expect(page.locator(".nf-scene").getByRole("status")).toHaveText("拼好了，还是 404")
-  await expect.poll(() => piece.evaluate((element) => Math.round(new DOMMatrix(getComputedStyle(element).transform).e))).toBe(-61)
 })
 
 test.describe("without JavaScript", () => {

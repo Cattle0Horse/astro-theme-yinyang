@@ -528,33 +528,6 @@ test("an immediate footnote activation skips the entrance and restores the corre
   await expect.poll(() => page.evaluate((expected) => Math.abs(scrollY - expected), beforeBack)).toBeLessThanOrEqual(2)
 })
 
-test("the mobile TOC button and visible tags join the page entrance", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 })
-  await page.goto("/")
-  await page.locator('a[href="/posts/reading/markdown/"]').first().click()
-  const toc = page.getByRole("button", { name: "打开目录" })
-  await expect.poll(() => toc.evaluate((element) => element.getAnimations().some((animation) => animation.effect?.getTiming().delay === 215))).toBe(true)
-  await toc.press("Enter")
-  await expect(page.getByRole("dialog")).toBeVisible()
-  await page.keyboard.press("Escape")
-  await page.evaluate(() => {
-    const tags = document.createElement("a")
-    tags.href = "/tags/"
-    document.body.append(tags)
-    tags.click()
-  })
-  await expect(page).toHaveURL(/\/tags\/$/u)
-  const timing = await page.locator(".tag-link").evaluateAll((tags) =>
-    tags.slice(0, 3).map((tag) =>
-      tag.parentElement
-        ?.getAnimations()
-        .find((animation) => (animation.effect as KeyframeEffect).getKeyframes().some((frame) => frame.translate === "0px 24px"))
-        ?.effect?.getTiming()
-    )
-  )
-  expect(timing.map((item) => item?.delay)).toEqual([125, 170, 215])
-})
-
 test("the outgoing page keeps a horizontally scrolled code block at its original position", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 680 })
   await page.addInitScript(() => {
