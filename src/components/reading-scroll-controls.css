@@ -11,7 +11,6 @@
   height: var(--control-size-large);
   display: grid;
   place-items: center;
-  border: 1px solid var(--rule);
   border-radius: 50%;
   background: var(--paper);
   box-shadow: 0 2px 8px #0002;
@@ -29,7 +28,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(var(--accent-muted) calc(var(--scroll-progress) * 1turn), var(--rule-light) 0);
+  background: conic-gradient(var(--accent-muted) calc(var(--scroll-progress) * 1turn), var(--accent-soft) 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
   pointer-events: none;
