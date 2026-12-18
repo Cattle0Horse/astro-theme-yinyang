@@ -143,7 +143,7 @@
   font-size: 0.8em;
 }
 .reading :not(pre) > code {
-  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  background: var(--accent-soft);
   padding-inline: 0.18em;
 }
 .reading pre {

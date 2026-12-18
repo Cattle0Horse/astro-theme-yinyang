@@ -61,7 +61,7 @@
   width: 2px;
   height: 1px;
   border-radius: 1px;
-  background: var(--accent);
+  background: var(--accent-muted);
   pointer-events: none;
   transform-origin: top;
   visibility: hidden;
@@ -71,7 +71,7 @@
   visibility: visible;
 }
 .toc-desktop .toc-links a[data-toc-visible]:not(:hover, [aria-current]) {
-  color: color-mix(in srgb, var(--accent) 55%, var(--muted));
+  color: var(--accent-muted);
 }
 
 .reading-scroll-controls {

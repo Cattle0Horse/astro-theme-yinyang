@@ -28,7 +28,7 @@
   width: 88px;
   padding-inline: 12px 11px;
   border-radius: 24px;
-  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  background: var(--control-selected-fill);
   color: var(--accent);
   font: var(--ui-weight-medium) var(--fs-note)/1.5 var(--ui-font);
   cursor: pointer;
@@ -93,7 +93,7 @@
 }
 .header-menu .header-link[aria-current] {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  background: var(--control-selected-fill);
 }
 .header-menu .header-link:is(:hover, :focus-visible) {
   color: var(--accent);

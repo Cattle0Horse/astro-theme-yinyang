@@ -10,6 +10,8 @@
   --color-muted: var(--muted);
   --color-rule: var(--rule);
   --color-accent: var(--accent);
+  --color-accent-muted: var(--accent-muted);
+  --color-accent-soft: var(--accent-soft);
   --font-sans: var(--ui-font);
   --font-serif: var(--prose-font);
   --font-mono: var(--code-font);
@@ -32,6 +34,8 @@
   --indigo: #3559d8;
   --palette-color: var(--indigo);
   --accent: var(--palette-color);
+  --accent-muted: color-mix(in srgb, var(--accent) 55%, var(--muted));
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--paper));
   --selection-bg: color-mix(in srgb, var(--accent) 25%, var(--paper));
   --ui-font: "OPPO Sans", system-ui, "Microsoft YaHei", sans-serif;
   --prose-font: "LXGW WenKai GB", "STKaiti", "KaiTi", "Songti SC", Georgia, serif;
@@ -63,6 +67,7 @@
   --table-stripe: color-mix(in srgb, var(--prose-ink) 3%, var(--paper));
   --control-size-large: 40px;
   --control-hover-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 3px 10px #0003;
+  --control-selected-fill: var(--accent-soft);
   --control-hover-fill: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 

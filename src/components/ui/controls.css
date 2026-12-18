@@ -13,7 +13,7 @@
 }
 .icon-button[aria-pressed="true"],
 .icon-button[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  background: var(--control-selected-fill);
   color: var(--accent);
 }
 .icon-button:hover:where(:enabled, a) {

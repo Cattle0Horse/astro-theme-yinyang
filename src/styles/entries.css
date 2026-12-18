@@ -93,7 +93,7 @@ a.notes-page-link:active {
   background: var(--paper);
 }
 .timeline-heading::before {
-  background: var(--accent);
+  background: var(--accent-muted);
   border: 0;
 }
 .timeline-item {
