@@ -1,90 +1,42 @@
-import { followHeading } from "../lib/heading-feedback"
-
-function revealTocItem(scroller: HTMLElement | null, item: HTMLElement | null) {
-  if (!scroller || !item) return
-  const bounds = scroller.getBoundingClientRect()
-  const entry = item.getBoundingClientRect()
-  if (entry.top < bounds.top || entry.bottom > bounds.bottom) {
-    scroller.scrollTop += entry.top - bounds.top - 8
-  }
-}
+import { mountReadingScrollIcon } from "./reading-scroll-icon"
 
 function mountToc(mobile: HTMLElement, article: HTMLElement) {
-  const dialog = mobile.querySelector<HTMLDialogElement>("dialog")
-  const trigger = mobile?.querySelector<HTMLButtonElement>(".toc-open")
-  const mobileLinks = [...(dialog?.querySelectorAll<HTMLAnchorElement>("a[href^='#']") ?? [])]
   const controller = new AbortController()
   const { signal } = controller
-  let lockedScroll: number | null = null
-
-  function unlockPage() {
-    if (lockedScroll === null) return
-    const y = lockedScroll
-    lockedScroll = null
-    document.documentElement.removeAttribute("data-toc-open")
-    document.body.style.removeProperty("position")
-    document.body.style.removeProperty("top")
-    document.body.style.removeProperty("width")
-    window.scrollTo({ top: y, behavior: "instant" })
-  }
-
-  function closeDialog() {
-    if (dialog?.open) dialog.close()
-    unlockPage()
-  }
-
-  trigger?.addEventListener(
-    "click",
-    () => {
-      if (!dialog || dialog.open) return
-      lockedScroll = window.scrollY
-      document.documentElement.setAttribute("data-toc-open", "")
-      document.body.style.position = "fixed"
-      document.body.style.top = "-" + lockedScroll + "px"
-      document.body.style.width = "100%"
-      dialog.showModal()
-      revealTocItem(dialog.querySelector("[data-toc-scroll]"), dialog.querySelector('[aria-current="location"]'))
-    },
-    { signal }
-  )
-  dialog?.addEventListener(
-    "close",
-    () => {
-      unlockPage()
-      if (trigger?.getClientRects().length) trigger.focus({ preventScroll: true })
-    },
-    { signal }
-  )
-  dialog?.addEventListener(
-    "click",
-    (event) => {
-      const target = event.target
-      if (!(target instanceof Element)) return
-      if (target.closest(".toc-dialog-header button")) closeDialog()
-      const link = target.closest<HTMLAnchorElement>("a[href^='#']")
-      if (link) followHeading(event, link, closeDialog)
-    },
-    { signal }
-  )
-  if (dialog && !("closedBy" in HTMLDialogElement.prototype)) {
-    let startedOutside = false
-    const outside = (event: MouseEvent) => {
-      if (event.target !== dialog) return false
-      const { left, right, top, bottom } = dialog.getBoundingClientRect()
-      return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom
+  const scrollButton = mobile.querySelector<HTMLButtonElement>(".reading-scroll-button")
+  const scrollIcon = scrollButton && mountReadingScrollIcon(scrollButton)
+  let cancelProgrammaticScroll: (() => void) | undefined
+  const scrollToPosition = (target: number) => {
+    cancelProgrammaticScroll?.()
+    const start = scrollY
+    const distance = target - start
+    if (Math.abs(distance) < 1) return
+    const startedAt = performance.now()
+    let frame = 0
+    const stop = () => {
+      cancelAnimationFrame(frame)
+      cancelProgrammaticScroll = undefined
+      for (const type of ["wheel", "touchmove", "pointerdown", "keydown"] as const) window.removeEventListener(type, stop, true)
     }
-    dialog.addEventListener("pointerdown", (event) => (startedOutside = outside(event)), { signal })
-    dialog.addEventListener("pointercancel", () => (startedOutside = false), { signal })
-    dialog.addEventListener(
-      "click",
-      (event) => {
-        if (startedOutside && outside(event)) closeDialog()
-        startedOutside = false
-      },
-      { signal }
-    )
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / Math.min(900, 280 + Math.sqrt(Math.abs(distance)) * 10))
+      const eased = progress ** 3 * (10 + progress * (-15 + 6 * progress))
+      window.scrollTo({ top: start + distance * eased, behavior: "instant" })
+      if (progress < 1) frame = requestAnimationFrame(step)
+      else stop()
+    }
+    cancelProgrammaticScroll = stop
+    for (const type of ["wheel", "touchmove", "pointerdown", "keydown"] as const) window.addEventListener(type, stop, { capture: true, passive: type !== "keydown" })
+    frame = requestAnimationFrame(step)
   }
-
+  scrollButton?.addEventListener(
+    "click",
+    () => {
+      const root = document.documentElement
+      scrollToPosition(scrollY <= 2 ? root.scrollHeight - root.clientHeight : 0)
+    },
+    { signal }
+  )
   let frame = 0
   const wide = matchMedia("(min-width: 84rem)")
   const sidebar = mobile.closest(".article")?.querySelector<HTMLElement>(".toc-desktop")
@@ -124,8 +76,12 @@ function mountToc(mobile: HTMLElement, article: HTMLElement) {
     }
 
     const root = document.documentElement
-    const readingY = lockedScroll ?? scrollY
-    const atBottom = lockedScroll === null && readingY + root.clientHeight >= root.scrollHeight - 2
+    const readingY = scrollY
+    const maxScroll = Math.max(1, root.scrollHeight - root.clientHeight)
+    scrollButton?.style.setProperty("--scroll-progress", String(Math.min(1, Math.max(0, readingY / maxScroll))))
+    scrollButton?.setAttribute("aria-label", readingY <= 2 ? "滚动到底部" : "回到顶部")
+    scrollIcon?.show(readingY <= 2)
+    const atBottom = readingY + root.clientHeight >= root.scrollHeight - 2
     const index = atBottom ? headingsByPosition.length - 1 : Math.max(0, boundary(66, true) - 1)
     const active = headingsByPosition[index].slug
     const last = wide.matches ? boundary(innerHeight, false) - 1 : -1
@@ -149,10 +105,7 @@ function mountToc(mobile: HTMLElement, article: HTMLElement) {
     if (index !== activeIndex) {
       headingsByPosition[activeIndex]?.link.removeAttribute("aria-current")
       headingsByPosition[index].link.setAttribute("aria-current", "location")
-      for (const link of mobileLinks) {
-        if (link.hash === active) link.setAttribute("aria-current", "location")
-        else link.removeAttribute("aria-current")
-      }
+
       activeIndex = index
     }
     if (first !== firstVisible || last !== lastVisible) {
@@ -176,10 +129,6 @@ function mountToc(mobile: HTMLElement, article: HTMLElement) {
     if (!frame) frame = requestAnimationFrame(refreshHeading)
   }
   const onWide = () => {
-    if (wide.matches && dialog?.open) {
-      closeDialog()
-      links.find((link) => link.getAttribute("aria-current") === "location")?.focus({ preventScroll: true })
-    }
     schedule()
   }
   if (headingsByPosition.length) {
@@ -206,7 +155,8 @@ function mountToc(mobile: HTMLElement, article: HTMLElement) {
   }
   return () => {
     controller.abort()
-    closeDialog()
+    cancelProgrammaticScroll?.()
+    scrollIcon?.dispose()
     indicator?.removeAttribute("data-toc-active")
     if (frame) cancelAnimationFrame(frame)
   }
