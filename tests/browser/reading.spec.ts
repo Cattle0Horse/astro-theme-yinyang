@@ -782,7 +782,7 @@ test("sidenotes initialize on the first client navigation to a sidenote page", a
   await expect(page.getByRole("complementary", { name: "旁注" })).toBeVisible()
 })
 
-test("mobile TOC restores focus and sidenotes work with keyboard or pointer", async ({ page }) => {
+test("mobile appearance controls and sidenotes work with keyboard or pointer", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(article)
   await page.getByRole("button", { name: "明暗模式：跟随系统" }).click()
@@ -794,23 +794,6 @@ test("mobile TOC restores focus and sidenotes work with keyboard or pointer", as
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
   await expect(page.locator("html")).toHaveAttribute("data-palette", "teal")
   await expect(page.locator(".reading")).toHaveCSS("font-size", "18px")
-  const trigger = page.getByRole("button", { name: "打开目录" })
-  await trigger.click()
-  const toc = page.getByRole("dialog")
-  await expect(toc).toBeVisible()
-  await expect.poll(() => toc.evaluate((element) => getComputedStyle(element).transform)).toBe("none")
-  const panel = (await toc.boundingBox())!
-  expect(panel.x).toBe(16)
-  expect(375 - panel.x - panel.width).toBe(16)
-  expect(812 - panel.y - panel.height).toBe(20)
-  expect((await toc.getByRole("link").first().boundingBox())!.height).toBeGreaterThanOrEqual(40)
-  await page.keyboard.press("Escape")
-  await expect(trigger).toBeFocused()
-  await trigger.click()
-  await page.getByRole("dialog").getByRole("link", { name: "表达与结构" }).click()
-  await expect(page.getByRole("dialog")).toBeHidden()
-  await expect(page).toHaveURL(new RegExp(encodeURIComponent("表达与结构") + "$", "u"))
-  await expect(page.locator("html")).not.toHaveAttribute("data-toc-jump", "")
   const first = page.getByRole("dialog", { name: "旁注 1" })
   const overlap = page.locator('[data-sidenote-refs="1 2"]')
   await overlap.press("Enter")
@@ -1072,35 +1055,15 @@ test("wide math keeps its copy button within the viewport while scrolling", asyn
   await expect.poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).replaceAll("\r\n", "\n")).toBe(source)
 })
 
-test("mobile TOC locks the background scroll and restores it on close", async ({ page }) => {
+test("mobile reading control scrolls to the bottom and back to the top", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 })
-  await page.goto("/posts/math-demo/#错误兜底")
-  await page.evaluate(() => window.scrollTo(0, 420))
-  const before = await page.evaluate(() => scrollY)
-  await page.getByRole("button", { name: "打开目录" }).click()
-  await expect(page.locator("html")).toHaveAttribute("data-toc-open", "")
-  await page.mouse.wheel(0, 650)
-  expect(await page.evaluate(() => ({ scrollY, top: document.body.style.top }))).toEqual({ scrollY: 0, top: `-${before}px` })
-  await page.keyboard.press("Escape")
-  await expect(page.locator("html")).not.toHaveAttribute("data-toc-open", "")
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(before)
-})
-
-test("mobile TOC dismisses from the backdrop after a complete click", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 812 })
   await page.goto(article)
-  const trigger = page.getByRole("button", { name: "打开目录" })
-  await trigger.click()
-  const dialog = page.getByRole("dialog", { name: "文章目录" })
-  const box = (await dialog.boundingBox())!
-  await page.mouse.move(box.x + 20, box.y + 20)
-  await page.mouse.down()
-  await page.mouse.move(2, 2)
-  await page.mouse.up()
-  await expect(dialog).toBeVisible()
-  await page.mouse.click(2, 2)
-  await expect(dialog).toBeHidden()
-  await expect(trigger).toBeFocused()
+  const down = page.getByRole("button", { name: "滚动到底部" })
+  await down.click()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThanOrEqual(2)
+  await page.getByRole("button", { name: "回到顶部" }).click()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  await expect(down).toBeVisible()
 })
 
 test("desktop TOC keeps its page inset at the sidebar breakpoint", async ({ page }) => {
@@ -1117,10 +1080,9 @@ test("desktop TOC keeps its page inset at the sidebar breakpoint", async ({ page
 })
 
 test("TOC scrolls the article smoothly and hides its own scrollbar after use", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 600 })
+  await page.setViewportSize({ width: 1440, height: 400 })
   await page.goto("/posts/math-demo/")
-  await page.getByRole("button", { name: "打开目录" }).click()
-  const toc = page.getByRole("dialog").getByRole("navigation")
+  const toc = page.getByRole("navigation", { name: "文章目录" }).getByRole("list")
   await expect(toc).toHaveCSS("scrollbar-color", "rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)")
   await toc.evaluate((element) => {
     element.scrollTop = element.scrollHeight
@@ -1128,7 +1090,6 @@ test("TOC scrolls the article smoothly and hides its own scrollbar after use", a
   await expect(toc).toHaveCSS("scrollbar-color", /^rgba\(128, 128, 128, /u)
   await expect(toc).toHaveCSS("scrollbar-color", "rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)")
   await expectEasedReadingJump(toc.getByRole("link", { name: "化学式" }))
-  await expect(page.getByRole("dialog")).toBeHidden()
   await expect(page).toHaveURL(new RegExp(encodeURIComponent("化学式") + "$", "u"))
 })
 
