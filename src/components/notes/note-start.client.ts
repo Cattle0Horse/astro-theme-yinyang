@@ -14,7 +14,7 @@ if (stream && document.readyState === "loading") {
     delete list.dataset.preparing
   })
   stream.dataset.initialized = ""
-  if (stream.hasAttribute("data-month-link") && !scrollY && !location.hash && !history.state?.notePlace) {
+  if (!stream.hasAttribute("data-at-start") && !scrollY && !location.hash && !history.state?.notePlace) {
     const inset = stickyHeaderHeight(document.querySelector<HTMLElement>(".site-header")!)
     document.documentElement.style.setProperty("--notes-header", inset + "px")
     window.scrollTo(0, initial.getBoundingClientRect().top - inset)

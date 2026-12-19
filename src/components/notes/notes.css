@@ -49,6 +49,10 @@ html:has(.note-stream) {
   overflow-anchor: none;
   scroll-padding-block-start: calc(var(--notes-header, 0px) + 64px);
 }
+/* The top of the mounted months can be a temporary loading boundary. */
+html[data-js]:has(.note-stream:not([data-at-start])) {
+  overscroll-behavior-y: contain;
+}
 .note-month[data-font-fallback] {
   --prose-font: var(--prose-fallback);
 }

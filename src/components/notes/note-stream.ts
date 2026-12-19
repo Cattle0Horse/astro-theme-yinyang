@@ -26,6 +26,7 @@ function mountStream(stream: HTMLElement) {
   const restore = loadNotePlace(initial)
   const state: ViewState = { brief: new Set(restore?.brief), closed: new Set(restore?.closed) }
   let active = index(initial)
+  let touching = false
   let header = 0
   let frame = 0
   let generation = 0
@@ -176,8 +177,21 @@ function mountStream(stream: HTMLElement) {
     schedule()
   }
 
+  // A pull that began while reading must not become a refresh when the
+  // newest month arrives or the same gesture reaches the top of the page.
+  function updateStart() {
+    const atStart = scrollY <= 0 && index(first()) === 0
+    if (!touching || !atStart) stream.toggleAttribute("data-at-start", atStart)
+  }
+
+  function onTouch(event: TouchEvent) {
+    touching = event.touches.length > 0
+    updateStart()
+  }
+
   function sync() {
     frame = 0
+    updateStart()
     if (signal.aborted || cancelMove || destination) return
     viewport.reconcile()
     let group = first()
@@ -277,6 +291,8 @@ function mountStream(stream: HTMLElement) {
   }
   rail?.select(active)
   if (!location.hash && (restore || (active !== 0 && !firstPaint))) viewport.restore(initial, restore, header)
+  updateStart()
+  for (const type of ["touchstart", "touchend", "touchcancel"] as const) window.addEventListener(type, onTouch, { passive: true, signal })
   window.addEventListener(
     "scroll",
     () => {

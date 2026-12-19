@@ -33,7 +33,7 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
           <p class="text-muted">暂无内容</p>
         </div>
       ) : (
-        <div class="note-stream" data-months={months.join(",")} data-root={root} data-month-link={current > 0 ? "" : undefined}>
+        <div class="note-stream" data-months={months.join(",")} data-root={root} data-at-start={current === 0 ? "" : undefined}>
           <div class="note-window timeline">
             <section class="note-month" data-month={month}>
               <div class="month-dock">

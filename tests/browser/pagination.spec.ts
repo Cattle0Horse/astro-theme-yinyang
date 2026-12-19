@@ -32,6 +32,7 @@ test("month links skip empty months and work without scripts", async ({ browser,
     await page.goto(tag + "page/1/")
     await expect(page).toHaveURL((url) => url.pathname === tag)
     await page.goto("/notes/2026-08/")
+    await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "auto")
     await expect(page.locator(".note-month")).toHaveCount(1)
     await expect(page.locator(".journal-day").first().locator(".note-entry")).toHaveCount(3)
     await expect(page.getByText("一句话也算写作。先留下，再回头。")).toBeVisible()
@@ -229,11 +230,57 @@ test("a failed month can be retried without replacing the reading page", async (
   const day = page.locator("#day-2026-08-31")
   const retry = page.getByRole("button", { name: "重试" })
   await expect(retry).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "contain")
   await expect(day).toBeInViewport()
   await retry.click()
   await expect(page.locator("#day-2026-10-13")).toHaveCount(1)
   await expect(day).toBeInViewport()
   await expect(retry).toHaveCount(0)
+})
+
+test("pulling toward a newer month only enables refresh on a fresh gesture at the real top", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 840 }, hasTouch: true, isMobile: true })
+  const release = await holdMonth(page, "2026-11")
+  try {
+    const input = await page.context().newCDPSession(page)
+    const root = page.locator("html")
+    const october = page.locator('[data-month="2026-10"]')
+    const pull = async () => {
+      await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 168, y: 200 }] })
+      for (const y of [250, 325, 415, 520]) {
+        await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 168, y }] })
+      }
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+    }
+    const lift = () => input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+
+    await page.goto("/notes/2026-10/")
+    await pull()
+    await expect(page.getByRole("status").filter({ hasText: "正在加载" })).toBeVisible()
+    await lift()
+    await expect(root).toHaveCSS("overscroll-behavior-y", "contain")
+    await expect(root).toHaveCSS("overscroll-behavior-x", "auto")
+    const y = (await october.boundingBox())!.y
+    await pull()
+    release()
+    await expect(page.locator('[data-month="2026-11"]')).toHaveCount(1)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+    await expect(root).toHaveCSS("overscroll-behavior-y", "contain")
+    expect(Math.abs((await october.boundingBox())!.y - y)).toBeLessThan(2)
+    // Cancel this drag so its momentum cannot carry the next gesture to the top.
+    await input.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] })
+
+    await page.evaluate(() => window.scrollTo(0, 140))
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(140)
+    await pull()
+    await expect(root).toHaveCSS("overscroll-behavior-y", "contain")
+    await lift()
+    await expect(root).toHaveCSS("overscroll-behavior-y", "auto")
+  } finally {
+    release()
+    await page.close()
+  }
 })
 
 test("a direct tap changes months without flashing the drag preview", async ({ browser, baseURL }) => {
