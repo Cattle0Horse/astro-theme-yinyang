@@ -1,0 +1,257 @@
+.month-rail {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  font: var(--fs-note)/1.5 var(--ui-font);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.month-rail a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+}
+.month-rail a[aria-disabled="true"] {
+  opacity: 0.3;
+}
+.month-rail a[href]:is(:hover, :focus-visible) {
+  background: var(--control-selected-fill);
+  color: var(--accent);
+}
+.month-rail a svg {
+  width: 17px;
+  height: 17px;
+}
+.month-rail[data-ready] {
+  --grip: 32px;
+  --rail-width: 66px;
+  --travel: min(50vh, clamp(128px, calc((var(--count) - 1) * 52px), 360px));
+  width: var(--rail-width);
+  position: fixed;
+  top: 50%;
+  right: calc((100% + var(--column)) / 2 + 32px);
+  translate: 0 -50%;
+  z-index: 9;
+  flex-direction: column;
+  gap: 22px;
+  user-select: none;
+}
+.month-rail[data-ready] a {
+  width: 36px;
+  height: 36px;
+}
+.month-rail[data-ready] a span {
+  display: none;
+}
+.month-track {
+  position: relative;
+  width: 100%;
+  height: var(--travel);
+  margin-block: calc(var(--grip) / 2);
+}
+.month-axis,
+.month-track i,
+.month-track input,
+.month-grip,
+.month-track output {
+  position: absolute;
+}
+.month-axis {
+  left: 50%;
+  height: 100%;
+  width: 1px;
+  background: color-mix(in srgb, var(--muted) 26%, var(--paper));
+}
+.month-track i {
+  left: 50%;
+  translate: -50% -50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  background: var(--paper);
+}
+.month-rail[data-drag] .month-axis::after {
+  content: "";
+  position: absolute;
+  top: var(--origin);
+  width: 8px;
+  height: 8px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 2px solid var(--accent-muted);
+  background: var(--paper);
+  z-index: 1;
+}
+.month-track input {
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: ltr;
+  touch-action: none;
+  z-index: 3;
+  left: 0;
+  top: calc(-0.5 * var(--grip));
+  width: 100%;
+  height: calc(100% + var(--grip));
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.month-track input::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+.month-track input::-moz-range-track {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+.month-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--rail-width);
+  height: var(--grip);
+  background: transparent;
+  border: 0;
+  cursor: grab;
+}
+.month-track input::-moz-range-thumb {
+  width: var(--rail-width);
+  height: var(--grip);
+  background: transparent;
+  border: 0;
+  cursor: grab;
+}
+.month-track input:active::-webkit-slider-thumb {
+  cursor: grabbing;
+}
+.month-track input:active::-moz-range-thumb {
+  cursor: grabbing;
+}
+.month-track input:focus-visible {
+  outline: none;
+}
+.month-track input:focus-visible + .month-grip {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.month-grip {
+  width: 100%;
+  height: var(--grip);
+  top: var(--point);
+  left: 0;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 6px;
+  background: var(--control-selected-fill);
+  color: var(--accent);
+  font-weight: var(--ui-weight-medium);
+  box-shadow: 0 0 0 4px var(--paper);
+  pointer-events: none;
+  z-index: 2;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    top 180ms ease;
+}
+.month-grip span {
+  inline-size: calc(2ch + 1em);
+  text-align: end;
+  white-space: nowrap;
+  flex: none;
+}
+.month-grip svg {
+  width: 14px;
+  height: 16px;
+  flex: none;
+}
+.month-rail[data-drag] .month-grip {
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.month-rail[data-drag] .month-grip,
+.month-track input:focus-visible + .month-grip {
+  background: var(--accent);
+  color: var(--paper);
+}
+@media (hover: hover) {
+  .month-track input:hover + .month-grip {
+    background: var(--accent);
+    color: var(--paper);
+  }
+}
+.month-track output {
+  top: var(--hint);
+  right: calc(100% + 7px);
+  translate: 0 -50%;
+  white-space: nowrap;
+  opacity: 0;
+  inline-size: calc(6ch + 2em + 10px);
+  text-align: end;
+  color: var(--accent);
+  line-height: 24px;
+  pointer-events: none;
+  background: var(--paper);
+  padding: 2px 5px;
+  border-radius: 6px;
+  transition: opacity 130ms ease;
+}
+.month-rail[data-hint] output {
+  opacity: 1;
+}
+@media (min-width: 1041px) and (max-width: 1199px) {
+  .month-track output {
+    right: auto;
+    left: calc(100% + 8px);
+    text-align: start;
+    background: var(--panel);
+    padding-inline: 10px;
+    box-shadow: 0 2px 14px #0002;
+  }
+}
+@media (max-width: 1040px) {
+  .note-stream:has(.month-rail) {
+    margin-right: clamp(0px, calc(60px - (100vw - var(--column)) / 2), 36px);
+  }
+  .month-rail[data-ready] {
+    right: 5px;
+    --grip: 40px;
+    --rail-width: 40px;
+    --travel: min(35vh, clamp(120px, calc((var(--count) - 1) * 54px), 320px));
+  }
+  .month-rail[data-ready] a {
+    display: none;
+  }
+  .month-track i {
+    width: 8px;
+    height: 8px;
+  }
+  .month-grip {
+    flex-direction: column;
+    gap: 0;
+    font-size: var(--fs-meta);
+  }
+  .month-grip svg {
+    rotate: 90deg;
+    height: 14px;
+  }
+  .month-track output {
+    inline-size: calc(6ch + 1em + 20px);
+    text-align: center;
+    right: calc(100% + 16px);
+    background: var(--panel);
+    padding: 4px 10px;
+    box-shadow: 0 2px 14px #0002;
+  }
+}

@@ -1,0 +1,385 @@
+@import "./month-rail.css";
+
+.note-stream {
+  --month-height: max(32px, calc((var(--fs-h3) - 2px) * 1.55));
+  --day-top: calc(var(--notes-header, 0px) + var(--month-height) + 32px);
+  padding-block: 24px 50px;
+}
+.note-window.timeline {
+  padding: 0;
+}
+/* Client navigation already staggers the visible entries in entry-motion.ts. */
+:root:not([data-astro-transition]) .note-window {
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1) 60ms;
+}
+@starting-style {
+  :root:not([data-astro-transition]) .note-window {
+    opacity: 0;
+  }
+}
+.month-messages:not(:empty) {
+  position: fixed;
+  z-index: 10;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  background: var(--panel);
+  color: var(--secondary-ink);
+  font-size: var(--fs-note);
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 8px 14px;
+  box-shadow: 0 2px 12px #0002;
+  border-radius: 8px;
+}
+.month-failure {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.month-failure :is(a, button) {
+  flex: none;
+  color: var(--accent);
+  padding-block: 6px;
+}
+html:has(.note-stream) {
+  overflow-anchor: none;
+  scroll-padding-block-start: calc(var(--notes-header, 0px) + 64px);
+}
+.note-month:last-child:not([data-closed]) {
+  min-height: calc(100dvh - var(--notes-header, 0px) - 24px);
+}
+.note-month:not(:last-child) .journal-day:last-child > .day-items {
+  padding-bottom: 46px;
+}
+.month-dock {
+  position: sticky;
+  top: var(--notes-header, 0px);
+  z-index: 6;
+  background: var(--paper);
+  padding-block: 12px 8px;
+}
+.month-dock::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: linear-gradient(to bottom, var(--paper), transparent);
+  pointer-events: none;
+}
+.note-month[data-closed] .month-dock {
+  position: relative;
+  top: 0;
+}
+.note-month[data-closed] .month-dock::after {
+  display: none;
+}
+.month-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  min-height: var(--month-height);
+}
+.note-stream .timeline-heading {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  line-height: 1.55;
+}
+.note-stream :is(.timeline-heading, .timeline-item)::before,
+.note-stream .note-sources::before {
+  display: none;
+}
+.one-month {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--month-height);
+  gap: 7px;
+  color: inherit;
+  font: inherit;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: -25px;
+}
+.one-month svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition:
+    opacity 140ms ease,
+    rotate 160ms ease,
+    color 140ms ease;
+}
+.one-month[aria-expanded="false"] svg {
+  rotate: -90deg;
+}
+.one-month:disabled svg {
+  visibility: hidden;
+}
+.month-view,
+.entry-toggle {
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+.note-stream button:enabled {
+  cursor: pointer;
+}
+.note-stream :is(.one-month, .month-view, .day-mark, .entry-toggle) {
+  transition:
+    opacity 140ms ease,
+    scale 150ms ease,
+    color 140ms ease;
+}
+.note-stream button:enabled:active {
+  scale: 0.96;
+}
+.month-view svg {
+  width: 16px;
+  height: 16px;
+}
+.month-view[aria-pressed="mixed"] {
+  color: var(--accent-muted);
+}
+.one-month:is(:hover, :focus-visible) svg,
+.month-heading-row .month-view:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .month-heading-row:not(:hover, :focus-within) .one-month[aria-expanded="true"] svg,
+  .month-heading-row:not(:hover, :focus-within) .month-view[aria-pressed="false"] {
+    opacity: 0;
+  }
+  .month-heading-row:not(:hover, :focus-within) .month-view[aria-pressed="false"] {
+    transition-delay: 250ms, 0s, 0s;
+  }
+}
+.month-entries {
+  display: flow-root;
+}
+.month-entries > .journal-day:first-child {
+  margin-top: 12px;
+}
+.journal-day {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.day-items {
+  position: relative;
+}
+.journal-day:not(:last-child) .day-items {
+  padding-bottom: 26px;
+}
+.journal-day + .journal-day {
+  margin-top: 18px;
+}
+.day-mark {
+  position: sticky;
+  top: var(--day-top);
+  justify-self: start;
+  min-width: 40px;
+  min-height: 44px;
+  text-align: left;
+  color: var(--ink);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+}
+.day-mark time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.day-mark .number {
+  font-size: var(--fs-h2);
+  font-weight: var(--ui-weight-medium);
+}
+.day-mark .weekday {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  transition: color 160ms ease;
+}
+.day-mark:enabled:is(:hover, :focus-visible),
+.day-mark:enabled:is(:hover, :focus-visible) .weekday {
+  color: var(--accent);
+}
+.note-stream .note-entry {
+  --note-line-mask: linear-gradient(to right, #000 calc(100% - 2.5em), transparent);
+  --toggle-size: 32px;
+  --meta-height: calc(var(--fs-note) * 1.9);
+  --reserve: 0px;
+  padding: 0;
+  min-width: 0;
+}
+.note-stream .note-entry + .note-entry {
+  padding-block-start: 0;
+  margin-top: 27px;
+}
+.note-stream .note-entry:has(> .entry-toggle:not([hidden])) {
+  --reserve: calc(var(--toggle-size) + 6px);
+}
+.entry-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 14px;
+  min-height: var(--meta-height);
+  margin-bottom: 6px;
+  padding-inline-end: var(--reserve);
+  container: record-meta / inline-size;
+}
+.entry-facts :is(.note-entry-time, .note-tags, .note-sources) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+}
+.entry-facts .note-entry-time {
+  font: var(--ui-weight-medium) var(--fs-note)/var(--meta-height) var(--ui-font);
+  font-variant-numeric: tabular-nums;
+}
+.entry-facts .note-tags {
+  gap: 9px;
+}
+.entry-facts .note-sources {
+  gap: 2px 7px;
+}
+.entry-facts .note-source-separator {
+  margin: 0;
+}
+.entry-facts .note-source {
+  font-size: var(--fs-meta);
+  min-height: 0;
+}
+@container record-meta (width < 32rem) {
+  .entry-facts .note-sources {
+    flex: 1 0 calc(100% + var(--reserve));
+    margin-inline-end: calc(-1 * var(--reserve));
+    margin-top: max(1px, calc((var(--toggle-size) - var(--meta-height)) / 2 - 2px));
+  }
+}
+.note-stream .note-entry-title {
+  margin-bottom: 6px;
+}
+.note-stream .reading > :last-child {
+  margin-bottom: 0;
+}
+.note-stream .reading > h2:first-child {
+  font-size: var(--fs-h4);
+  margin-bottom: 7px;
+}
+.note-stream .reading:empty {
+  display: none;
+}
+.note-stream :is(.reading, .month-entries)[hidden="until-found"] {
+  display: flow-root !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.brief-excerpt {
+  color: var(--prose-ink);
+  font: var(--fs-body)/1.8 var(--prose-font);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.note-entry:has(> .brief-excerpt[aria-hidden]) {
+  isolation: isolate;
+}
+.brief-excerpt[aria-hidden] {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  mix-blend-mode: plus-lighter;
+}
+.note-stream [data-brief][data-wrap-check] > .reading {
+  max-block-size: 1.8em;
+  overflow: clip;
+}
+.note-stream [data-brief][data-wrap-check] > .reading,
+.brief-excerpt[data-overflow] {
+  mask-image: var(--note-line-mask);
+}
+.entry-toggle {
+  position: absolute;
+  z-index: 1;
+  top: calc((var(--meta-height) - var(--toggle-size)) / 2);
+  right: 0;
+  height: var(--toggle-size);
+  width: var(--toggle-size);
+}
+.entry-toggle::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  margin: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: inherit;
+  transition: background-color 150ms ease;
+}
+.entry-toggle svg {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+.entry-toggle[aria-expanded="false"],
+[data-peeking] > .entry-toggle,
+.entry-toggle:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+.entry-toggle[aria-expanded="false"]::before,
+[data-peeking] > .entry-toggle::before {
+  background: var(--control-selected-fill);
+}
+.entry-toggle:is(:hover, :focus-visible)::before {
+  background: var(--control-hover-fill);
+}
+@media (max-width: 700px) {
+  .journal-day {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 7px;
+  }
+}
+@media (max-width: 880px) {
+  .one-month {
+    margin-left: -4px;
+    flex-direction: row-reverse;
+  }
+}
+@media (any-pointer: coarse) {
+  .note-stream {
+    --month-height: var(--control-size-large);
+  }
+  .note-stream .note-entry {
+    --toggle-size: var(--control-size-large);
+  }
+  .entry-toggle::before {
+    width: 28px;
+    height: 28px;
+  }
+  .entry-facts .note-entry-time,
+  .month-view {
+    min-height: var(--control-size-large);
+  }
+  .month-view {
+    width: var(--control-size-large);
+  }
+  .month-heading-row .month-view,
+  .month-heading-row .one-month svg {
+    opacity: 1 !important;
+  }
+  .entry-toggle {
+    top: 0;
+  }
+}

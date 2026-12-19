@@ -27,7 +27,7 @@ const routes = {
   "/tags/[tag]": "tags/[tag].astro",
   "/notes": "notes/index.astro",
   "/notes/index.xml": "notes/index.xml.ts",
-  "/notes/page/[page]": "notes/page/[page].astro",
+  "/notes/[month]": "notes/[month]/index.astro",
   "/notes/[month]/[id]": "notes/[month]/[id]/index.astro",
   "/notes/tags": "notes/tags/index.astro",
   "/notes/tags/[tag]": "notes/tags/[tag]/index.astro",

@@ -1,32 +1,417 @@
 import { expect, test } from "@playwright/test"
 import { waitForPageEntrance } from "./page-entrance"
 
-test("Notes and its example tag link to later pages and back", async ({ page }) => {
-  for (const root of ["/notes/", "/notes/tags/" + encodeURIComponent("分页示例") + "/"]) {
-    await page.goto(root)
-    const pages = page.getByRole("navigation", { name: "分页" })
-    const next = pages.getByRole("link", { name: "下一页" })
-    await expect(next).toHaveAttribute("href", root + "page/2/")
-    await next.click()
-    const previous = pages.getByRole("link", { name: "上一页" })
-    await expect(previous).toHaveAttribute("href", root)
-    await expect(page.locator(".note-entry").first()).toBeVisible()
-    await waitForPageEntrance(page)
-    await previous.click()
-    await expect(next).toHaveAttribute("href", root + "page/2/")
+const tag = "/notes/tags/" + encodeURIComponent("分页示例") + "/"
+
+test("Notes tags still paginate independently of the month archive", async ({ page }) => {
+  await page.goto(tag)
+  const pages = page.getByRole("navigation", { name: "分页" })
+  const next = pages.getByRole("link", { name: "下一页" })
+  await expect(next).toHaveAttribute("href", tag + "page/2/")
+  await next.click()
+  const previous = pages.getByRole("link", { name: "上一页" })
+  await expect(previous).toHaveAttribute("href", tag)
+  await expect(page.locator(".note-entry").first()).toBeVisible()
+  await waitForPageEntrance(page)
+  await previous.click()
+  await expect(next).toHaveAttribute("href", tag + "page/2/")
+})
+
+test("month links skip empty months and work without scripts", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false })
+  try {
+    await page.goto(tag + "page/1/")
+    await expect(page).toHaveURL((url) => url.pathname === tag)
+    await page.goto("/notes/2026-08/")
+    await expect(page.locator(".note-month")).toHaveCount(1)
+    await expect(page.locator(".journal-day").first().locator(".note-entry")).toHaveCount(3)
+    await expect(page.getByText("一句话也算写作。先留下，再回头。")).toBeVisible()
+    await expect(page.getByRole("link", { name: "较新的月份" })).toHaveAttribute("href", "/notes/2026-10/")
+    await page.getByRole("link", { name: "更早的月份" }).click()
+    await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+    await expect(page.locator(".note-entry")).toHaveCount(11)
+  } finally {
+    await page.close()
   }
 })
 
-test("legacy first-page URLs resolve to the canonical Notes listings without JavaScript", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
-  try {
-    const page = await context.newPage()
-    for (const root of ["/notes/", "/notes/tags/" + encodeURIComponent("分页示例") + "/"]) {
-      await page.goto(root + "page/1/")
-      await expect(page).toHaveURL((url) => url.pathname === root)
-      await expect(page.locator(".note-entry").first()).toBeVisible()
+test("adding newer entries keeps the visible note anchored, including after returning from its detail", async ({ page }) => {
+  let release!: () => void
+  const delay = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/notes/2026-10/", async (route) => {
+    await delay
+    await route.continue()
+  })
+  await page.goto("/notes/2026-08/")
+  const august = page.locator('[data-month="2026-08"]')
+  const first = august.locator(".note-entry").first()
+  const top = () => first.evaluate((el) => el.getBoundingClientRect().top)
+  await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 08 月")
+  const y = await top()
+  release()
+  await expect(page.locator('[data-month="2026-10"]')).toHaveCount(1)
+  await expect.poll(async () => Math.abs((await top()) - y)).toBeLessThan(2)
+  const note = august.locator('.note-entry[data-entry-preview="/notes/2026-08/002/"]')
+  const location = () => note.evaluate((el) => el.getBoundingClientRect().top)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(location).toBeLessThan(300)
+  const before = await location()
+  await note.locator(".entry-name").click()
+  await expect(page).toHaveURL(/\/notes\/2026-08\/002\/$/u)
+  await waitForPageEntrance(page)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/notes\/2026-08\/$/u)
+  await expect.poll(async () => Math.abs((await location()) - before)).toBeLessThan(2)
+})
+
+test("individual quick views drive the month state and survive hiding the month", async ({ page }) => {
+  await page.goto("/notes/2026-08/")
+  const month = page.locator('[data-month="2026-08"]')
+  const toggle = month.locator(".month-view")
+  const note = month.locator(".note-entry").first()
+  const single = month.locator(".note-entry").nth(2)
+  await expect(single.locator(".entry-toggle")).toBeHidden()
+  await note.locator(".entry-toggle").click()
+  await page.mouse.move(0, 0)
+  await expect(toggle).toHaveAttribute("aria-pressed", "mixed")
+  await expect(note.locator(".reading")).toBeHidden()
+  await note.locator(".entry-toggle").hover()
+  await expect(note.locator(".reading")).toBeVisible()
+  await expect(toggle).toHaveAttribute("aria-pressed", "mixed")
+  await page.mouse.move(0, 0)
+  await expect(note.locator(".reading")).toBeHidden()
+  await month.locator(".one-month").click()
+  await expect(note).toBeHidden()
+  await month.locator(".one-month").click()
+  await expect(toggle).toHaveAttribute("aria-pressed", "mixed")
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-pressed", "true")
+  await expect(single.locator(".reading")).toBeVisible()
+})
+
+test("the month rail fades in with its ticks already in place", async ({ page }) => {
+  await page.goto("/")
+  await waitForPageEntrance(page)
+  const [frames] = await Promise.all([
+    page.evaluate(async () => {
+      let rail: HTMLElement | null = null
+      while (!rail) {
+        await new Promise(requestAnimationFrame)
+        rail = document.querySelector<HTMLElement>(".month-rail[data-ready]")
+      }
+      const ticks = rail.querySelectorAll(".month-axis i").length
+      const opacity = () => Number(getComputedStyle(rail).opacity)
+      const first = opacity()
+      let next = first
+      while (next === first && rail.getAnimations().length) {
+        await new Promise(requestAnimationFrame)
+        next = opacity()
+      }
+      return { first, next, ticks }
+    }),
+    page.locator('.header-desktop a[href="/notes/"]').click()
+  ])
+  expect(frames.ticks).toBeGreaterThan(1)
+  expect(frames.first).toBeLessThan(frames.next)
+  expect(frames.next).toBeLessThan(1)
+  await expect(page.locator(".month-rail")).toHaveCSS("opacity", "1")
+})
+
+test("the header stays in place and dragging previews one month without moving content", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 800 })
+  await page.goto("/")
+  await waitForPageEntrance(page)
+  const bounds = () => page.locator(".site-header").boundingBox()
+  const header = await bounds()
+  await page.locator('.header-desktop a[href="/notes/"]').click()
+  await expect(page.getByRole("slider")).toBeVisible()
+  await waitForPageEntrance(page)
+  expect(await bounds()).toEqual(header)
+  const title = page.locator(".section-title")
+  for (const width of [390, 960, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    const x = (await title.boundingBox())!.x
+    for (const selector of [".site-header", ".one-month span", ".day-mark .number"]) {
+      expect((await page.locator(selector).first().boundingBox())!.x).toBeCloseTo(x, 0)
     }
-  } finally {
-    await context.close()
   }
+  const grip = page.locator(".month-grip")
+  const start = (await grip.boundingBox())!
+  const track = (await page.locator(".month-track").boundingBox())!
+  const x = start.x + start.width / 2
+  await page.mouse.move(x, start.y + start.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x, track.y + track.height, { steps: 8 })
+  await expect(grip).toHaveText("7月")
+  await expect(page.locator(".month-track output")).toHaveText("2026 / 07")
+  expect((await grip.boundingBox())!.width).toEqual(start.width)
+  await expect(page).toHaveURL(/\/notes\/$/u)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await page.mouse.up()
+  await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+  await expect(page.locator('[data-month="2026-07"] .note-entry').first()).toBeInViewport()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/notes\/$/u)
+  await expect(page.locator(".site-name")).toBeInViewport()
+})
+
+test("a failed month can be retried without replacing the reading page", async ({ page }) => {
+  await page.route("**/notes/2026-10/", (route) => route.abort(), { times: 1 })
+  await page.goto("/notes/2026-08/")
+  const day = page.locator("#day-2026-08-31")
+  const retry = page.getByRole("button", { name: "重试" })
+  await expect(retry).toBeVisible()
+  await expect(day).toBeInViewport()
+  await retry.click()
+  await expect(page.locator("#day-2026-10-13")).toHaveCount(1)
+  await expect(day).toBeInViewport()
+  await expect(retry).toHaveCount(0)
+})
+
+test("a direct tap changes months without flashing the drag preview", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 820 }, hasTouch: true, isMobile: true })
+  try {
+    await page.goto("/notes/2026-08/")
+    const track = page.locator(".month-track")
+    const hint = track.locator("output")
+    const bounds = (await track.boundingBox())!
+    await expect(page.locator(".month-rail a:visible")).toHaveCount(0)
+    await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 3)
+    await expect(page).toHaveURL(/\/notes\/2026-10\/$/u)
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 10 月")
+    await expect(hint).toBeEmpty()
+  } finally {
+    await page.close()
+  }
+})
+
+test("scrolling both ways remounts reading features without retaining the entire archive", async ({ page }) => {
+  await page.goto("/notes/2026-07/")
+  const slider = page.getByRole("slider")
+  await expect(slider).toHaveAttribute("aria-valuetext", "2026 年 07 月")
+  // Focus must not pin the first month and all intervening Notes indefinitely.
+  await page.locator('[data-month="2026-07"] .one-month').focus()
+  const length = await page.evaluate(() => history.length)
+  for (const month of ["08", "10", "11", "10", "08", "07"]) {
+    const section = page.locator('[data-month="2026-' + month + '"]')
+    await expect(section).toHaveCount(1)
+    await section.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top))
+    await expect(slider).toHaveAttribute("aria-valuetext", "2026 年 " + month + " 月")
+    await expect(page).toHaveURL((url) => url.pathname === "/notes/2026-" + month + "/")
+    if (month === "11") {
+      await expect(section.locator("[data-has-sidenotes][data-enhanced]")).toHaveCount(1)
+      await expect(page.locator('[data-month="2026-07"]')).toHaveCount(0)
+    }
+  }
+  await expect(page.locator('[data-month="2026-11"]')).toHaveCount(0)
+  expect(await page.evaluate(() => history.length)).toBe(length)
+})
+
+test("repeated month steps supersede a pending request and keep the last destination", async ({ page }) => {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/notes/2026-08/", async (route) => {
+    await gate
+    await route.continue()
+  })
+  await page.goto("/notes/2026-10/")
+  const older = page.getByRole("link", { name: /更早的月份/u })
+  try {
+    await older.click()
+    await older.click()
+    await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+  } finally {
+    release()
+  }
+  await expect(page.locator('[data-month="2026-08"]')).toHaveCount(1)
+  await expect(page.locator('[data-month="2026-07"] .one-month')).toBeInViewport()
+  await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 07 月")
+  await expect(page.getByRole("button", { name: "重试" })).toHaveCount(0)
+})
+
+test("reversing a pending month step goes to the month heading even from mid-month", async ({ page }) => {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/notes/2026-08/", async (route) => {
+    await gate
+    await route.continue()
+  })
+  await page.goto("/notes/2026-10/")
+  const october = page.locator('[data-month="2026-10"]')
+  await expect(page.locator('[data-month="2026-11"]')).toHaveCount(1)
+  await october.evaluate((month) => window.scrollBy(0, month.getBoundingClientRect().top + 350))
+  const offset = () => october.evaluate((month) => Math.abs(month.getBoundingClientRect().top))
+  try {
+    await expect.poll(offset).toBeGreaterThan(300)
+    await page.getByRole("link", { name: /更早的月份/u }).click()
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 08 月")
+    await page.getByRole("link", { name: /较新的月份/u }).click()
+    await expect.poll(offset).toBeLessThan(2)
+  } finally {
+    release()
+  }
+  await expect(page.locator('[data-month="2026-08"]')).toHaveCount(1)
+  await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 10 月")
+  await expect(page).toHaveURL(/\/notes\/2026-10\/$/u)
+})
+
+for (const input of ["pointer", "keyboard"]) {
+  test(`extra ${input} activations at the month boundary leave the last scroll running`, async ({ page }) => {
+    await page.goto("/notes/2026-08/")
+    const july = page.locator('[data-month="2026-07"]')
+    await expect(july).toHaveCount(1)
+    const older = page.getByRole("link", { name: /更早的月份/u })
+    await waitForPageEntrance(page)
+    const bounds = (await older.boundingBox())!
+    if (input === "keyboard") await older.focus()
+    const step = () => (input === "keyboard" ? page.keyboard.press("Enter") : page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
+    await step()
+    await page.waitForFunction(() => document.documentElement.hasAttribute("data-reading-scroll"))
+    await step()
+    await expect.poll(() => july.evaluate((month) => Math.abs(month.getBoundingClientRect().top))).toBeLessThan(2)
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 07 月")
+    await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+  })
+}
+
+test("a slower next month keeps the preceding scroll moving and shares its history entry", async ({ page }) => {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route("**/notes/2026-07/", async (route) => {
+    await gate
+    await route.continue()
+  })
+  await page.goto("/notes/2026-10/")
+  const august = page.locator('[data-month="2026-08"]')
+  await expect(august).toHaveCount(1)
+  const length = await page.evaluate(() => history.length)
+  const older = page.getByRole("link", { name: /更早的月份/u })
+  try {
+    await older.click()
+    await older.click()
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 07 月")
+    await expect.poll(() => august.evaluate((month) => Math.abs(month.getBoundingClientRect().top))).toBeLessThan(2)
+  } finally {
+    release()
+  }
+  await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+  await expect(page.locator('[data-month="2026-07"] .one-month')).toBeInViewport()
+  expect(await page.evaluate(() => history.length)).toBe(length + 1)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/notes\/2026-10\/$/u)
+})
+
+test("reversing an entry collapse continues from the visible height and retains its heading", async ({ page }) => {
+  await page.goto("/notes/2026-08/")
+  const note = page.locator("#day-2026-08-31 .note-entry").first()
+  const button = note.locator(".entry-toggle")
+  await expect(button).toBeVisible()
+  const geometry = await note.evaluate(async (entry) => {
+    const toggle = entry.querySelector("button")!
+    const bounds = () => entry.getBoundingClientRect()
+    const title = () => entry.querySelector("h3")!.getBoundingClientRect().top
+    const full = bounds().height
+    const y = title()
+    toggle.click()
+    const motion = entry.getAnimations().find((a) => a.effect instanceof KeyframeEffect && a.effect.getKeyframes().some((f) => f.height))!
+    motion.pause()
+    motion.currentTime = Number(motion.effect!.getTiming().duration) / 2
+    const intermediate = bounds().height
+    toggle.click()
+    const reversed = bounds().height
+    await Promise.allSettled(entry.getAnimations().map((a) => a.finished))
+    return { full, intermediate, reversed, restored: bounds().height, dy: title() - y }
+  })
+  expect(geometry.intermediate).toBeLessThan(geometry.full)
+  expect(geometry.reversed).toBeCloseTo(geometry.intermediate, 0)
+  expect(geometry.restored).toEqual(geometry.full)
+  expect(geometry.dy).toBeCloseTo(0, 0)
+  await expect(button).toHaveAttribute("aria-expanded", "true")
+})
+
+test("brief text stays aligned with its paragraph through a mid-expansion reversal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto("/notes/")
+  const note = page.locator('[data-entry-preview="/notes/2026-11/001/"]')
+  const toggle = note.locator(".entry-toggle")
+  await toggle.press("Enter")
+  await waitForPageEntrance(page)
+  const positions = await note.evaluate((entry) => {
+    const toggle = entry.querySelector<HTMLButtonElement>(".entry-toggle")!
+    const excerpt = entry.querySelector<HTMLElement>(".brief-excerpt")!
+    const paragraph = entry.querySelector<HTMLElement>(".reading > p")!
+    const top = (node: Element) => node.getBoundingClientRect().top - entry.getBoundingClientRect().top
+    const start = top(excerpt)
+    toggle.click()
+    const first = top(paragraph)
+    for (const animation of entry.getAnimations({ subtree: true })) {
+      animation.pause()
+      animation.currentTime = Number(animation.effect!.getTiming().duration) / 3
+    }
+    const moving = top(excerpt)
+    const content = top(paragraph)
+    toggle.click()
+    return { start, first, moving, content, reversed: top(excerpt), reversedContent: top(paragraph) }
+  })
+  expect(positions.first).toBeCloseTo(positions.start, 1)
+  expect(positions.moving).toBeGreaterThan(positions.start)
+  for (const top of [positions.content, positions.reversed, positions.reversedContent]) expect(top).toBeCloseTo(positions.moving, 1)
+  await expect(note.locator(".reading")).toBeHidden()
+  await expect(note.locator(".brief-excerpt")).not.toHaveAttribute("aria-hidden", "true")
+  await expect(toggle).toBeFocused()
+})
+
+test("month and entry icons retarget mid-morph without resetting their paths", async ({ page }) => {
+  await page.goto("/notes/2026-08/")
+  const month = page.locator('[data-month="2026-08"]')
+  const toggle = month.locator(".month-view")
+  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await page.waitForLoadState("networkidle")
+  const initial = await month.evaluate(async (group) => {
+    const entry = group.querySelector<HTMLButtonElement>(".entry-toggle:not([hidden])")!
+    const all = group.querySelector<HTMLButtonElement>(".month-view")!
+    const paths = [all, entry].map((button) => button.querySelector("path")!)
+    const read = () => paths.map((path) => path.getAttribute("d")!)
+    const start = read()
+    entry.click()
+    const deadline = performance.now() + 1500
+    while (performance.now() < deadline) {
+      await new Promise(requestAnimationFrame)
+      const current = read()
+      if (!current.every((d, i) => d !== start[i])) continue
+      all.click()
+      return { start, current, redirected: read() }
+    }
+    throw new Error("No intermediate icon frame")
+  })
+  expect(initial.redirected).toEqual(initial.current)
+  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await expect(toggle.locator("path")).toHaveAttribute("d", initial.start[0])
+  await expect(month.locator(".entry-toggle").first().locator("path")).toHaveAttribute("d", initial.start[1])
+})
+
+test("collapsing the oldest month holds its header and restores the same month", async ({ page }) => {
+  await page.goto("/notes/2026-07/")
+  const month = page.locator('[data-month="2026-07"]')
+  const title = month.locator(".one-month")
+  await expect(title).toBeEnabled()
+  await expect(page.locator('[data-month="2026-08"]')).toHaveCount(1)
+  const pos = (await title.boundingBox())!
+  const tap = () => page.mouse.click(pos.x + pos.width / 2, pos.y + pos.height / 2)
+  await tap()
+  await expect(month.locator(".note-entry").first()).toBeHidden()
+  expect((await title.boundingBox())!.y).toBeCloseTo(pos.y, 0)
+  await tap()
+  await expect(month.locator(".note-entry").first()).toBeInViewport()
+  await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
 })

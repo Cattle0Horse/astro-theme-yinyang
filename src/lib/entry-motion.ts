@@ -1,8 +1,8 @@
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from "astro:transitions/client"
+import { savedNotePlace } from "../components/notes/note-place"
 
-const partNames = ["title", "time"] as const
 const root = document.documentElement
-const sharedPart = "[data-entry-part], [data-entry-tag-heading]"
+const sharedPart = "[data-entry-part], [data-entry-tag-heading], [data-entry-lead]"
 let cleanupShared: (() => void) | undefined
 
 interface EntryMotion {
@@ -91,17 +91,74 @@ function visibleBounds(element: HTMLElement) {
   if (rect.width && rect.height && rect.right > 0 && rect.left < viewport.clientWidth && rect.bottom > 0 && rect.top < viewport.clientHeight) return rect
 }
 
-function entryPair(outgoing: Document, incoming: Document) {
+interface SharedPart {
+  name: string
+  from: HTMLElement
+  to: HTMLElement
+}
+
+// During a collapse the full layout stays mounted until the last frame.
+function showingBrief(preview: Element) {
+  return !!preview.querySelector(':scope > .entry-toggle[aria-expanded="false"]')
+}
+
+// The full note can start with a heading while its brief preview shows a paragraph.
+function noteText(preview: HTMLElement, detail: HTMLElement, title: HTMLElement, returning: boolean) {
+  const month = preview.closest(".note-stream")?.querySelector<HTMLElement>(".note-month")?.dataset.month
+  const brief = returning ? savedNotePlace(month)?.brief.includes(preview.dataset.entryPreview!) : showingBrief(preview)
+  const selector = brief ? "p" : ":scope > :is(p, h1, h2, h3, h4, h5, h6), :scope > blockquote > p"
+  const lead = preview.querySelector(".reading")?.querySelector<HTMLElement>(selector)
+  const text = lead?.textContent?.trim()
+  if (!lead || !text || lead.closest("[data-footnotes], [hidden]:not(.reading)") || lead.querySelector("img, video, iframe, svg, .katex")) return
+  if (title.textContent?.trim() === text) return { name: "entry-title", preview: lead, detail: title }
+  const match = detail.querySelector(".reading")?.querySelector<HTMLElement>(selector)
+  if (match?.textContent?.trim() === text) return { name: "entry-text", preview: lead, detail: match }
+}
+
+function entryParts(outgoing: Document, incoming: Document): SharedPart[] {
   const oldDetail = outgoing.querySelector<HTMLElement>("[data-entry-detail]")
   const newDetail = incoming.querySelector<HTMLElement>("[data-entry-detail]")
-  if (oldDetail && newDetail) return
+  if (oldDetail && newDetail) return []
   const detail = oldDetail ?? newDetail
   const key = detail?.dataset.entryDetail
-  if (!detail || !key) return
-  const previews = (oldDetail ? incoming : outgoing).querySelectorAll<HTMLElement>("[data-entry-preview]")
-  const preview = Array.from(previews).find((entry) => entry.dataset.entryPreview === key)
-  if (!preview) return
-  return oldDetail ? { from: detail, to: preview } : { from: preview, to: detail }
+  if (!detail || !key) return []
+  const preview = (oldDetail ? incoming : outgoing).querySelector<HTMLElement>(`[data-entry-preview="${CSS.escape(key)}"]`)
+  if (!preview) return []
+  const parts: SharedPart[] = []
+
+  function pair(name: string, label: HTMLElement, target: HTMLElement) {
+    parts.push(oldDetail ? { name, from: target, to: label } : { name, from: label, to: target })
+  }
+
+  const label = preview.querySelector<HTMLElement>('[data-entry-part="title"]')
+  const title = detail.querySelector<HTMLElement>('[data-entry-part="title"]')
+  if (label && title) pair("entry-title", label, title)
+  else if (title && preview.matches(".note-entry")) {
+    const text = noteText(preview, detail, title, !!oldDetail)
+    if (text) pair(text.name, text.preview, text.detail)
+  }
+  const time = preview.querySelector<HTMLElement>('[data-entry-part="time"]')
+  const date = detail.querySelector<HTMLElement>('[data-entry-part="time"]')
+  if (time && date) pair("entry-time", time, date)
+  return parts
+}
+
+// Excerpts are created when the month mounts, after Astro swaps in the static HTML.
+function visiblePart(element: HTMLElement) {
+  if (element.matches(sharedPart)) return element
+  const preview = element.closest(".note-entry")
+  if (!preview || !showingBrief(preview)) return element
+  return preview.querySelector<HTMLElement>(":scope > .brief-excerpt") ?? preview.querySelector<HTMLElement>(":scope > .reading") ?? element
+}
+
+function share(element: HTMLElement, name: string) {
+  if (name !== "entry-tag" && !element.matches(sharedPart)) element.dataset.entryLead = ""
+  element.style.viewTransitionName = name
+}
+
+function release(element: HTMLElement) {
+  delete element.dataset.entryLead
+  element.style.removeProperty("view-transition-name")
 }
 
 function prepareOutgoingContent(signal: AbortSignal) {
@@ -119,16 +176,14 @@ function prepareOutgoingContent(signal: AbortSignal) {
 }
 
 function prepareEntryTransition({ newDocument, signal }: TransitionBeforePreparationEvent, sourceTag: HTMLAnchorElement | null) {
-  const pair = entryPair(document, newDocument)
+  const candidates = entryParts(document, newDocument)
   const tagHeading = sourceTag && newDocument.querySelector<HTMLElement>("[data-entry-tag-heading]")
-  const parts = (tagHeading ? [...partNames, "tag"] : partNames).flatMap((part) => {
-    const selector = '[data-entry-part="' + part + '"]'
-    const from = part === "tag" ? sourceTag : pair?.from.querySelector<HTMLElement>(selector)
-    const to = part === "tag" ? tagHeading : pair?.to.querySelector<HTMLElement>(selector)
-    const name = "entry-" + part
-    const motion = tagHeading && part !== "tag" ? sampleEntryMotion(name) : undefined
-    const before = from && visibleBounds(from)
-    return from && to && before ? [{ from, to, before, name, motion }] : []
+  if (sourceTag && tagHeading) candidates.push({ name: "entry-tag", from: sourceTag, to: tagHeading })
+  const parts = candidates.flatMap(({ name, from: source, to }) => {
+    const from = visiblePart(source)
+    const motion = tagHeading && name !== "entry-tag" ? sampleEntryMotion(name) : undefined
+    const before = visibleBounds(from)
+    return before ? [{ from, to, before, name, motion }] : []
   })
   cancelSharedEntryMotion()
   if (!parts.length) return
@@ -138,14 +193,14 @@ function prepareEntryTransition({ newDocument, signal }: TransitionBeforePrepara
     cleanupShared = undefined
     signal.removeEventListener("abort", cleanup)
     for (const { from, to } of parts) {
-      from.style.removeProperty("view-transition-name")
-      to.style.removeProperty("view-transition-name")
+      release(from)
+      release(to)
     }
     if (parts.some(({ to }) => to.isConnected)) root.style.removeProperty("--entry-transition-duration")
   }
   cleanupShared = cleanup
   signal.addEventListener("abort", cleanup, { once: true })
-  for (const { from, name } of parts) from.style.viewTransitionName = name
+  for (const { from, name } of parts) share(from, name)
 
   document.addEventListener(
     "astro:before-swap",
@@ -157,10 +212,12 @@ function prepareEntryTransition({ newDocument, signal }: TransitionBeforePrepara
         "astro:after-swap",
         () => {
           let distance = 0
-          for (const { to, before, name, motion } of parts) {
+          for (const part of parts) {
+            part.to = visiblePart(part.to)
+            const { to, before, name, motion } = part
             const after = visibleBounds(to)
             if (!after) continue
-            to.style.viewTransitionName = name
+            share(to, name)
             distance = Math.max(distance, Math.hypot(after.left - (motion?.position[0] ?? before.left), after.top - (motion?.position[1] ?? before.top)))
           }
           root.style.setProperty("--entry-transition-duration", Math.min(420, Math.round(180 + distance * 0.8)) + "ms")
@@ -183,11 +240,11 @@ function prepareEntryTransition({ newDocument, signal }: TransitionBeforePrepara
 
 function animateEntrance() {
   const candidates = document.querySelectorAll<HTMLElement>(
-    "#main .article-heading, #main .article > .reading > *, #main .article-edit, #main .timeline-heading, #main .timeline-item, #main .section-title, #main .notes-pagination, #main .tag-list > li"
+    "#main .article-heading, #main .article > .reading > *, #main .article-edit, #main .timeline-group > .timeline-heading, #main .month-heading-row, #main .day-mark, #main .timeline-item, #main .section-title, #main .notes-pagination, #main .tag-list > li"
   )
   const animations: Animation[] = []
   for (const element of candidates) {
-    if (!visibleBounds(element) || element.closest("[hiddenpush]")) continue
+    if (element.closest("[hidden]") || !visibleBounds(element)) continue
     if (element.matches(sharedPart)) continue
     if (!element.matches(".article-heading") && [...element.querySelectorAll<HTMLElement>(sharedPart)].some((part) => part.style.viewTransitionName)) continue
     const delay = 80 + Math.min(animations.length * 45, 240)

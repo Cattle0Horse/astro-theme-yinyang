@@ -68,4 +68,4 @@ function mountScrollFades(main: HTMLElement) {
   }
 }
 
-installReadingFeature("#main", mountScrollFades)
+installReadingFeature("#main:not(:has(.note-stream)), .note-month", mountScrollFades)

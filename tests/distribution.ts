@@ -97,6 +97,7 @@ try {
       noteBody.replace("date: 2026-01-01", "date: 2026-01-01\nlang: en\ntitle: An English note") +
       '\n<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16"><defs><clipPath id="crop"><rect width="8" height="8"/></clipPath></defs><g clip-path="url(#crop)"><image xlink:href="./extra.svg" width="16" height="16"/></g></svg>\n',
     "src/content/notes/2026-01/002.md": noteBody,
+    "src/content/notes/2025-10/001.md": "---\ndate: 2025-10-31T18:30:00Z\n---\n\nAfter midnight in Shanghai.\n",
     "src/content/notes/2026-01/extra.svg": svg
   }
   for (const [path, contents] of Object.entries(filesToKeep)) {
@@ -132,6 +133,12 @@ try {
   assert.match(article, /href="\/my-blog\/posts\/nested\/mine\/attachment\.txt"/u)
   assert.equal(await output("posts/nested/mine/attachment.txt"), "my attachment\n")
   const notes = await output("notes/index.html")
+  assert.ok(notes.includes('href="/my-blog/notes/2025-11/"'))
+  assert.ok(!notes.includes("After midnight in Shanghai."))
+  const earlier = await output("notes/2025-11/index.html")
+  assert.ok(earlier.includes('href="/my-blog/notes/2025-10/001/"'))
+  assert.ok(earlier.includes('href="/my-blog/notes/2026-01/"'))
+  assert.ok(earlier.includes("After midnight in Shanghai."))
   for (const id of ["001", "002"]) assert.ok(notes.includes('href="/my-blog/notes/2026-01/' + id + '/"'))
   const detail = await output("notes/2026-01/001/index.html")
   assert.match(detail, /<nav\b[^>]*aria-label="Primary navigation"[^>]*>[\s\S]*?Notebook[\s\S]*?<\/nav>/u)

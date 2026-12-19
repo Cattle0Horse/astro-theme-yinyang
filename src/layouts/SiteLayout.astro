@@ -60,7 +60,7 @@ const contentMotion = {
     <link rel="icon" href={basePath(site.favicon)} />
     <link rel="stylesheet" href={uiFont} />
     {hasReading && <link rel="stylesheet" href={readingStyles} />}
-    {hasKatex && <link rel="stylesheet" href={katexStyles} />}
+    {hasKatex && <link rel="stylesheet" data-katex-style href={katexStyles} />}
     {hasReading && <link rel="stylesheet" href={proseFont} media="print" onload="this.removeAttribute('media')" />}
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical.href} />}
     <meta property="og:title" content={fullTitle} />

@@ -1,0 +1,13 @@
+---
+import NoteListing from "../../../components/NoteListing.astro"
+import { noteCalendar, published } from "../../../lib/content"
+
+export async function getStaticPaths() {
+  const { months, groups } = noteCalendar(await published("notes"))
+  return months.map((month) => ({ params: { month }, props: { months, entries: groups.get(month)! } }))
+}
+
+const { months, entries } = Astro.props
+---
+
+<NoteListing title="Notes" entries={entries} months={months} />

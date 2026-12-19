@@ -6,6 +6,11 @@
   display: inline-block;
   max-width: 100%;
 }
+/* Keep a short paragraph's snapshot as wide as its text, preserving its block layout. */
+[data-entry-lead] {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
 /* Capture the outgoing content and shared elements without covering live navigation. */
 :root[data-astro-transition],
 :root[data-astro-transition] #main {
@@ -15,6 +20,7 @@
   pointer-events: none;
 }
 ::view-transition-group(entry-title),
+::view-transition-group(entry-text),
 ::view-transition-group(entry-time),
 ::view-transition-group(entry-tag) {
   z-index: 2;
@@ -29,6 +35,8 @@
 }
 ::view-transition-old(entry-title),
 ::view-transition-new(entry-title),
+::view-transition-old(entry-text),
+::view-transition-new(entry-text),
 ::view-transition-old(entry-time),
 ::view-transition-new(entry-time),
 ::view-transition-old(entry-tag),

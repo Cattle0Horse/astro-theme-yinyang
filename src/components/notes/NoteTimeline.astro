@@ -1,0 +1,129 @@
+---
+import type { CollectionEntry } from "astro:content"
+import { ChevronDown, ChevronUp, GripVertical } from "lucide-react"
+import { viewPaths } from "./view-icons"
+import type { RenderedEntry } from "../../lib/entry-render"
+import { entryPath, noteMonth, tagsPath } from "../../lib/content"
+import { basePath, dateParts, tagId } from "../../lib/content-format"
+import EntryTitle from "../EntryTitle.astro"
+import NoteSources from "../NoteSources.astro"
+import ArticleBody from "../ArticleBody.astro"
+import "./notes.css"
+
+interface Props {
+  notes: { entry: CollectionEntry<"notes">; rendered: RenderedEntry }[]
+  months: string[]
+}
+
+const { notes, months } = Astro.props
+const month = noteMonth(notes[0]!.entry)
+const root = basePath("notes/")
+const current = months.indexOf(month)
+const days = Map.groupBy(
+  notes.map((note) => ({ ...note, date: dateParts(note.entry.data.date) })),
+  (note) => note.date.day
+)
+const adjacent = (offset: number) => (months[current + offset] ? root + months[current + offset] + "/" : undefined)
+---
+
+<div class="note-stream" data-months={months.join(",")} data-root={root}>
+  <div class="note-window timeline">
+    <section class="note-month" data-month={month}>
+      <div class="month-dock">
+        <div class="month-heading-row">
+          <h2 class="timeline-heading">
+            <button class="one-month" type="button" disabled aria-expanded="true" aria-controls={"items-" + month}>
+              <ChevronDown aria-hidden="true" />
+              <span>{month.replace("-", " / ")}</span>
+            </button>
+          </h2>
+          <button type="button" hidden class="month-view" aria-label={month + " 全月速览"} aria-controls={"items-" + month}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d={viewPaths.list}></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="month-entries" id={"items-" + month}>
+        {[...days].map(([day, items]) => {
+          const iso = month + "-" + day
+          const weekday = "周" + "日一二三四五六"[new Date(iso + "T12:00:00Z").getUTCDay()]
+          return (
+            <div class="journal-day" id={"day-" + iso}>
+              <button class="day-mark" disabled type="button" aria-label={"定位到 " + iso + " " + weekday + " 的第一条短记"}>
+                <time datetime={iso}>
+                  <span class="number">{day}</span>
+                  <span class="weekday">{weekday}</span>
+                </time>
+              </button>
+              <div class="day-items">
+                {items.map(({ entry, rendered, date }) => {
+                  const href = entryPath(entry)
+                  return (
+                    <article class="timeline-item note-entry" data-entry-preview={href}>
+                      <header class="entry-facts">
+                        <a class="note-entry-time" href={href} data-astro-prefetch="tap" aria-label={iso + " " + date.time + "，单独阅读"}>
+                          <time datetime={entry.data.date} data-entry-part="time">
+                            {date.time || date.month + "." + date.day}
+                          </time>
+                        </a>
+                        {entry.data.tags.length > 0 && (
+                          <div class="note-tags" aria-label="标签">
+                            {entry.data.tags.map((tag) => (
+                              <a class="tag-link" href={tagsPath("notes", tagId(tag))}>
+                                #{tag}
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                        <NoteSources source={entry.data.source} />
+                      </header>
+                      <button type="button" class="entry-toggle" hidden aria-expanded="true" aria-controls={rendered.scope} aria-label={iso + " " + date.time + " 短记正文"}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d={viewPaths.down}></path>
+                        </svg>
+                      </button>
+                      {entry.data.title && (
+                        <h3 class="note-entry-title">
+                          <a href={href} class="entry-name" data-astro-prefetch="tap">
+                            <EntryTitle title={entry.data.title} lang={entry.data.lang} />
+                          </a>
+                        </h3>
+                      )}
+                      <ArticleBody entry={entry} rendered={rendered} />
+                    </article>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  </div>
+  <div class="month-messages" aria-live="polite"></div>
+  {months.length > 1 && (
+    <nav class="month-rail" aria-label="按月份浏览">
+      <a href={adjacent(-1)} aria-label="较新的月份" aria-disabled={!adjacent(-1)} data-step="-1" data-astro-reload>
+        <ChevronUp aria-hidden="true" />
+        <span>{months[current - 1]}</span>
+      </a>
+      <div class="month-track" hidden>
+        <div class="month-axis"></div>
+        <input type="range" min="0" max={months.length - 1} step="1" value={current} aria-orientation="vertical" aria-label="拖动切换月份" />
+        <div class="month-grip" aria-hidden="true">
+          <GripVertical />
+          <span>{Number(month.slice(-2))}月</span>
+        </div>
+        <output aria-hidden="true"></output>
+      </div>
+      <a href={adjacent(1)} aria-label="更早的月份" aria-disabled={!adjacent(1)} data-step="1" data-astro-reload>
+        <ChevronDown aria-hidden="true" />
+        <span>{months[current + 1]}</span>
+      </a>
+    </nav>
+  )}
+</div>
+<script>
+  import "./note-stream"
+</script>

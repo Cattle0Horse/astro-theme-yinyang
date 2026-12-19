@@ -5,8 +5,9 @@ import { closeHeaderMenu, openHeaderMenu } from "../components/header-menu"
 import { prepareCopyIcon } from "./copy-state"
 import "./image-zoom-trigger"
 import { returnToPageStart } from "./reading-history"
+import { prepareNoteReturn } from "../components/notes/note-place"
 
-function prepareReading(page: Document) {
+export function prepareReading(page: ParentNode) {
   if (!page.querySelector(".reading")) return
   const modules = []
   if (page.querySelector("[data-reading-actions]")) modules.push(import("../components/reading-actions"))
@@ -86,7 +87,10 @@ document.addEventListener("astro:before-preparation", (event) => {
       const reading = prepareReading(preparation.newDocument)
       if (reading) {
         // Slow optional modules must not hold the article behind the loading indicator.
-        await Promise.race([reading, new Promise<void>((resolve) => window.setTimeout(resolve, 150))])
+        const budget = AbortSignal.timeout(150)
+        const restore = preparation.navigationType === "traverse" && prepareNoteReturn(preparation.newDocument, signal, budget)
+        const ready = restore ? Promise.allSettled([reading, restore]) : reading
+        await Promise.race([ready, new Promise<Event>((resolve) => budget.addEventListener("abort", resolve, { once: true }))])
       }
       if (supportsViewTransitions && !signal.aborted && !preparation.defaultPrevented) {
         prepareEntryMotion(preparation, sourceTag)

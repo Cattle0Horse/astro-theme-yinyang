@@ -4,6 +4,12 @@ let cancelScroll: ((replaced?: boolean) => number) | undefined
 
 type ReadingPosition = "start" | "center" | number
 
+// A step link loses its href at the boundary. Pressing it again is still a
+// navigation gesture and must not cancel the scroll that is taking us there.
+function isNavigationLink(target: EventTarget | null) {
+  return target instanceof Element && target.closest('a[href], a[aria-disabled="true"]')
+}
+
 export function scrollToReadingTarget(event: MouseEvent, link: HTMLAnchorElement, target: HTMLElement, align: ReadingPosition, arrived?: () => void) {
   event.preventDefault()
   scrollToReadingPosition(target, align, arrived, link)
@@ -28,7 +34,8 @@ export function scrollToReadingPosition(target: HTMLElement, align: ReadingPosit
     controller.abort()
     if (cancelScroll === finish) {
       cancelScroll = undefined
-      if (!replaced && root.hasAttribute("data-reading-scroll")) {
+      // An input can cancel the jump before its first frame sets the scrolling marker.
+      if (!replaced) {
         root.removeAttribute("data-reading-scroll")
         readingHistory.save()
         document.dispatchEvent(new Event("yinyang:reading-scroll-end"))
@@ -91,14 +98,14 @@ export function scrollToReadingPosition(target: HTMLElement, align: ReadingPosit
   window.addEventListener(
     "pointerdown",
     (event) => {
-      if (!(event.target instanceof Element && event.target.closest("a[href]"))) stop()
+      if (!isNavigationLink(event.target)) stop()
     },
     { passive: true, signal }
   )
   window.addEventListener(
     "keydown",
     (event) => {
-      if (!(event.key === "Enter" && event.target instanceof Element && event.target.closest("a[href]"))) stop()
+      if (event.key !== "Enter" || !isNavigationLink(event.target)) stop()
     },
     { signal }
   )

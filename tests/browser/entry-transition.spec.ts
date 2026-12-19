@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
       const { viewTransition } = event as TransitionBeforeSwapEvent
       void viewTransition.ready.then(
         () => {
-          const snapshots = ["title", "time"].filter((part) => {
+          const snapshots = ["title", "text", "time"].filter((part) => {
             const name = "entry-" + part
             return ["old", "new"].every((phase) => getComputedStyle(document.documentElement, "::view-transition-" + phase + "(" + name + ")").animationName !== "none")
           })
@@ -68,6 +68,8 @@ test.describe("touch-capable navigation", () => {
           const opening = to.pathname.startsWith("/posts/")
           void viewTransition.ready.then(
             () => {
+              // The parent entrance also changes the shared elements' viewport coordinates.
+              if (opening) for (const animation of document.querySelector(".article-heading")!.getAnimations()) animation.pause()
               const effects = names.map((name) => {
                 const pseudo = "::view-transition-group(" + name + ")"
                 const animation = document.getAnimations().find(({ effect }) => effect instanceof KeyframeEffect && effect.pseudoElement === pseudo)!
@@ -156,12 +158,64 @@ test("the site title and table of contents work before the article entrance ends
   await expect(chapter).toHaveAttribute("data-click-y", String(start))
 })
 
-test("untitled Notes share the date only and unrelated pages use the regular transition", async ({ page }) => {
+test("an untitled Note shares its opening heading with the generated title in both directions", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto("/notes/")
-  const note = page.locator('a[href="/notes/2026-11/001/"]').first()
-  await note.click()
+  const note = page.locator('[data-entry-preview="/notes/2026-11/001/"]')
+  const heading = note.locator(".reading > h2")
+  const text = await heading.innerText()
+  await note.locator(".note-entry-time").click()
   await expect(page).toHaveURL(/\/notes\/2026-11\/001\/$/u)
+  await expect(page.locator(".article-title")).toHaveText(text)
+  await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "title time")
+  await page.goBack()
+  await expect(heading).toBeInViewport()
+  await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "title time")
+  await waitForPageEntrance(page)
+  await expect(heading).toHaveCSS("view-transition-name", "none")
+})
+
+test("an untitled brief shares the visible paragraph instead of the hidden heading on open and return", async ({ page }) => {
+  await page.goto("/notes/")
+  const note = page.locator('[data-entry-preview="/notes/2026-11/001/"]')
+  await note.locator(".entry-toggle").click()
+  await page.mouse.move(0, 0)
+  const excerpt = note.locator(".brief-excerpt")
+  await expect(excerpt).toBeVisible()
+  const text = await excerpt.innerText()
+  await note.locator(".note-entry-time").click()
+  await expect(page.locator(".article .reading > p").first()).toHaveText(text)
+  await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "text time")
+  await page.goBack()
+  await expect(excerpt).toBeInViewport()
+  await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "text time")
+})
+
+test("a visible Note below the current month can return to the same line across the month boundary", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto("/notes/2026-10/")
+  const month = page.locator('[data-month="2026-08"]')
+  await month.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 145))
+  const note = month.locator('[data-entry-preview="/notes/2026-08/001/"]')
+  const paragraph = note.locator(".reading > p")
+  await expect(paragraph).toBeInViewport()
+  await waitForPageEntrance(page)
+  const top = (await paragraph.boundingBox())!.y
+  await note.locator(".note-entry-time").click()
+  await expect(page.locator(".article-title")).toHaveText("一句话也算写作。先留下，再回头。")
+  await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "title time")
+  await waitForPageEntrance(page)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/notes\/2026-10\/$/u)
+  await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "title time")
+  await waitForPageEntrance(page)
+  expect((await paragraph.boundingBox())!.y).toBeCloseTo(top, 0)
+})
+
+test("an empty Note shares only its time and unrelated pages use the regular transition", async ({ page }) => {
+  await page.goto("/notes/2026-08/")
+  await page.locator('a[href="/notes/2026-08/004/"]').click()
+  await expect(page.locator(".article-title")).toHaveText("短记")
   await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "time")
   await page.locator(".site-name").click()
   await expect(page.getByRole("link", { name: "阅读与记录之间" })).toBeVisible()

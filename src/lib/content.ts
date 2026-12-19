@@ -1,5 +1,5 @@
 import { getCollection, type CollectionEntry } from "astro:content"
-import { basePath, tagId } from "./content-format"
+import { basePath, dateParts, tagId } from "./content-format"
 
 export type Section = "posts" | "notes"
 
@@ -25,6 +25,17 @@ async function loadPublished(section: Section) {
 
 export function entryPath(entry: Entry) {
   return basePath(`${entry.collection}/${entry.id.split("/").map(encodeURIComponent).join("/")}/`)
+}
+
+export function noteMonth(entry: CollectionEntry<"notes">) {
+  const { year, month } = dateParts(entry.data.date)
+  return `${year}-${month}`
+}
+
+export function noteCalendar(notes: CollectionEntry<"notes">[]) {
+  const groups = Map.groupBy(notes, noteMonth)
+  const months = [...groups.keys()].sort().reverse()
+  return { months, groups }
 }
 
 export function tagsPath(section: Section, id?: string) {

@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro"
-import { entryPath, published, tagsFor, tagsPath } from "../lib/content"
+import { entryPath, noteCalendar, published, tagsFor, tagsPath } from "../lib/content"
 import { basePath } from "../lib/content-format"
 
 const escapeXml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;")
@@ -14,6 +14,7 @@ export const GET: APIRoute = async ({ site }) => {
     tagsPath("posts"),
     tagsPath("notes"),
     ...posts.map(entryPath),
+    ...noteCalendar(notes).months.map((month) => basePath(`notes/${month}/`)),
     ...notes.map(entryPath),
     ...tagsFor(posts).map(({ id }) => tagsPath("posts", id)),
     ...tagsFor(notes).map(({ id }) => tagsPath("notes", id))
