@@ -37,7 +37,7 @@ document.addEventListener("astro:before-preparation", (event) => {
   const preparation = event as TransitionBeforePreparationEvent
   const { signal, to } = preparation
   const sourceTag = entryTagLink(preparation.sourceElement)
-  if (!sourceTag) {
+  if (!sourceTag && preparation.navigationType !== "traverse") {
     interruptEntryEntrance()
     cancelSharedEntryMotion()
   }

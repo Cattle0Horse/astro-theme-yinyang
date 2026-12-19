@@ -42,7 +42,9 @@ export function createNoteViewport(list: HTMLElement) {
   // scrollY on a later animation frame or while the next month is loading.
   function makeRoom(y: number) {
     reservedY = Math.max(0, y)
-    const footer = document.documentElement.scrollHeight - scrollY - bottom(list)
+    // The document scroll height includes empty viewport space when the
+    // restored months are collapsed and their neighbors haven't arrived yet.
+    const footer = bottom(document.body) - bottom(list)
     const height = reservedY + innerHeight - (scrollY + top(list)) - footer
     list.style.minHeight = reservedY > 0 ? Math.max(0, Math.ceil(height)) + "px" : ""
   }
@@ -61,7 +63,9 @@ export function createNoteViewport(list: HTMLElement) {
   function preserve(group: HTMLElement, change: () => void) {
     const y = top(group)
     change()
-    window.scrollBy(0, top(group) - y)
+    const target = scrollY + top(group) - y
+    if (target + innerHeight > document.documentElement.scrollHeight) makeRoom(target)
+    window.scrollTo(0, target)
     pin(group)
   }
 

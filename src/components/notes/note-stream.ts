@@ -1,7 +1,8 @@
+import type { TransitionBeforePreparationEvent } from "astro:transitions/client"
 import { installReadingFeature, refreshReadingFeatures } from "../../lib/reading-features"
 import { scrollToReadingPosition } from "../../lib/reading-scroll"
 import { mountMonthRail } from "./month-rail"
-import { loadNotePlace, saveNotePlace, selectMonth, type ViewState } from "./note-place"
+import { loadNotePlace, restoreNoteFocus, saveNotePlace, selectMonth, type ViewState } from "./note-place"
 import { adoptMonth, createMonthSource } from "./month-source"
 import { prepareMonthLayout, stickyHeaderHeight } from "./month-layout"
 import { leaveMonth, revealMonth } from "./note-motion"
@@ -21,11 +22,12 @@ function mountStream(stream: HTMLElement) {
   const controller = new AbortController()
   const { signal } = controller
   const mounted = new Map<number, ReturnType<typeof mountNoteMonth>>()
-  const source = createMonthSource(months, stream.dataset.root!, signal)
+  const source = createMonthSource(stream, months, signal)
   const failed = new Set<number>()
   const restore = loadNotePlace(initial)
   const state: ViewState = { brief: new Set(restore?.brief), closed: new Set(restore?.closed) }
   let active = index(initial)
+  let traversing = false
   let touching = false
   let header = 0
   let frame = 0
@@ -50,7 +52,7 @@ function mountStream(stream: HTMLElement) {
   }
 
   function save(url?: string) {
-    if (signal.aborted || !stream.isConnected) return
+    if (traversing || signal.aborted || !stream.isConnected) return
     const group = mounted.get(active)?.group
     if (!group) return
     const visible = readingAnchor(group, header + 64)
@@ -213,7 +215,7 @@ function mountStream(stream: HTMLElement) {
   }
 
   async function jump(i: number) {
-    if (!months[i] || i === (destination?.index ?? active)) return
+    if (traversing || !months[i] || i === (destination?.index ?? active)) return
     messages.replaceChildren()
     failed.clear()
     const version = ++generation
@@ -279,18 +281,30 @@ function mountStream(stream: HTMLElement) {
 
   function beforeNavigation(event: Event) {
     interrupt()
-    if ((event as { navigationType?: string }).navigationType !== "traverse") save()
+    const navigation = event as TransitionBeforePreparationEvent
+    if (navigation.navigationType !== "traverse") return save()
+    // popstate has already selected the destination. A late scrollend on
+    // this page must never write its position into the incoming entry.
+    traversing = true
+    navigation.signal.addEventListener(
+      "abort",
+      () => {
+        traversing = false
+      },
+      { once: true, signal }
+    )
   }
 
   headerSize.observe(mast)
   measure()
   const firstPaint = stream.hasAttribute("data-initialized")
-  for (const group of list.querySelectorAll<HTMLElement>(":scope > .note-month")) {
-    if (!firstPaint || group !== initial) void prepareMonthLayout(group)
-    mount(group)
-  }
+  if (!firstPaint) void prepareMonthLayout(initial)
+  for (const group of list.querySelectorAll<HTMLElement>(":scope > .note-month")) mount(group)
   rail?.select(active)
-  if (!location.hash && (restore || (active !== 0 && !firstPaint))) viewport.restore(initial, restore, header)
+  if (!location.hash && (restore || (active !== 0 && !firstPaint))) {
+    viewport.restore(initial, restore, header)
+    restoreNoteFocus(list, restore?.focus)
+  }
   updateStart()
   for (const type of ["touchstart", "touchend", "touchcancel"] as const) window.addEventListener(type, onTouch, { passive: true, signal })
   window.addEventListener(

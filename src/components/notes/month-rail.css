@@ -49,6 +49,10 @@
   height: 36px;
   animation: month-step-in 240ms ease-out 100ms backwards;
 }
+:root[data-js] [data-restored] .month-rail,
+:root[data-js] [data-restored] .month-rail :is(.month-axis, a) {
+  animation: none;
+}
 :root[data-js] .month-rail a span {
   display: none;
 }

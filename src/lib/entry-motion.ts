@@ -91,6 +91,16 @@ function visibleBounds(element: HTMLElement) {
   if (rect.width && rect.height && rect.right > 0 && rect.left < viewport.clientWidth && rect.bottom > 0 && rect.top < viewport.clientHeight) return rect
 }
 
+// Shared snapshots are painted above sticky headers. A title already behind
+// the header must not reappear over it when the reader goes back.
+function sharedBounds(element: HTMLElement) {
+  const rect = visibleBounds(element)
+  if (!rect) return
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+  // A brief can still be moving over its own paragraph with pointer-events: none.
+  if (hit && !hit.closest(".site-header, .month-dock")) return rect
+}
+
 interface SharedPart {
   name: string
   from: HTMLElement
@@ -139,11 +149,13 @@ function release(element: HTMLElement) {
   element.style.removeProperty("view-transition-name")
 }
 
-function prepareOutgoingContent(signal: AbortSignal) {
-  const content = document.querySelector<HTMLElement>("#main")
+function prepareOutgoingContent({ navigationType, signal }: TransitionBeforePreparationEvent) {
+  // A history traversal restores one viewport. Keep its old background behind
+  // the shared text so the restored page cannot flash through the old one.
+  const restoring = navigationType === "traverse"
+  const content = restoring ? root : document.querySelector<HTMLElement>("#main")
   if (!content) return
-  // Separate the captures so the old content keeps its own viewport position.
-  content.style.viewTransitionName = "reading-outgoing"
+  content.style.viewTransitionName = restoring ? "reading-history" : "reading-outgoing"
   const cleanup = () => {
     content.style.removeProperty("view-transition-name")
     signal.removeEventListener("abort", cleanup)
@@ -153,14 +165,15 @@ function prepareOutgoingContent(signal: AbortSignal) {
   document.addEventListener("astro:after-swap", cleanup, { once: true })
 }
 
-function prepareEntryTransition({ newDocument, signal }: TransitionBeforePreparationEvent, sourceTag: HTMLAnchorElement | null) {
+function prepareEntryTransition({ newDocument, signal, navigationType }: TransitionBeforePreparationEvent, sourceTag: HTMLAnchorElement | null) {
   const candidates = entryParts(document, newDocument)
   const tagHeading = sourceTag && newDocument.querySelector<HTMLElement>("[data-entry-tag-heading]")
   if (sourceTag && tagHeading) candidates.push({ name: "entry-tag", from: sourceTag, to: tagHeading })
+  const continuing = cleanupShared && (tagHeading || navigationType === "traverse")
   const parts = candidates.flatMap((candidate) => {
     const { name, from } = candidate
-    const motion = tagHeading && name !== "entry-tag" ? sampleEntryMotion(name) : undefined
-    const before = visibleBounds(from)
+    const motion = continuing && name !== "entry-tag" ? sampleEntryMotion(name) : undefined
+    const before = sharedBounds(from)
     return before ? [{ ...candidate, before, motion }] : []
   })
   cancelSharedEntryMotion()
@@ -193,7 +206,7 @@ function prepareEntryTransition({ newDocument, signal }: TransitionBeforePrepara
           for (const part of parts) {
             if (part.resolveTarget) part.to = part.resolveTarget()
             const { to, before, name, motion } = part
-            const after = visibleBounds(to)
+            const after = sharedBounds(to)
             if (!after) continue
             share(to, name)
             distance = Math.max(distance, Math.hypot(after.left - (motion?.position[0] ?? before.left), after.top - (motion?.position[1] ?? before.top)))
@@ -281,7 +294,7 @@ function animateEntrance() {
 }
 
 export function prepareEntryMotion(preparation: TransitionBeforePreparationEvent, sourceTag: HTMLAnchorElement | null) {
-  prepareOutgoingContent(preparation.signal)
+  prepareOutgoingContent(preparation)
   if (!preparation.to.hash) prepareEntryTransition(preparation, sourceTag)
 }
 
@@ -297,8 +310,10 @@ export function interruptEntryEntrance() {
 }
 
 document.addEventListener("astro:before-swap", (event) => {
-  const { viewTransition, signal, to } = event as TransitionBeforeSwapEvent
+  const { viewTransition, signal, to, navigationType, newDocument } = event as TransitionBeforeSwapEvent
   if (signal.aborted) return
+  const restoring = navigationType === "traverse"
+  if (restoring) newDocument.body.dataset.restored = ""
   interruptEntryEntrance()
   let animations: Animation[] = []
   let swapped = false
@@ -333,7 +348,15 @@ document.addEventListener("astro:before-swap", (event) => {
     },
     { capture: true, passive: true, signal: listeners.signal }
   )
-  window.addEventListener("popstate", stop, { signal: listeners.signal })
+  // An in-page history jump has no swap to stop the entrance. On a page
+  // change, let the next transition sample any title still in flight.
+  window.addEventListener(
+    "popstate",
+    () => {
+      if (location.pathname === to.pathname && location.search === to.search) stop()
+    },
+    { signal: listeners.signal }
+  )
   document.addEventListener(
     "astro:after-swap",
     () => {
@@ -341,7 +364,14 @@ document.addEventListener("astro:before-swap", (event) => {
       // Let the other swap handlers mark the shared elements before choosing what slides in.
       queueMicrotask(() => {
         if (listeners.signal.aborted) return
-        if (!to.hash) animations = animateEntrance()
+        if (restoring) {
+          // Fade the live content beneath the sticky header. Astro simulates
+          // the transition when a browser swipe already supplied the motion.
+          const content = document.getElementById("main")
+          if (content && typeof ViewTransition !== "undefined" && viewTransition instanceof ViewTransition) {
+            animations.push(content.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, delay: 30, easing: "ease-in-out", fill: "backwards" }))
+          }
+        } else if (!to.hash) animations = animateEntrance()
         void Promise.allSettled([viewTransition.finished, ...animations.map((animation) => animation.finished)]).then(cleanup)
       })
     },

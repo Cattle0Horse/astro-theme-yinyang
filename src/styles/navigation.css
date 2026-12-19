@@ -27,11 +27,20 @@
   animation-duration: var(--entry-transition-duration, 300ms);
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
-::view-transition-group(reading-outgoing) {
+::view-transition-group(reading-outgoing),
+::view-transition-group(reading-history) {
   z-index: 1;
 }
 ::view-transition-old(reading-outgoing) {
   animation: reading-page-out 140ms ease-in both;
+}
+::view-transition-old(reading-history) {
+  animation: reading-history-out 135ms ease-in-out both;
+}
+@keyframes reading-history-out {
+  to {
+    opacity: 0;
+  }
 }
 ::view-transition-old(entry-title),
 ::view-transition-new(entry-title),

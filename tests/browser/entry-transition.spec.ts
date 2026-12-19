@@ -54,53 +54,78 @@ async function pauseNextEntrance(page: Page) {
   })
 }
 
+type SharedGeometry = Array<Record<"x" | "y" | "width" | "height" | "dx" | "dy", number>>
+
+async function trackSharedMotion(page: Page) {
+  await page.evaluate(() => {
+    const names = ["entry-title", "entry-time"]
+    document.addEventListener("astro:before-swap", (event) => {
+      const { viewTransition, newDocument } = event as TransitionBeforeSwapEvent
+      const opening = !!newDocument.querySelector("[data-entry-detail]")
+      void viewTransition.ready.then(
+        () => {
+          // The parent entrance also changes the shared elements' viewport coordinates.
+          if (opening) for (const animation of document.querySelector(".article-heading")!.getAnimations()) animation.pause()
+          const effects = names.map((name) => {
+            const pseudo = "::view-transition-group(" + name + ")"
+            const animation = document.getAnimations().find(({ effect }) => effect instanceof KeyframeEffect && effect.pseudoElement === pseudo)!
+            animation.pause()
+            animation.currentTime = opening ? Number(animation.effect!.getComputedTiming().activeDuration) * 0.2 : 0
+            return { pseudo, effect: animation.effect as KeyframeEffect }
+          })
+          // Read the target animation after its ready handler has installed the continued path.
+          queueMicrotask(() => {
+            const root = document.documentElement
+            const geometry = effects.map(({ pseudo, effect }) => {
+              const { transform, width, height } = getComputedStyle(root, pseudo)
+              const { e, f } = new DOMMatrixReadOnly(transform)
+              const frames = effect.getKeyframes()
+              const first = new DOMMatrixReadOnly(String(frames[0].transform))
+              const next = new DOMMatrixReadOnly(String(frames[1].transform))
+              return { x: e, y: f, width: parseFloat(width), height: parseFloat(height), dx: next.e - first.e, dy: next.f - first.f }
+            })
+            document.body.dataset.entryGeometry = JSON.stringify(geometry)
+            if (!opening) document.body.dataset.tagShared = String(getComputedStyle(root, "::view-transition-new(entry-tag)").animationName !== "none")
+          })
+        },
+        () => {}
+      )
+    })
+  })
+  return async () => {
+    const body = page.locator("body")
+    await expect(body).toHaveAttribute("data-entry-geometry", /.+/u)
+    return JSON.parse((await body.getAttribute("data-entry-geometry"))!) as SharedGeometry
+  }
+}
+
+function expectContinuousMotion(incoming: SharedGeometry, outgoing: SharedGeometry) {
+  for (const [index, from] of incoming.entries()) {
+    const to = outgoing[index]
+    for (const axis of ["x", "y", "width", "height"] as const) expect(Math.abs(to[axis] - from[axis])).toBeLessThan(0.2)
+    expect(from.dx * to.dx + from.dy * to.dy).toBeGreaterThan(0)
+  }
+}
+
+test("immediate Back reverses a Note from its in-flight title and time", async ({ page }) => {
+  await page.goto("/notes/")
+  const readGeometry = await trackSharedMotion(page)
+  const link = page.locator('[data-entry-preview="/notes/2026-11/002/"] .entry-name')
+  await link.click()
+  const incoming = await readGeometry()
+  await page.goBack()
+  await expect(link).toBeInViewport()
+  expectContinuousMotion(incoming, await readGeometry())
+})
+
 test.describe("touch-capable navigation", () => {
   test.use({ hasTouch: true })
   for (const input of ["mouse", "touch", "keyboard"] as const) {
     test(`a ${input} tag activation continues the moving title and date into the tag page`, async ({ page }) => {
       await page.setViewportSize(input === "touch" ? { width: 390, height: 800 } : { width: 1440, height: 900 })
       await page.goto("/")
-      await page.evaluate(() => {
-        const names = ["entry-title", "entry-time"]
-        document.addEventListener("astro:before-swap", (event) => {
-          const { viewTransition, to } = event as TransitionBeforeSwapEvent
-          if (!/\/(posts|tags)\//u.test(to.pathname)) return
-          const opening = to.pathname.startsWith("/posts/")
-          void viewTransition.ready.then(
-            () => {
-              // The parent entrance also changes the shared elements' viewport coordinates.
-              if (opening) for (const animation of document.querySelector(".article-heading")!.getAnimations()) animation.pause()
-              const effects = names.map((name) => {
-                const pseudo = "::view-transition-group(" + name + ")"
-                const animation = document.getAnimations().find(({ effect }) => effect instanceof KeyframeEffect && effect.pseudoElement === pseudo)!
-                animation.pause()
-                animation.currentTime = opening ? Number(animation.effect!.getComputedTiming().activeDuration) * 0.2 : 0
-                return { pseudo, effect: animation.effect as KeyframeEffect }
-              })
-              // Read the target animation after its ready handler has installed the continued path.
-              queueMicrotask(() => {
-                const root = document.documentElement
-                const geometry = effects.map(({ pseudo, effect }) => {
-                  const { transform, width, height } = getComputedStyle(root, pseudo)
-                  const { e, f } = new DOMMatrixReadOnly(transform)
-                  const frames = effect.getKeyframes()
-                  const first = new DOMMatrixReadOnly(String(frames[0].transform))
-                  const next = new DOMMatrixReadOnly(String(frames[1].transform))
-                  return { x: e, y: f, width: parseFloat(width), height: parseFloat(height), dx: next.e - first.e, dy: next.f - first.f }
-                })
-                document.body.dataset.entryGeometry = JSON.stringify(geometry)
-                if (!opening) document.body.dataset.tagShared = String(getComputedStyle(root, "::view-transition-new(entry-tag)").animationName !== "none")
-              })
-            },
-            () => {}
-          )
-        })
-      })
-
+      const readGeometry = await trackSharedMotion(page)
       await page.getByRole("link", { name: "阅读与记录之间" }).click()
-      const body = page.locator("body")
-      await expect(body).toHaveAttribute("data-entry-geometry", /.+/u)
-      const readGeometry = async () => JSON.parse((await body.getAttribute("data-entry-geometry"))!) as Array<Record<"x" | "y" | "width" | "height" | "dx" | "dy", number>>
       const incoming = await readGeometry()
       const tag = page.getByRole("link", { name: "#Markdown" })
       const { x, y, width, height } = (await tag.boundingBox())!
@@ -109,13 +134,8 @@ test.describe("touch-capable navigation", () => {
       else await tag.press("Enter")
 
       await expect(page).toHaveURL(/\/tags\/markdown\/$/u)
-      await expect(body).toHaveAttribute("data-tag-shared", "true")
-      const outgoing = await readGeometry()
-      for (const [index, from] of incoming.entries()) {
-        const to = outgoing[index]
-        for (const axis of ["x", "y", "width", "height"] as const) expect(Math.abs(to[axis] - from[axis])).toBeLessThan(0.2)
-        expect(from.dx * to.dx + from.dy * to.dy).toBeGreaterThan(0)
-      }
+      await expect(page.locator("body")).toHaveAttribute("data-tag-shared", "true")
+      expectContinuousMotion(incoming, await readGeometry())
       await expect(page.getByRole("heading", { name: "#Markdown" })).toBeVisible()
       await expect(page.getByRole("link", { name: "阅读与记录之间" })).toBeVisible()
       await page.goBack()
@@ -191,6 +211,26 @@ test("an untitled brief shares the visible paragraph instead of the hidden headi
   await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "text time")
 })
 
+test("Back keeps a scrolled detail title behind the mobile header while the visible time returns", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 })
+  await page.goto("/notes/2026-10/")
+  const link = page.locator('[data-month="2026-10"] .entry-name')
+  await expect(page.locator('[data-month="2026-11"]')).toHaveCount(1)
+  await link.evaluate((title) => window.scrollBy(0, title.getBoundingClientRect().top - 140))
+  await expect(page.locator('[data-month="2026-10"] .note-entry-time')).toBeInViewport()
+  await link.click()
+  await expect(page.locator(".article-title")).toBeVisible()
+  await waitForPageEntrance(page)
+  await page.locator(".article-title [data-entry-part]").evaluate((title) => {
+    const header = document.querySelector(".site-header")!.getBoundingClientRect()
+    const rect = title.getBoundingClientRect()
+    window.scrollBy(0, rect.top + rect.height / 2 - header.height / 2)
+  })
+  await page.goBack()
+  await expect(link).toBeInViewport()
+  await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "time")
+})
+
 test("a visible Note below the current month can return to the same line across the month boundary", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto("/notes/2026-10/")
@@ -210,6 +250,42 @@ test("a visible Note below the current month can return to the same line across 
   await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "title time")
   await waitForPageEntrance(page)
   expect((await paragraph.boundingBox())!.y).toBeCloseTo(top, 0)
+})
+
+test("returning across two folded months restores the visible Note and keyboard focus without replaying the timeline entrance", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 840 })
+  await page.goto("/notes/")
+  for (const key of ["2026-11", "2026-10"]) {
+    const heading = page.locator(`[data-month="${key}"] .one-month`)
+    await heading.click()
+    await expect(heading).toHaveAttribute("aria-expanded", "false")
+    await waitForPageEntrance(page)
+  }
+  const link = page.getByRole("link", { name: "两种写作速度" })
+  await page.evaluate(() => window.scrollTo(0, 200))
+  await expect(link).toBeInViewport()
+  const top = (await link.boundingBox())!.y
+  await link.press("Enter")
+  await expect(page.locator(".article-title")).toHaveText("两种写作速度")
+  await waitForPageEntrance(page)
+  await page.evaluate(() => {
+    document.addEventListener(
+      "astro:before-swap",
+      (event) => {
+        void (event as TransitionBeforeSwapEvent).viewTransition.ready.then(() => {
+          const replay = document.getAnimations().some(({ effect }) => effect instanceof KeyframeEffect && effect.target?.matches(".month-rail, .month-axis, .day-mark, .note-entry"))
+          document.body.dataset.replay = String(replay)
+        })
+      },
+      { once: true }
+    )
+  })
+  await page.goBack()
+  await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "title time")
+  await expect(page.locator("body")).toHaveAttribute("data-replay", "false")
+  await expect(link).toBeFocused()
+  await waitForPageEntrance(page)
+  expect(Math.abs((await link.boundingBox())!.y - top)).toBeLessThan(2)
 })
 
 test("a neighboring month brings its formula styles back to the restored document", async ({ page }) => {

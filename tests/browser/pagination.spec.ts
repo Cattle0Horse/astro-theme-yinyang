@@ -109,6 +109,39 @@ test("adding newer entries keeps the visible note anchored, including after retu
   await expect.poll(async () => Math.abs((await location()) - before)).toBeLessThan(2)
 })
 
+test("returning with a slow visible month keeps the same line while both neighbors load", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 840 })
+  await page.goto("/notes/2026-08/")
+  const newer = page.locator('[data-month="2026-10"]')
+  const older = page.locator('[data-month="2026-07"]')
+  const link = page.getByRole("link", { name: "两种写作速度" })
+  await expect(newer).toHaveCount(1)
+  await link.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 290))
+  await expect(older).toBeInViewport()
+  await waitForPageEntrance(page)
+  const top = (await link.boundingBox())!.y
+  await link.click()
+  await expect(page.locator(".article-title")).toHaveText("两种写作速度")
+  await waitForPageEntrance(page)
+  let requests = 0
+  page.on("request", (request) => {
+    if (request.url().endsWith("/notes/2026-07/")) requests++
+  })
+  const release = await holdMonth(page, "2026-07")
+  try {
+    await page.goBack()
+    await expect(newer).toHaveCount(1)
+    await expect(link).toBeInViewport()
+    expect(Math.abs((await link.boundingBox())!.y - top)).toBeLessThan(2)
+  } finally {
+    release()
+  }
+  await expect(older).toBeInViewport()
+  await waitForPageEntrance(page)
+  expect(Math.abs((await link.boundingBox())!.y - top)).toBeLessThan(2)
+  expect(requests).toBe(1)
+})
+
 test("individual quick views drive the month state and survive hiding the month", async ({ page }) => {
   await page.goto("/notes/2026-08/")
   const month = page.locator('[data-month="2026-08"]')
@@ -380,8 +413,22 @@ test("going forward to a settled month keeps brief choices in the neighboring mo
   await page.getByRole("link", { name: /更早的月份/u }).click()
   await expect.poll(() => july.evaluate((group) => Math.abs(group.getBoundingClientRect().top))).toBeLessThan(2)
   await expect(page.locator("html")).not.toHaveAttribute("data-reading-scroll")
-  await page.goBack()
-  await expect(page).toHaveURL(/\/notes\/2026-08\/$/u)
+  const release = await holdMonth(page, "2026-08")
+  try {
+    await page.goBack()
+    await expect(page).toHaveURL(/\/notes\/2026-08\/$/u)
+    // The URL has changed, but the user can still scroll July during the request.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          document.addEventListener("scrollend", () => resolve(), { once: true })
+          window.scrollBy(0, 140)
+        })
+    )
+  } finally {
+    release()
+  }
+  await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 08 月")
   await expect(mode).toHaveAttribute("aria-pressed", "true")
   await waitForPageEntrance(page)
   await page.goForward()
