@@ -28,7 +28,7 @@ const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection 
         const dateLabel = `${month}.${day}`
         return rendered ? (
           <article class="timeline-item note-entry" data-entry-preview={href}>
-            <a class="note-entry-time" href={href}>
+            <a class="note-entry-time" href={href} data-astro-prefetch="tap">
               <time datetime={entry.data.date} data-entry-part="time">
                 {dateLabel}
                 {time && " · " + time}
@@ -36,7 +36,7 @@ const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection 
             </a>
             {entry.data.title && (
               <h3 class="note-entry-title">
-                <a class="entry-name" href={href}>
+                <a class="entry-name" href={href} data-astro-prefetch="tap">
                   <EntryTitle title={entry.data.title} lang={entry.data.lang} />
                 </a>
               </h3>
@@ -58,7 +58,7 @@ const groups = Map.groupBy(datedEntries, ({ entry, date }) => (entry.collection 
             <time class="entry-date" datetime={entry.data.date} data-entry-part="time">
               {dateLabel}
             </time>
-            <a href={href} class="entry-name">
+            <a href={href} class="entry-name" data-astro-prefetch="tap">
               <EntryTitle title={entryTitle(entry)} lang={entry.data.lang} />
             </a>
           </div>

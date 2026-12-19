@@ -40,7 +40,7 @@ const numbered = (page: number) => (page === 1 ? root : root + "page/" + page + 
             {current} / {total}
           </span>
           {current < total ? (
-            <a class="notes-page-link" href={numbered(current + 1)} rel="next" aria-label="下一页">
+            <a class="notes-page-link" href={numbered(current + 1)} rel="next" aria-label="下一页" data-astro-prefetch="viewport">
               <ChevronRight aria-hidden="true" />
             </a>
           ) : (

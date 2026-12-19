@@ -49,6 +49,7 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
           }
           updateConfig({
             output: "static",
+            prefetch: { prefetchAll: false, defaultStrategy: "hover" },
             image: { layout: "constrained", breakpoints: [400, 640, 800, 1200, 1600] },
             // Local servers accept asset URLs and let missing paths reach the theme's 404.
             trailingSlash: command === "dev" || command === "preview" ? "ignore" : "always",
