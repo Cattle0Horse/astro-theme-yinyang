@@ -35,7 +35,7 @@ export function prepareItem(entry: HTMLElement): NoteItem {
 
 function showingBrief(preview: Element) {
   // During a collapse the full layout stays mounted until the last frame.
-  return !!preview.querySelector(':scope > .entry-toggle[aria-expanded="false"]')
+  return !!preview.querySelector(':scope > header > .entry-toggle[aria-expanded="false"]')
 }
 
 export function matchNoteText(preview: HTMLElement, detail: HTMLElement, title: HTMLElement, returning: boolean) {

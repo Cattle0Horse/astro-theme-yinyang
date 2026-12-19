@@ -26,6 +26,21 @@ test("Notes tags still paginate independently of the month archive", async ({ pa
   await expect(next).toHaveAttribute("href", tag + "page/2/")
 })
 
+test("Notes list and tag entries follow the detail page's title, date, tags and body order", async ({ page }) => {
+  for (const path of ["/notes/", tag]) {
+    await page.goto(path)
+    const note = page.locator(".note-entry").first()
+    const firstLink = note.getByRole("link").first()
+    await expect(firstLink).toHaveText(await note.getByRole("heading", { level: 3 }).innerText())
+    const title = (await note.locator(".entry-name").boundingBox())!
+    const time = (await note.locator(".note-entry-time").boundingBox())!
+    expect(title.y + title.height).toBeLessThanOrEqual(time.y)
+    const tags = (await note.locator(".tag-link").first().boundingBox())!
+    const body = (await note.locator(".reading").boundingBox())!
+    expect(tags.y + tags.height).toBeLessThanOrEqual(body.y)
+  }
+})
+
 test("month links skip empty months and work without scripts", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false })
   try {
@@ -121,6 +136,9 @@ test("the month, controls and title keep their first layout while scripts and fo
     await expect(october.locator(".entry-toggle").first()).toBeVisible()
     const position = (await grip.boundingBox())!
     const before = (await title.boundingBox())!
+    const toggle = (await october.locator(".entry-toggle").first().boundingBox())!
+    expect(toggle.y).toBeCloseTo(before.y, 0)
+    expect(before.x + before.width).toBeLessThanOrEqual(toggle.x)
     scripts.resolve()
     await expect(slider).toBeEnabled()
     await expect(page.locator('[data-month="2026-11"]')).toHaveCount(1)

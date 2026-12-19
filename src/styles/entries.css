@@ -105,13 +105,26 @@ a.notes-page-link:active {
 .note-entry + .note-entry {
   padding-block-start: 23px;
 }
+.entry-facts {
+  --meta-height: calc(var(--fs-note) * 1.9);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 14px;
+  min-height: var(--meta-height);
+  margin-block-end: 6px;
+  container: record-meta / inline-size;
+}
+.entry-facts :is(.note-entry-time, .note-tags, .note-sources) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+}
 .note-entry-time {
-  display: block;
-  inline-size: fit-content;
-  max-inline-size: 100%;
-  margin-block-end: 12px;
   color: var(--muted);
-  font-size: var(--fs-meta);
+  font: var(--ui-weight-medium) var(--fs-note)/var(--meta-height) var(--ui-font);
   font-variant-numeric: tabular-nums;
 }
 a.note-entry-time:is(:hover, :focus-visible) {
@@ -127,7 +140,7 @@ a.note-entry-time:is(:hover, :focus-visible) {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.note-sources::before {
+.article-heading .note-sources::before {
   content: ">" / "";
   margin-inline-end: 12px;
   vertical-align: middle;
@@ -155,11 +168,24 @@ a.note-source:focus-visible {
   color: var(--accent);
 }
 .note-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-block-start: 12px;
+  gap: 9px;
   font-size: var(--fs-note);
+}
+.entry-facts .note-sources {
+  gap: 2px 7px;
+}
+.entry-facts .note-source-separator {
+  margin: 0;
+}
+.entry-facts .note-source {
+  font-size: var(--fs-meta);
+  min-height: 0;
+}
+@container record-meta (width < 32rem) {
+  .entry-facts .note-sources {
+    flex-basis: 100%;
+    margin-top: 1px;
+  }
 }
 .article-heading .note-sources {
   margin-block: 8px 0;
@@ -328,11 +354,7 @@ a.note-source:focus-visible {
 @media (pointer: coarse) {
   .entry-line > .entry-name,
   .note-entry-title > .entry-name,
-  .note-entry:not(:has(.note-entry-title)) > .note-entry-time {
+  .note-entry:not(:has(.note-entry-title)) .note-entry-time {
     min-block-size: var(--control-size-large);
-  }
-  .note-entry:not(:has(.note-entry-title)) > .note-entry-time {
-    display: flex;
-    align-items: center;
   }
 }

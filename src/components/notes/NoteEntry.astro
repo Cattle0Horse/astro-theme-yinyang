@@ -16,49 +16,41 @@ interface Props extends RenderedNote {
 const { entry, rendered, date, layout } = Astro.props
 const href = entryPath(entry)
 const preview = layout === "day" ? notePreview(Astro.props) : undefined
-const label = date.month + "." + date.day
+const day = date.month + "." + date.day
+const time = layout === "day" ? date.time || day : day + (date.time && " · " + date.time)
 const timestamp = `${date.year}-${date.month}-${date.day} ${date.time}`
 ---
 
 <article class="timeline-item note-entry" data-entry-preview={href} data-wrap-check={preview?.measure ? "" : undefined}>
-  {layout === "day" ? (
-    <>
-      <header class="entry-facts">
-        <a class="note-entry-time" href={href} data-astro-prefetch="tap" aria-label={timestamp + "，单独阅读"}>
-          <time datetime={entry.data.date} data-entry-part="time">
-            {date.time || label}
-          </time>
+  <header>
+    {entry.data.title && (
+      <h3 class="note-entry-title">
+        <a href={href} class="entry-name" data-astro-prefetch="tap">
+          <EntryTitle title={entry.data.title} lang={entry.data.lang} />
         </a>
-        <EntryTags entry={entry} embedded />
-        <NoteSources source={entry.data.source} />
-      </header>
-      <button type="button" class="entry-toggle" disabled hidden={!preview?.toggle} aria-expanded="true" aria-controls={rendered.scope} aria-label={timestamp + " 短记正文"}>
+      </h3>
+    )}
+    <div class="entry-facts">
+      <a class="note-entry-time" href={href} data-astro-prefetch="tap" aria-label={layout === "day" ? timestamp + "，单独阅读" : undefined}>
+        <time datetime={entry.data.date} data-entry-part="time">
+          {time}
+        </time>
+      </a>
+      <EntryTags entry={entry} embedded />
+      <NoteSources source={entry.data.source} />
+    </div>
+    {preview && (
+      <button type="button" class="entry-toggle" disabled hidden={!preview.toggle} aria-expanded="true" aria-controls={rendered.scope} aria-label={timestamp + " 短记正文"}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d={viewPaths.down}></path>
         </svg>
       </button>
-    </>
-  ) : (
-    <a class="note-entry-time" href={href} data-astro-prefetch="tap">
-      <time datetime={entry.data.date} data-entry-part="time">
-        {label}
-        {date.time && " · " + date.time}
-      </time>
-    </a>
-  )}
-  {entry.data.title && (
-    <h3 class="note-entry-title">
-      <a href={href} class="entry-name" data-astro-prefetch="tap">
-        <EntryTitle title={entry.data.title} lang={entry.data.lang} />
-      </a>
-    </h3>
-  )}
-  {layout === "tag" && <NoteSources source={entry.data.source} />}
+    )}
+  </header>
   <ArticleBody entry={entry} rendered={rendered} />
   {preview?.excerpt && (
     <div class="brief-excerpt" hidden>
       {preview.excerpt}
     </div>
   )}
-  {layout === "tag" && <EntryTags entry={entry} embedded />}
 </article>

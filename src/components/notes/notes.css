@@ -99,8 +99,7 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
   margin: 0;
   line-height: 1.55;
 }
-.note-stream :is(.timeline-heading, .timeline-item)::before,
-.note-stream .note-sources::before {
+.note-stream :is(.timeline-heading, .timeline-item)::before {
   display: none;
 }
 .one-month {
@@ -228,8 +227,6 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
 .note-stream .note-entry {
   --note-line-mask: linear-gradient(to right, #000 calc(100% - 2.5em), transparent);
   --toggle-size: 32px;
-  --meta-height: calc(var(--fs-note) * 1.9);
-  --reserve: 0px;
   padding: 0;
   min-width: 0;
 }
@@ -237,49 +234,13 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
   padding-block-start: 0;
   margin-top: 27px;
 }
-:root[data-js] .note-stream .note-entry:has(> .entry-toggle:not([hidden])) {
-  --reserve: calc(var(--toggle-size) + 6px);
+.note-stream .note-entry > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
 }
-.entry-facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px 14px;
-  min-height: var(--meta-height);
-  margin-bottom: 6px;
-  padding-inline-end: var(--reserve);
-  container: record-meta / inline-size;
-}
-.entry-facts :is(.note-entry-time, .note-tags, .note-sources) {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  min-width: 0;
-  margin: 0;
-}
-.entry-facts .note-entry-time {
-  font: var(--ui-weight-medium) var(--fs-note)/var(--meta-height) var(--ui-font);
-  font-variant-numeric: tabular-nums;
-}
-.entry-facts .note-tags {
-  gap: 9px;
-}
-.entry-facts .note-sources {
-  gap: 2px 7px;
-}
-.entry-facts .note-source-separator {
-  margin: 0;
-}
-.entry-facts .note-source {
-  font-size: var(--fs-meta);
-  min-height: 0;
-}
-@container record-meta (width < 32rem) {
-  .entry-facts .note-sources {
-    flex: 1 0 calc(100% + var(--reserve));
-    margin-inline-end: calc(-1 * var(--reserve));
-    margin-top: max(1px, calc((var(--toggle-size) - var(--meta-height)) / 2 - 2px));
-  }
+.note-stream .note-entry-title + .entry-facts {
+  grid-column: 1 / -1;
 }
 .note-stream .note-entry-title {
   margin-bottom: 6px;
@@ -323,10 +284,10 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
   mask-image: var(--note-line-mask);
 }
 .entry-toggle {
-  position: absolute;
+  grid-area: 1 / 2;
+  position: relative;
   z-index: 1;
-  top: calc((var(--meta-height) - var(--toggle-size)) / 2);
-  right: 0;
+  margin-inline-start: 6px;
   height: var(--toggle-size);
   width: var(--toggle-size);
 }
@@ -347,12 +308,12 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
   pointer-events: none;
 }
 .entry-toggle[aria-expanded="false"],
-[data-peeking] > .entry-toggle,
+[data-peeking] .entry-toggle,
 .entry-toggle:is(:hover, :focus-visible) {
   color: var(--accent);
 }
 .entry-toggle[aria-expanded="false"]::before,
-[data-peeking] > .entry-toggle::before {
+[data-peeking] .entry-toggle::before {
   background: var(--control-selected-fill);
 }
 .entry-toggle:is(:hover, :focus-visible)::before {
@@ -391,8 +352,5 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
   .month-heading-row .month-view,
   .month-heading-row .one-month svg {
     opacity: 1 !important;
-  }
-  .entry-toggle {
-    top: 0;
   }
 }
