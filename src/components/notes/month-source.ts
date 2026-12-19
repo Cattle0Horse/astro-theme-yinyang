@@ -1,3 +1,5 @@
+import { prepareMonthLayout } from "./month-layout"
+import { beginNavigationLoading } from "../../lib/navigation-loading"
 import { prepareReadingFragment } from "../../lib/reading-resources"
 
 // Fetching a month has no effect on the live document. Its owner decides
@@ -21,33 +23,61 @@ type Month = Awaited<ReturnType<typeof fetchMonth>>
 
 export function adoptMonth({ group, katex }: Month, page: Document) {
   if (katex && !page.head.querySelector("link[data-katex-style]")) page.head.append(katex)
-  prepareReadingFragment(group)
   return group
 }
 
+interface MonthRequest {
+  task: Promise<Month>
+  controller: AbortController
+  endLoading?: () => void
+}
+
 export function createMonthSource(months: string[], root: string, signal: AbortSignal) {
-  const pending = new Map<number, { task: Promise<Month>; controller: AbortController }>()
+  const pending = new Map<number, MonthRequest>()
   const path = (index: number) => root + months[index] + "/"
 
-  function request(index: number) {
+  function release(index: number, request: MonthRequest) {
+    request.endLoading?.()
+    if (pending.get(index) === request) pending.delete(index)
+  }
+
+  function request(index: number, foreground: boolean) {
+    let current = pending.get(index)
+    if (!current) {
+      const controller = new AbortController()
+      const task = fetchMonth(path(index), months[index]!, controller.signal).then(async (month) => {
+        await prepareMonthLayout(month.group, prepareReadingFragment(month.group))
+        controller.signal.throwIfAborted()
+        return month
+      })
+      const entry: MonthRequest = { controller, task: task.finally(() => release(index, entry)) }
+      pending.set(index, entry)
+      current = entry
+    }
+    if (foreground) current.endLoading ??= beginNavigationLoading()
+    return current.task
+  }
+
+  // Background prefetch only becomes visible when the reader reaches the edge.
+  function updatePending(index: number, foreground: boolean) {
     const current = pending.get(index)
-    if (current) return current.task
-    const controller = new AbortController()
-    const task = fetchMonth(path(index), months[index]!, controller.signal).finally(() => {
-      if (pending.get(index)?.controller === controller) pending.delete(index)
-    })
-    pending.set(index, { controller, task })
-    return task
+    if (!current) return false
+    if (foreground) current.endLoading ??= beginNavigationLoading()
+    else {
+      current.endLoading?.()
+      current.endLoading = undefined
+    }
+    return true
   }
 
   function discardExcept(keep?: number) {
     for (const [index, request] of pending) {
       if (index === keep) continue
       request.controller.abort()
-      pending.delete(index)
+      release(index, request)
     }
   }
 
   signal.addEventListener("abort", () => discardExcept(), { once: true })
-  return { path, request, discardExcept, isPending: (index: number) => pending.has(index) }
+  return { path, request, discardExcept, updatePending }
 }

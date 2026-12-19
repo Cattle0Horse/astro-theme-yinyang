@@ -217,6 +217,7 @@ function prepareEntryTransition({ newDocument, signal }: TransitionBeforePrepara
 }
 
 function animateEntrance() {
+  const timeline = !!document.querySelector("#main .note-stream")
   const candidates = document.querySelectorAll<HTMLElement>(
     "#main .article-heading, #main .article > .reading > *, #main .article-edit, #main .timeline-group > .timeline-heading, #main .month-heading-row, #main .day-mark, #main .timeline-item, #main .section-title, #main .notes-pagination, #main .tag-list > li"
   )
@@ -225,14 +226,15 @@ function animateEntrance() {
     if (element.closest("[hidden]") || !visibleBounds(element)) continue
     if (element.matches(sharedPart)) continue
     if (!element.matches(".article-heading") && [...element.querySelectorAll<HTMLElement>(sharedPart)].some((part) => part.style.viewTransitionName)) continue
-    const delay = 80 + Math.min(animations.length * 45, 240)
+    const delay = timeline ? Math.min(animations.length * 24, 96) : 80 + Math.min(animations.length * 45, 240)
+    const translate = timeline ? "0 0" : "0 24px"
     animations.push(
       element.animate(
         [
-          { opacity: 0, translate: "0 24px" },
+          { opacity: 0, translate },
           { opacity: 1, translate: "0 0" }
         ],
-        { delay, duration: 420, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }
+        { delay, duration: timeline ? 300 : 420, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }
       )
     )
   }

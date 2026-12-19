@@ -1,7 +1,7 @@
 ---
 import { entryPath } from "../../lib/content"
 import type { dateParts } from "../../lib/content-format"
-import type { RenderedNote } from "../../lib/entry-render"
+import { notePreview, type RenderedNote } from "../../lib/entry-render"
 import ArticleBody from "../ArticleBody.astro"
 import EntryTags from "../EntryTags.astro"
 import EntryTitle from "../EntryTitle.astro"
@@ -15,11 +15,12 @@ interface Props extends RenderedNote {
 
 const { entry, rendered, date, layout } = Astro.props
 const href = entryPath(entry)
+const preview = layout === "day" ? notePreview(Astro.props) : undefined
 const label = date.month + "." + date.day
 const timestamp = `${date.year}-${date.month}-${date.day} ${date.time}`
 ---
 
-<article class="timeline-item note-entry" data-entry-preview={href}>
+<article class="timeline-item note-entry" data-entry-preview={href} data-wrap-check={preview?.measure ? "" : undefined}>
   {layout === "day" ? (
     <>
       <header class="entry-facts">
@@ -31,7 +32,7 @@ const timestamp = `${date.year}-${date.month}-${date.day} ${date.time}`
         <EntryTags entry={entry} embedded />
         <NoteSources source={entry.data.source} />
       </header>
-      <button type="button" class="entry-toggle" hidden aria-expanded="true" aria-controls={rendered.scope} aria-label={timestamp + " 短记正文"}>
+      <button type="button" class="entry-toggle" disabled hidden={!preview?.toggle} aria-expanded="true" aria-controls={rendered.scope} aria-label={timestamp + " 短记正文"}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d={viewPaths.down}></path>
         </svg>
@@ -54,5 +55,10 @@ const timestamp = `${date.year}-${date.month}-${date.day} ${date.time}`
   )}
   {layout === "tag" && <NoteSources source={entry.data.source} />}
   <ArticleBody entry={entry} rendered={rendered} />
+  {preview?.excerpt && (
+    <div class="brief-excerpt" hidden>
+      {preview.excerpt}
+    </div>
+  )}
   {layout === "tag" && <EntryTags entry={entry} embedded />}
 </article>

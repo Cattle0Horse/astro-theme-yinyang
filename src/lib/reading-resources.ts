@@ -29,7 +29,6 @@ const inlineFeatures = [
 
 export function prepareReadingFragment(root: HTMLElement) {
   void prepareReading(root)
-  for (const [selector, load] of inlineFeatures) {
-    if (!hasReadingFeature(selector) && root.querySelector(selector)) void load().catch(() => undefined)
-  }
+  const missing = inlineFeatures.filter(([selector]) => !hasReadingFeature(selector) && root.querySelector(selector))
+  return Promise.allSettled(missing.map(([, load]) => load()))
 }

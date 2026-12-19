@@ -4,13 +4,13 @@ import { clearHeadingFeedback } from "./heading-feedback"
 import { closeHeaderMenu, openHeaderMenu } from "../components/header-menu"
 import { prepareReading, preloadReadingActions } from "./reading-resources"
 import "./image-zoom-trigger"
+import { beginNavigationLoading } from "./navigation-loading"
 import { returnToPageStart } from "./reading-history"
 import { prepareNoteReturn } from "../components/notes/note-place"
 
 void prepareReading(document)
 
 let pendingNavigation: { href: string } | undefined
-let loadingTimer = 0
 
 document.addEventListener(
   "click",
@@ -33,14 +33,6 @@ document.addEventListener(
   { capture: true }
 )
 
-function setNavigationLoading(active: boolean) {
-  window.clearTimeout(loadingTimer)
-  const loading = document.querySelector(".navigation-loading")
-  if (!loading || (active && loading.hasAttribute("data-loading"))) return
-  // A replacement navigation can take over the indicator before it starts closing.
-  loadingTimer = window.setTimeout(() => loading.toggleAttribute("data-loading", active), active ? 150 : 0)
-}
-
 document.addEventListener("astro:before-preparation", (event) => {
   const preparation = event as TransitionBeforePreparationEvent
   const { signal, to } = preparation
@@ -53,17 +45,15 @@ document.addEventListener("astro:before-preparation", (event) => {
   preparation.loader = async () => {
     const pending = { href: to.href }
     pendingNavigation = pending
+    const endLoading = beginNavigationLoading()
     const finish = () => {
-      if (pendingNavigation === pending) {
-        pendingNavigation = undefined
-        setNavigationLoading(false)
-      }
+      if (pendingNavigation === pending) pendingNavigation = undefined
+      endLoading()
       signal.removeEventListener("abort", finish)
       document.removeEventListener("astro:after-swap", finish)
     }
     signal.addEventListener("abort", finish, { once: true })
     document.addEventListener("astro:after-swap", finish, { once: true, signal })
-    setNavigationLoading(true)
     try {
       const link = preparation.sourceElement
       if (link instanceof Element && link.closest("[data-entry-preview]")?.getAttribute("data-entry-preview") === to.pathname) {

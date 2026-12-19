@@ -1,3 +1,4 @@
+import { prepareReadingFragment } from "../../lib/reading-resources"
 import { pushReadingEntry } from "../../lib/reading-history"
 
 export interface ViewState {
@@ -52,6 +53,8 @@ export function prepareNoteReturn(page: Document, navigation: AbortSignal, budge
   return import("./month-source").then(async ({ fetchMonth, adoptMonth }) => {
     signal.throwIfAborted()
     const result = await fetchMonth(stream.dataset.root + next + "/", next, signal)
-    if (!signal.aborted) first.after(adoptMonth(result, page))
+    if (signal.aborted) return
+    void prepareReadingFragment(result.group)
+    first.after(adoptMonth(result, page))
   })
 }

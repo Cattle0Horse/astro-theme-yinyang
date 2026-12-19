@@ -15,12 +15,13 @@ interface Props {
   description?: string
   image?: string
   article?: boolean
+  notes?: boolean
   notFound?: boolean
   hasKatex?: boolean
   hasReading?: boolean
 }
 
-const { title = site.title, description = site.description, image, article = false, notFound = false, hasKatex = false, hasReading = article } = Astro.props
+const { title = site.title, description = site.description, image, article = false, notes = false, notFound = false, hasKatex = false, hasReading = article } = Astro.props
 const canonical = new URL(Astro.url.pathname, Astro.site)
 const fullTitle = title === site.title ? title : title + " · " + site.title
 const initial = { mode: "system", palette: site.defaultPalette, size: 15 } satisfies Appearance
@@ -29,7 +30,9 @@ const init = "(" + startAppearance.toString() + ")(" + JSON.stringify(paletteIds
 const katexStyles = import.meta.env.DEV ? katexStylesUrl + "&direct" : katexStylesUrl
 const readingStyles = import.meta.env.DEV ? readingUrl + "&direct" : readingUrl
 const uiFont = import.meta.env.DEV ? (await import("../styles/ui-fonts.css?url&no-inline")).default + "&direct" : basePath("fonts/ui.css")
-const proseFont = import.meta.env.DEV ? (await import("lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css?url&no-inline")).default + "&direct" : basePath("fonts/reading.css")
+const proseFont = import.meta.env.DEV
+  ? (await import("lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css?url&no-inline")).default + "&direct" + (notes ? "&note-font" : "")
+  : basePath(notes ? "fonts/notes.css" : "fonts/reading.css")
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@type": article ? "BlogPosting" : "WebPage",
@@ -61,7 +64,7 @@ const contentMotion = {
     <link rel="stylesheet" href={uiFont} />
     {hasReading && <link rel="stylesheet" href={readingStyles} />}
     {hasKatex && <link rel="stylesheet" data-katex-style href={katexStyles} />}
-    {hasReading && <link rel="stylesheet" href={proseFont} media="print" onload="this.removeAttribute('media')" />}
+    {hasReading && (notes ? <link rel="stylesheet" href={proseFont} /> : <link rel="stylesheet" href={proseFont} media="print" onload="this.removeAttribute('media')" />)}
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical.href} />}
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
@@ -74,7 +77,7 @@ const contentMotion = {
     <script is:inline type="application/ld+json" set:html={jsonLd}></script>
     <ClientRouter />
     <noscript>
-      {hasReading && <link rel="stylesheet" href={proseFont} />}
+      {hasReading && !notes && <link rel="stylesheet" href={proseFont} />}
       <style>
         [data-enhancement] {
           display: none !important;

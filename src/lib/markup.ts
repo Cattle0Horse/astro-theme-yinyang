@@ -1,7 +1,7 @@
 import type { Element } from "hast"
 import { fromHtml } from "hast-util-from-html"
 import { toHtml } from "hast-util-to-html"
-import { visit } from "unist-util-visit"
+import { EXIT, visit } from "unist-util-visit"
 import type { Entry } from "./content"
 import { resolveArticleLinks } from "./markdown/article-links.ts"
 import { prepareImageFrames } from "./image-markup.ts"
@@ -27,6 +27,31 @@ function unwrapCachedTables(root: ReturnType<typeof fromHtml>) {
     parent.children[index] = table
     return ["skip", index]
   })
+}
+
+const mediaTags = new Set(["img", "video", "audio", "iframe", "svg", "table", "figure", "canvas", "hr"])
+
+// Classify the finished markup once. Only actual line wrapping depends on the viewport.
+function noteContent(root: ReturnType<typeof fromHtml>) {
+  let paragraph: Element | undefined
+  let media = false
+  let text = false
+  visit(root, (node) => {
+    if (node.type === "text" && node.value.trim()) text = true
+    if (node.type !== "element") return
+    if (!paragraph && node.tagName === "p") paragraph = node
+    const classes = node.properties.className
+    if (mediaTags.has(node.tagName) || (Array.isArray(classes) && classes.includes("katex-display"))) media = true
+    if (media && paragraph) return EXIT
+  })
+  if (!media && !text) return
+  if (!media && paragraph && root.children.every((node) => node.type !== "element" || node === paragraph)) return { single: true }
+  let excerpt = ""
+  if (paragraph)
+    visit(paragraph, "text", (node) => {
+      excerpt += node.value
+    })
+  return { single: false, excerpt: excerpt.trim() }
 }
 
 export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/", priorityImage = false, originals?: ReadonlyMap<string, { path: string }>) {
@@ -100,5 +125,5 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
     })
   })
   markFootnoteClauses(root)
-  return { html: toHtml(root), features, headings, hasKatex, hasReadingActions }
+  return { html: toHtml(root), features, headings, hasKatex, hasReadingActions, note: namespace ? noteContent(root) : undefined }
 }

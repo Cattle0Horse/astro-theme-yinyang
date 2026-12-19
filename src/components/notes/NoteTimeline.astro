@@ -1,10 +1,11 @@
 ---
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react"
 import { basePath } from "../../lib/content-format"
-import { groupNotes, type MarkdownContent, type RenderedNote } from "../../lib/entry-render"
+import { groupNotes, notePreview, type MarkdownContent, type RenderedNote } from "../../lib/entry-render"
 import ReadingEntries from "../ReadingEntries.astro"
 import NoteEntry from "./NoteEntry.astro"
 import { viewPaths } from "./view-icons"
+import start from "./note-start.client.ts?inline-reading"
 import "./notes.css"
 
 interface Props {
@@ -16,6 +17,9 @@ interface Props {
 const { entries, months, month = months[0] } = Astro.props
 const root = basePath("notes/")
 const current = month ? months.indexOf(month) : -1
+const position = (index: number) => (100 * index) / (months.length - 1) + "%"
+const intervals = Math.min(20, months.length - 1)
+const ticks = intervals > 0 ? Array.from({ length: intervals + 1 }, (_, i) => position(Math.round((i * (months.length - 1)) / intervals))) : []
 const adjacent = (offset: number) => (months[current + offset] ? root + months[current + offset] + "/" : undefined)
 ---
 
@@ -29,7 +33,7 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
           <p class="text-muted">暂无内容</p>
         </div>
       ) : (
-        <div class="note-stream" data-months={months.join(",")} data-root={root}>
+        <div class="note-stream" data-months={months.join(",")} data-root={root} data-month-link={current > 0 ? "" : undefined}>
           <div class="note-window timeline">
             <section class="note-month" data-month={month}>
               <div class="month-dock">
@@ -40,7 +44,15 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
                       <span>{month.replace("-", " / ")}</span>
                     </button>
                   </h2>
-                  <button type="button" hidden class="month-view" aria-label={month + " 全月速览"} aria-controls={"items-" + month}>
+                  <button
+                    type="button"
+                    disabled
+                    hidden={!notes.some((note) => notePreview(note).toggle)}
+                    class="month-view"
+                    aria-pressed="false"
+                    aria-label={month + " 全月速览"}
+                    aria-controls={"items-" + month}
+                  >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d={viewPaths.list}></path>
                     </svg>
@@ -72,26 +84,41 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
           </div>
           <div class="month-messages" aria-live="polite"></div>
           {months.length > 1 && (
-            <nav class="month-rail" aria-label="按月份浏览">
-              <a href={adjacent(-1)} aria-label="较新的月份" aria-disabled={!adjacent(-1)} data-step="-1" data-astro-reload>
+            <nav class="month-rail" aria-label="按月份浏览" style={`--count:${months.length};--origin:${position(current)};--point:var(--origin)`}>
+              <a href={adjacent(-1)} aria-label={months[current - 1] ? "较新的月份 " + months[current - 1] : "较新的月份"} aria-disabled={!adjacent(-1)} data-step="-1" data-astro-reload>
                 <ChevronUp aria-hidden="true" />
                 <span>{months[current - 1]}</span>
               </a>
-              <div class="month-track" hidden>
-                <div class="month-axis"></div>
-                <input type="range" min="0" max={months.length - 1} step="1" value={current} aria-orientation="vertical" aria-label="拖动切换月份" />
+              <div class="month-track">
+                <div class="month-axis" aria-hidden="true">
+                  {ticks.map((point) => (
+                    <i style={{ top: point }}></i>
+                  ))}
+                </div>
+                <input
+                  type="range"
+                  disabled
+                  aria-valuetext={month.replace("-", " 年 ") + " 月"}
+                  min="0"
+                  max={months.length - 1}
+                  step="1"
+                  value={current}
+                  aria-orientation="vertical"
+                  aria-label="拖动切换月份"
+                />
                 <div class="month-grip" aria-hidden="true">
                   <GripVertical />
                   <span>{Number(month.slice(-2))}月</span>
                 </div>
                 <output aria-hidden="true"></output>
               </div>
-              <a href={adjacent(1)} aria-label="更早的月份" aria-disabled={!adjacent(1)} data-step="1" data-astro-reload>
+              <a href={adjacent(1)} aria-label={months[current + 1] ? "更早的月份 " + months[current + 1] : "更早的月份"} aria-disabled={!adjacent(1)} data-step="1" data-astro-reload>
                 <ChevronDown aria-hidden="true" />
                 <span>{months[current + 1]}</span>
               </a>
             </nav>
           )}
+          <script is:inline set:html={start}></script>
         </div>
       )}
     </section>

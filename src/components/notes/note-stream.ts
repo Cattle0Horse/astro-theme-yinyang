@@ -3,6 +3,7 @@ import { scrollToReadingPosition } from "../../lib/reading-scroll"
 import { mountMonthRail } from "./month-rail"
 import { loadNotePlace, saveNotePlace, selectMonth, type ViewState } from "./note-place"
 import { adoptMonth, createMonthSource } from "./month-source"
+import { prepareMonthLayout, stickyHeaderHeight } from "./month-layout"
 import { leaveMonth, revealMonth } from "./note-motion"
 import { mountNoteMonth } from "./note-views"
 import { top, bottom, readingAnchor, createNoteViewport } from "./note-viewport"
@@ -42,7 +43,7 @@ function mountStream(stream: HTMLElement) {
   })
 
   function measure() {
-    header = getComputedStyle(mast).position === "sticky" ? mast.getBoundingClientRect().height : 0
+    header = stickyHeaderHeight(mast)
     document.documentElement.style.setProperty("--notes-header", header + "px")
     schedule()
   }
@@ -142,10 +143,13 @@ function mountStream(stream: HTMLElement) {
     const above = direction < 0
     const edge = above ? first() : last()
     const i = index(edge) + direction
-    if (!months[i] || source.isPending(i) || failed.has(i)) return
+    if (!months[i] || failed.has(i)) return
+    const margin = above ? header - top(edge) : bottom(edge) - innerHeight
+    const waiting = margin < -1
+    if (source.updatePending(i, waiting) || margin > innerHeight * 0.75) return
     const version = generation
     try {
-      const result = await source.request(i)
+      const result = await source.request(i, waiting)
       if (signal.aborted || version !== generation || destination || cancelMove || edge !== (above ? first() : last())) return
       const group = adoptMonth(result, document)
       insert(group, above)
@@ -186,8 +190,8 @@ function mountStream(stream: HTMLElement) {
       save(source.path(i))
     }
     trim()
-    if (top(first()) > header - innerHeight * 0.75) void extend(-1)
-    if (bottom(last()) < innerHeight * 1.75) void extend(1)
+    void extend(-1)
+    void extend(1)
   }
 
   function schedule() {
@@ -207,17 +211,10 @@ function mountStream(stream: HTMLElement) {
     // Step from the requested month even while its response is still pending.
     rail?.select(i)
     source.discardExcept(i)
-    const loading = document.createElement("span")
-    const timer = window.setTimeout(() => {
-      if (version === generation && !signal.aborted) {
-        loading.textContent = "正在载入 " + months[i]
-        messages.append(loading)
-      }
-    }, 200)
     const existing = mounted.get(i)
     try {
       // Let the current scroll continue until the next target can take over.
-      const result = existing ? undefined : await source.request(i)
+      const result = existing ? undefined : await source.request(i, true)
       if (signal.aborted || version !== generation) return
       const direction = i > active ? 1 : -1
       const distant = !existing && (i < index(first()) - 1 || i > index(last()) + 1)
@@ -225,8 +222,6 @@ function mountStream(stream: HTMLElement) {
       if (skipScroll) {
         const leaving = mounted.get(active)?.group
         if (leaving) {
-          window.clearTimeout(timer)
-          loading.remove()
           exitMotion = leaveMonth(leaving)
           await exitMotion.finished.catch(() => {})
           if (signal.aborted || version !== generation) return
@@ -257,8 +252,6 @@ function mountStream(stream: HTMLElement) {
         failure(i, () => void jump(i))
       }
     } finally {
-      window.clearTimeout(timer)
-      loading.remove()
       if (generation === version) {
         destination = undefined
         schedule()
@@ -277,9 +270,13 @@ function mountStream(stream: HTMLElement) {
 
   headerSize.observe(mast)
   measure()
-  for (const group of list.querySelectorAll<HTMLElement>(":scope > .note-month")) mount(group)
+  const firstPaint = stream.hasAttribute("data-initialized")
+  for (const group of list.querySelectorAll<HTMLElement>(":scope > .note-month")) {
+    if (!firstPaint || group !== initial) void prepareMonthLayout(group)
+    mount(group)
+  }
   rail?.select(active)
-  if (!location.hash && (restore || active !== 0)) viewport.restore(initial, restore, header)
+  if (!location.hash && (restore || (active !== 0 && !firstPaint))) viewport.restore(initial, restore, header)
   window.addEventListener(
     "scroll",
     () => {

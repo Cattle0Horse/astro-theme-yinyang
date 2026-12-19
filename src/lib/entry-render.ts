@@ -12,6 +12,14 @@ export interface RenderedNote {
   rendered: RenderedEntry
 }
 
+export function notePreview({ entry, rendered }: RenderedNote) {
+  const content = rendered.note
+  if (!content) return { toggle: false }
+  if (entry.data.title) return { toggle: true }
+  if (content.single) return { toggle: false, measure: true }
+  return { toggle: true, excerpt: content.excerpt }
+}
+
 export function groupNotes(notes: RenderedNote[], unit: "day" | "month") {
   const dated = notes.map((note) => ({ ...note, date: dateParts(note.entry.data.date) }))
   return Map.groupBy(dated, ({ date }) => (unit === "day" ? date.day : date.year + " / " + date.month))

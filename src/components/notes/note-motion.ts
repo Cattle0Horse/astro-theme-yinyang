@@ -19,30 +19,6 @@ function play(element: HTMLElement, frames: Keyframe[], duration: number, done?:
   return animation
 }
 
-// Keep the hit area and the grip stationary while the track opens around the selected month.
-export function revealMonthRail(rail: HTMLElement, axis: HTMLElement, links: HTMLAnchorElement[], signal: AbortSignal) {
-  const entrance = [
-    play(rail, [{ opacity: 0 }, { opacity: 1 }], 340, undefined, 100),
-    // Leave room for the first and last tick to extend beyond the ends of the line.
-    play(axis, [{ clipPath: "inset(var(--origin) -8px calc(100% - var(--origin)) -8px)" }, { clipPath: "inset(-5px -8px)" }], 420, undefined, 135)
-  ]
-  for (const link of links) {
-    if (!link.offsetHeight) continue
-    entrance.push(play(link, [{ offset: 0, opacity: 0, translate: "0 " + -Number(link.dataset.step) * 8 + "px" }], 260, undefined, 220))
-  }
-  const listeners = new AbortController()
-
-  function finish() {
-    listeners.abort()
-    signal.removeEventListener("abort", finish)
-    for (const element of [rail, axis, ...links]) stop(element)
-  }
-
-  signal.addEventListener("abort", finish, { once: true })
-  for (const type of ["pointerdown", "focusin", "wheel", "touchstart", "keydown"]) document.addEventListener(type, finish, { capture: true, passive: true, signal: listeners.signal })
-  void Promise.allSettled(entrance.map((animation) => animation.finished)).then(finish)
-}
-
 function visibleEntries(panel: HTMLElement) {
   const entries = panel.getElementsByClassName("note-entry") as HTMLCollectionOf<HTMLElement>
   let start = 0

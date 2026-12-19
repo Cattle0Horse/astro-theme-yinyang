@@ -1,4 +1,5 @@
 import type { ViewState } from "./note-place"
+import { measureNoteLines } from "./month-layout"
 import { resizeDisclosures, transitionViews, type Disclosure } from "./note-motion"
 import { prepareItem, type NoteItem } from "./note-preview"
 import { createViewIcons } from "./view-icons"
@@ -213,18 +214,12 @@ export function mountNoteMonth(
     }
     refresh()
   })
-  // Measure all paragraphs before any writes that might invalidate layout.
-  const wrapped: NoteItem[] = []
+  measureNoteLines(group)
   for (const item of items.values()) {
     if (!item.line) continue
     const { paragraph, excerpt } = item.line
-    if (excerpt) observer.observe(excerpt)
-    else {
-      if (paragraph.offsetHeight > parseFloat(getComputedStyle(paragraph).lineHeight) + 1) wrapped.push(item)
-      observer.observe(paragraph)
-    }
+    observer.observe(excerpt ?? paragraph)
   }
-  for (const item of wrapped) item.button.hidden = false
   for (const item of items.values()) if (state.brief.has(item.key)) apply(item, true)
 
   panel.addEventListener(
@@ -245,6 +240,7 @@ export function mountNoteMonth(
     { signal }
   )
 
+  mode.disabled = false
   disclosure.disabled = false
   collapse(state.closed.has(month))
   disclosure.addEventListener(

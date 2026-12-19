@@ -32,7 +32,7 @@ const articles = await Promise.all(
 )
 ---
 
-<SiteLayout {...metadata} article={!embedded} hasReading={articles.length > 0} hasKatex={articles.some(({ rendered }) => rendered.hasKatex)}>
+<SiteLayout {...metadata} article={!embedded} notes={entries[0]?.collection === "notes"} hasReading={articles.length > 0} hasKatex={articles.some(({ rendered }) => rendered.hasKatex)}>
   <Fragment set:html={await Astro.slots.render("default", [articles])} />
   <ReadingScripts entries={articles} />
 </SiteLayout>

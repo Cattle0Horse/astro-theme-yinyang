@@ -8,9 +8,12 @@
 .note-window.timeline {
   padding: 0;
 }
+.note-window[data-preparing] {
+  opacity: 0;
+}
 /* Client navigation already staggers the visible entries in entry-motion.ts. */
 :root:not([data-astro-transition]) .note-window {
-  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1) 60ms;
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @starting-style {
   :root:not([data-astro-transition]) .note-window {
@@ -45,6 +48,9 @@
 html:has(.note-stream) {
   overflow-anchor: none;
   scroll-padding-block-start: calc(var(--notes-header, 0px) + 64px);
+}
+.note-month[data-font-fallback] {
+  --prose-font: var(--prose-fallback);
 }
 .note-month:last-child:not([data-closed]) {
   min-height: calc(100dvh - var(--notes-header, 0px) - 24px);
@@ -116,7 +122,10 @@ html:has(.note-stream) {
 .one-month[aria-expanded="false"] svg {
   rotate: -90deg;
 }
-.one-month:disabled svg {
+:root:not([data-js]) :is(.month-view, .entry-toggle) {
+  display: none;
+}
+:root:not([data-js]) .one-month svg {
   visibility: hidden;
 }
 .month-view,
@@ -224,7 +233,7 @@ html:has(.note-stream) {
   padding-block-start: 0;
   margin-top: 27px;
 }
-.note-stream .note-entry:has(> .entry-toggle:not([hidden])) {
+:root[data-js] .note-stream .note-entry:has(> .entry-toggle:not([hidden])) {
   --reserve: calc(var(--toggle-size) + 6px);
 }
 .entry-facts {

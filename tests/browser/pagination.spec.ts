@@ -95,6 +95,68 @@ test("individual quick views drive the month state and survive hiding the month"
   await expect(single.locator(".reading")).toBeVisible()
 })
 
+test("the month, controls and title keep their first layout while scripts and fonts load", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 840 })
+  const scripts = Promise.withResolvers<void>()
+  const fonts = Promise.withResolvers<void>()
+  await page.route("**/*.js", async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  await page.route("**/*.woff2", async (route) => {
+    await fonts.promise
+    await route.continue()
+  })
+  const october = page.locator('[data-month="2026-10"]')
+  const title = october.locator(".note-entry-title").first()
+  const grip = page.locator(".month-grip")
+  const slider = page.getByRole("slider")
+  try {
+    await page.goto("/notes/2026-10/", { waitUntil: "commit" })
+    await expect(grip).toHaveText("10月")
+    await expect(page.locator(".month-rail")).toHaveCSS("opacity", "1")
+    await expect(slider).toBeDisabled()
+    await expect(slider).toHaveAttribute("aria-valuetext", "2026 年 10 月")
+    await expect(october.locator(".entry-toggle").first()).toBeVisible()
+    const position = (await grip.boundingBox())!
+    const before = (await title.boundingBox())!
+    scripts.resolve()
+    await expect(slider).toBeEnabled()
+    await expect(page.locator('[data-month="2026-11"]')).toHaveCount(1)
+    fonts.resolve()
+    await page.evaluate(() => document.fonts.ready)
+    await waitForPageEntrance(page)
+    expect(await grip.boundingBox()).toEqual(position)
+    const after = (await title.boundingBox())!
+    expect(after.height).toBe(before.height)
+    expect(Math.abs(after.y - before.y)).toBeLessThan(2)
+  } finally {
+    scripts.resolve()
+    fonts.resolve()
+  }
+})
+
+test("month prefetch stays silent until requested and uses the global navigation indicator", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const release = await holdMonth(page, "2026-08")
+  const notice = page.getByRole("status", { includeHidden: true }).filter({ hasText: "正在加载" })
+  const started = page.waitForRequest("**/notes/2026-08/")
+  try {
+    await page.goto("/notes/2026-10/")
+    await started
+    await waitForPageEntrance(page)
+    await expect(notice).toBeHidden()
+    await page.getByRole("link", { name: /更早的月份/u }).click()
+    await expect(notice).toBeVisible()
+    await expect(page.locator(".month-messages")).toBeEmpty()
+    await page.getByRole("link", { name: /较新的月份/u }).click()
+    await expect(notice).toBeHidden()
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 10 月")
+  } finally {
+    release()
+  }
+})
+
 test("the month rail fades in with its ticks already in place", async ({ page }) => {
   await page.goto("/")
   await waitForPageEntrance(page)
@@ -103,7 +165,7 @@ test("the month rail fades in with its ticks already in place", async ({ page })
       let rail: HTMLElement | null = null
       while (!rail) {
         await new Promise(requestAnimationFrame)
-        rail = document.querySelector<HTMLElement>(".month-rail[data-ready]")
+        rail = document.querySelector<HTMLElement>(".month-rail")
       }
       const ticks = rail.querySelectorAll(".month-axis i").length
       const opacity = () => Number(getComputedStyle(rail).opacity)

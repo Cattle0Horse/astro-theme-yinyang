@@ -38,7 +38,8 @@
   --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--paper));
   --selection-bg: color-mix(in srgb, var(--accent) 25%, var(--paper));
   --ui-font: "OPPO Sans", system-ui, "Microsoft YaHei", sans-serif;
-  --prose-font: "LXGW WenKai GB", "STKaiti", "KaiTi", "Songti SC", Georgia, serif;
+  --prose-fallback: "STKaiti", "KaiTi", "Songti SC", Georgia, serif;
+  --prose-font: "LXGW WenKai GB", var(--prose-fallback);
   --code-font: "Fira Code", Consolas, monospace;
   --ui-weight-regular: 400;
   --ui-weight-medium: 500;

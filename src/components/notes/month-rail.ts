@@ -1,40 +1,31 @@
-import { revealMonthRail } from "./note-motion"
-
 export function mountMonthRail(rail: HTMLElement, months: string[], path: (index: number) => string, jump: (index: number) => void, signal: AbortSignal) {
   const track = rail.querySelector<HTMLElement>(".month-track")!
   const slider = track.querySelector("input")!
   const label = track.querySelector(".month-grip span")!
   const hint = track.querySelector("output")!
-  const axis = track.querySelector<HTMLElement>(".month-axis")!
   const links = [...rail.querySelectorAll<HTMLAnchorElement>("a[data-step]")]
   const max = months.length - 1
   const percent = (value: number) => (100 * value) / max + "%"
-  let selected = -1
+  let selected = slider.valueAsNumber
   let press: { id: number; y: number; dragging: boolean } | undefined
   let hoverTimer = 0
   let cancelled = false
-  rail.style.setProperty("--count", String(months.length))
+  slider.disabled = false
   rail.dataset.ready = ""
-  track.hidden = false
 
-  // Decorative marks may be sparse, but the input keeps every published month.
-  function renderTicks(height: number) {
-    const intervals = Math.min(max, Math.max(1, Math.floor(height / 16)))
-    if (axis.childElementCount === intervals + 1) return
-    axis.replaceChildren(
-      ...Array.from({ length: intervals + 1 }, (_, i) => {
-        const mark = document.createElement("i")
-        mark.style.top = percent(Math.round((i * max) / intervals))
-        return mark
-      })
-    )
+  // CSS starts the entrance on first paint, independently of module loading.
+  let entered = false
+
+  function finishEntrance() {
+    if (entered) return
+    entered = true
+    for (const animation of rail.getAnimations({ subtree: true })) {
+      if (animation instanceof CSSAnimation) animation.finish()
+    }
   }
 
-  const ticks = new ResizeObserver(([size]) => {
-    if (size) renderTicks(size.contentRect.height)
-  })
-  ticks.observe(track)
-  signal.addEventListener("abort", () => ticks.disconnect(), { once: true })
+  rail.addEventListener("focusin", finishEntrance, { once: true, signal })
+  rail.addEventListener("pointerdown", finishEntrance, { once: true, signal })
 
   function hideHint() {
     clearTimeout(hoverTimer)
@@ -58,7 +49,7 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
 
   function select(index: number) {
     if (index === selected) return
-    const initial = selected === -1
+    finishEntrance()
     selected = index
     if (!press) {
       slider.value = String(index)
@@ -74,10 +65,6 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
       else link.removeAttribute("href")
       link.setAttribute("aria-disabled", String(!target))
       link.setAttribute("aria-label", (i < index ? "较新的月份" : "更早的月份") + (target ? " " + target : ""))
-    }
-    if (initial) {
-      renderTicks(track.clientHeight)
-      revealMonthRail(rail, axis, links, signal)
     }
   }
 
