@@ -187,8 +187,9 @@ function animateEntrance() {
   )
   const animations: Animation[] = []
   for (const element of candidates) {
-    if (!visibleBounds(element) || element.closest("[hidden]")) continue
-    if (element.matches(sharedPart) || [...element.querySelectorAll<HTMLElement>(sharedPart)].some((part) => part.style.viewTransitionName)) continue
+    if (!visibleBounds(element) || element.closest("[hiddenpush]")) continue
+    if (element.matches(sharedPart)) continue
+    if (!element.matches(".article-heading") && [...element.querySelectorAll<HTMLElement>(sharedPart)].some((part) => part.style.viewTransitionName)) continue
     const delay = 80 + Math.min(animations.length * 45, 240)
     animations.push(
       element.animate(

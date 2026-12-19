@@ -448,7 +448,7 @@ test("shows loading on a slow navigation then staggers the entrance until readin
     let entrance: Animation[] = []
     let indicator: Animation | undefined
     while (performance.now() < until) {
-      entrance = Array.from(document.querySelectorAll(".reading > *")).flatMap((node) =>
+      entrance = Array.from(document.querySelectorAll(".article-heading, .reading > *")).flatMap((node) =>
         node.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).getKeyframes().some((frame) => frame.translate === "0px 24px"))
       )
       indicator = document
