@@ -54,6 +54,23 @@
   color: var(--secondary-ink);
   font-weight: var(--prose-weight-regular);
 }
+/* Embedded headings stay below the note title at every reader size. */
+.note-entry > .reading {
+  --fs-h1: calc(var(--fs-body) + 3 * var(--font-unit));
+  --fs-h2: calc(var(--fs-body) + 2 * var(--font-unit));
+  --fs-h3: calc(var(--fs-body) + var(--font-unit));
+  --fs-h4: var(--fs-body);
+}
+.note-entry > .reading h5 {
+  font-size: calc(var(--fs-body) - var(--font-unit));
+}
+.note-entry > .reading > :where(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.1em 0.4em;
+  line-height: 1.45;
+}
+.note-entry > .reading > :where(h1, h2, h3, h4, h5, h6) + :where(h1, h2, h3, h4, h5, h6) {
+  margin-block-start: 0.55em;
+}
 .reading :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6) {
   margin-block-start: 12px;
 }

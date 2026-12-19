@@ -41,6 +41,31 @@ test("Notes list and tag entries follow the detail page's title, date, tags and 
   }
 })
 
+test("embedded headings stay below the note title regardless of position or reader size", async ({ page }) => {
+  await page.goto("/notes/")
+  const note = page.locator('[data-entry-preview="/notes/2026-11/002/"]')
+  const levels = await note.evaluate((entry) => {
+    const body = entry.querySelector(".reading")!
+    const title = entry.querySelector(".note-entry-title")!
+    const first = body.querySelector("h2")!
+    const headings = ["h1", "h2", "h3", "h4", "h5", "h6"].map((tag) => document.createElement(tag))
+    body.append(...headings)
+    const size = (node: Element) => parseFloat(getComputedStyle(node).fontSize)
+    return [14, 15, 16, 17, 18].map((step) => {
+      document.documentElement.dataset.fontSize = String(step)
+      return { title: size(title), first: size(first), headings: headings.map(size) }
+    })
+  })
+  for (const { title, first, headings } of levels) {
+    expect(first).toBe(headings[1])
+    let previous = title
+    for (const size of headings) {
+      expect(size).toBeLessThan(previous)
+      previous = size
+    }
+  }
+})
+
 test("month links skip empty months and work without scripts", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false })
   try {

@@ -132,8 +132,9 @@ a.note-entry-time:is(:hover, :focus-visible) {
 }
 .note-entry-title {
   margin-block-end: 8px;
-  font: var(--fs-h3)/1.45 var(--prose-font);
+  font: var(--prose-weight-heading) var(--fs-h3)/1.45 var(--prose-font);
   font-size-adjust: from-font;
+  text-wrap: balance;
 }
 .note-sources {
   margin-block-end: 12px;
