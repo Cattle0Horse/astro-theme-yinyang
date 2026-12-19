@@ -1,3 +1,5 @@
+import type { PreviewLine } from "./note-preview"
+
 const motions = new WeakMap<HTMLElement, Animation>()
 
 function stop(element: HTMLElement) {
@@ -76,11 +78,6 @@ export function transitionViews(panel: HTMLElement, change: (visible: Set<HTMLEl
   }
 }
 
-export interface PreviewLine {
-  paragraph: HTMLParagraphElement
-  excerpt?: HTMLElement
-}
-
 function linePosition({ paragraph, excerpt }: PreviewLine, entry: DOMRect) {
   const visible = excerpt && !excerpt.hidden && !motions.has(excerpt) ? excerpt : paragraph
   const rect = visible.getBoundingClientRect()
@@ -116,46 +113,70 @@ function revealParagraph(body: HTMLElement, start: string, open: boolean, durati
   play(body, [frame(start), frame(open ? "0% 0%" : "100% 0%")], duration)
 }
 
-// Retarget from the actual frame on a reversal. Keep the full layout in place
-// until the last frame so that the title, time and toggle stay stationary.
-export function resizeDisclosure(element: HTMLElement, open: boolean, display: (open: boolean) => void, animate: boolean, line?: PreviewLine) {
-  const body = element.querySelector<HTMLElement>(":scope > .reading") ?? element
-  const excerpt = line?.excerpt
+export interface Disclosure {
+  animate: boolean
+  element: HTMLElement
+  body: HTMLElement
+  line?: PreviewLine
+  display: (open: boolean) => void
+}
 
-  function settle(expanded: boolean) {
-    stop(element)
-    stop(body)
-    if (excerpt) {
-      stop(excerpt)
-      excerpt.removeAttribute("aria-hidden")
+function settleDisclosure({ element, body, line, display }: Disclosure, open: boolean) {
+  stop(element)
+  if (body !== element) stop(body)
+  if (line?.excerpt) {
+    stop(line.excerpt)
+    line.excerpt.removeAttribute("aria-hidden")
+  }
+  display(open)
+}
+
+function snapshot(change: Disclosure) {
+  const { element, body, line } = change
+  const bounds = element.getBoundingClientRect()
+  const position = line?.excerpt && linePosition(line, bounds)
+  const current = motions.has(body) ? getComputedStyle(body) : undefined
+  return { change, bounds, position, opacity: current?.opacity, mask: current?.maskPosition }
+}
+
+// Read each layout once for the whole visible batch. A reversal starts at the
+// live position and opacity, even when the previous transition is unfinished.
+export function resizeDisclosures(changes: Disclosure[], open: boolean) {
+  const starts = changes.filter((change) => change.animate).map(snapshot)
+  for (const change of changes) settleDisclosure(change, open)
+  const animations = starts.flatMap((start) => {
+    const { change, bounds } = start
+    const after = change.element.getBoundingClientRect()
+    const limit = innerHeight + Math.max(0, -bounds.top)
+    const from = Math.min(bounds.height, limit)
+    const to = Math.min(after.height, limit)
+    const distance = Math.abs(to - from)
+    if (distance < 1 || bounds.top > innerHeight || bounds.bottom < 0) return []
+    const end = change.line?.excerpt && linePosition(change.line, after)
+    return [{ ...start, from, to, end, full: end, duration: Math.min(380, 165 + Math.sqrt(distance) * 7) }]
+  })
+
+  // A closing entry needs its full content in place until the last frame.
+  if (!open) {
+    for (const { change } of animations) change.display(true)
+    for (const step of animations) {
+      const { line, element } = step.change
+      if (line?.excerpt) step.full = linePosition(line, element.getBoundingClientRect())
     }
-    display(expanded)
   }
 
-  if (!animate) return settle(open)
-  const before = element.getBoundingClientRect()
-  const start = line && excerpt && linePosition(line, before)
-  const current = motions.has(body) ? getComputedStyle(body) : undefined
-  const opacity = current ? Number(current.opacity) : open ? 0 : 1
-  const mask = current?.maskPosition ?? (open ? "100% 0%" : "0% 0%")
-  settle(open)
-  const after = element.getBoundingClientRect()
-  const limit = innerHeight + Math.max(0, -before.top)
-  const from = Math.min(before.height, limit)
-  const to = Math.min(after.height, limit)
-  const distance = Math.abs(to - from)
-  if (distance < 1 || before.top > innerHeight || before.bottom < 0) return
-  const end = line && excerpt && linePosition(line, after)
-  if (!open) display(true)
-  const duration = Math.min(380, 165 + Math.sqrt(distance) * 7)
-  if (line && excerpt && start && end) {
-    const full = open ? end : linePosition(line, element.getBoundingClientRect())
-    moveLine(body, excerpt, full, start, end, opacity, open, duration)
-  } else if (line) revealParagraph(body, mask, open, duration)
-  else if (body !== element) play(body, [{ opacity }, { opacity: open ? 1 : 0 }], duration)
+  for (const step of animations) {
+    const { change, position, end, full, duration, from, to } = step
+    const { element, body, line } = change
+    const opacity = step.opacity !== undefined ? Number(step.opacity) : open ? 0 : 1
+    if (line?.excerpt && position && end && full) {
+      moveLine(body, line.excerpt, full, position, end, opacity, open, duration)
+    } else if (line) revealParagraph(body, step.mask ?? (open ? "100% 0%" : "0% 0%"), open, duration)
+    else if (body !== element) play(body, [{ opacity }, { opacity: open ? 1 : 0 }], duration)
 
-  const frame = (height: number, alpha: number) => ({ height: height + "px", overflow: "clip", opacity: body === element ? alpha : 1 })
-  play(element, [frame(from, opacity), frame(to, open ? 1 : 0)], duration, () => settle(open))
+    const frame = (height: number, alpha: number) => ({ height: height + "px", overflow: "clip", opacity: body === element ? alpha : 1 })
+    play(element, [frame(from, opacity), frame(to, open ? 1 : 0)], duration, () => settleDisclosure(change, open))
+  }
 }
 
 export function leaveMonth(group: HTMLElement) {

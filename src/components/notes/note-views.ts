@@ -1,45 +1,7 @@
-import { resizeDisclosure, transitionViews, type PreviewLine } from "./note-motion"
+import type { ViewState } from "./note-place"
+import { resizeDisclosures, transitionViews, type Disclosure } from "./note-motion"
+import { prepareItem, type NoteItem } from "./note-preview"
 import { createViewIcons } from "./view-icons"
-
-export interface ViewState {
-  brief: Set<string>
-  closed: Set<string>
-}
-
-interface Item {
-  entry: HTMLElement
-  body: HTMLElement
-  key: string
-  button: HTMLButtonElement
-  line?: PreviewLine
-}
-
-function prepareItem(entry: HTMLElement): Item {
-  const body = entry.querySelector<HTMLElement>(".reading")!
-  const button = entry.querySelector<HTMLButtonElement>(".entry-toggle")!
-  const item: Item = { entry, body, button, key: entry.dataset.entryPreview! }
-  const media = body.querySelector("img,video,audio,iframe,svg,table,figure,canvas,hr,.katex-display")
-  if (!media && !body.textContent?.trim()) return item
-  if (!entry.querySelector(".note-entry-title")) {
-    const paragraph = body.querySelector("p")
-    if (!media && body.childElementCount === 1 && paragraph && body.firstElementChild === paragraph) {
-      item.line = { paragraph }
-      entry.dataset.wrapCheck = ""
-      return item
-    }
-    const text = paragraph?.textContent?.trim()
-    if (paragraph && text) {
-      const excerpt = document.createElement("div")
-      excerpt.className = "brief-excerpt"
-      excerpt.hidden = true
-      excerpt.textContent = text
-      body.after(excerpt)
-      item.line = { paragraph, excerpt }
-    }
-  }
-  button.hidden = false
-  return item
-}
 
 function hideBody(body: HTMLElement, hide: boolean) {
   if (hide) body.setAttribute("hidden", "onbeforematch" in body ? "until-found" : "")
@@ -47,13 +9,13 @@ function hideBody(body: HTMLElement, hide: boolean) {
 }
 
 // Preview is transient. Crossing from the button into the body keeps it open.
-function hoverPreview(panel: HTMLElement, items: Map<HTMLElement, Item>, state: ViewState, paint: (item: Item, brief: boolean, animate: boolean) => void, signal: AbortSignal) {
+function hoverPreview(panel: HTMLElement, items: Map<HTMLElement, NoteItem>, state: ViewState, paint: (item: NoteItem, brief: boolean, animate: boolean) => void, signal: AbortSignal) {
   let timer = 0
-  let active: Item | undefined
-  let returning: Item | undefined
+  let active: NoteItem | undefined
+  let returning: NoteItem | undefined
   const cancelTimer = () => window.clearTimeout(timer)
 
-  function dismiss(animate = false, keep?: Item) {
+  function dismiss(animate = false, keep?: NoteItem) {
     cancelTimer()
     const item = active
     if (!item) return
@@ -159,26 +121,46 @@ export function mountNoteMonth(
   const icon = createViewIcons(signal)
   const dismiss = hoverPreview(panel, items, state, paint, signal)
 
-  function paint(item: Item, brief: boolean, animate = false) {
+  function present(item: NoteItem, brief: boolean, animate: boolean): Disclosure {
     item.button.setAttribute("aria-expanded", String(!brief))
     icon(item.button, brief ? "right" : "down", animate)
-    resizeDisclosure(
-      item.entry,
-      !brief,
-      (open) => {
+    return {
+      element: item.entry,
+      animate,
+      body: item.body,
+      line: item.line,
+      display(open) {
         item.entry.toggleAttribute("data-brief", !open)
         if (!item.line || item.line.excerpt) hideBody(item.body, !open)
         if (item.line?.excerpt) item.line.excerpt.hidden = open
-      },
-      animate,
-      item.line
-    )
+      }
+    }
   }
 
-  function apply(item: Item, brief: boolean, animate = false) {
-    if (brief && !item.button.hidden) state.brief.add(item.key)
+  function paint(item: NoteItem, brief: boolean, animate = false) {
+    resizeDisclosures([present(item, brief, animate)], !brief)
+  }
+
+  function select(item: NoteItem, brief: boolean, animate: boolean) {
+    if (brief) state.brief.add(item.key)
     else state.brief.delete(item.key)
-    paint(item, state.brief.has(item.key), animate)
+    return present(item, brief, animate)
+  }
+
+  function apply(item: NoteItem, brief: boolean, animate = false) {
+    const selected = brief && !item.button.hidden
+    resizeDisclosures([select(item, selected, animate)], !selected)
+  }
+
+  function toggleMonthView(visible: Set<HTMLElement>) {
+    const brief = mode.getAttribute("aria-pressed") === "false"
+    const transitions: Disclosure[] = []
+    for (const item of items.values()) {
+      if (item.button.hidden || state.brief.has(item.key) === brief) continue
+      transitions.push(select(item, brief, visible.has(item.entry)))
+    }
+    resizeDisclosures(transitions, !brief)
+    refresh()
   }
 
   function refresh() {
@@ -203,13 +185,13 @@ export function mountNoteMonth(
     else state.closed.delete(month)
     group.toggleAttribute("data-closed", closed)
     disclosure.setAttribute("aria-expanded", String(!closed))
-    resizeDisclosure(panel, !closed, (open) => hideBody(panel, !open), animate)
+    resizeDisclosures([{ element: panel, body: panel, animate, display: (open) => hideBody(panel, !open) }], !closed)
     refresh()
   }
 
   const observer = new ResizeObserver((changes) => {
     if (state.closed.has(month)) return
-    const pending = new Map<Item, boolean>()
+    const pending = new Map<NoteItem, boolean>()
     const overflow = new Map<Element, boolean>()
     for (const { target, contentRect } of changes) {
       if (!contentRect.width) continue
@@ -232,7 +214,7 @@ export function mountNoteMonth(
     refresh()
   })
   // Measure all paragraphs before any writes that might invalidate layout.
-  const wrapped: Item[] = []
+  const wrapped: NoteItem[] = []
   for (const item of items.values()) {
     if (!item.line) continue
     const { paragraph, excerpt } = item.line
@@ -277,16 +259,7 @@ export function mountNoteMonth(
     "click",
     () => {
       dismiss()
-      transitionViews(panel, (visible) =>
-        maintain(readingAnchor(), () => {
-          const brief = mode.getAttribute("aria-pressed") === "false"
-          for (const item of items.values()) {
-            if (item.button.hidden || state.brief.has(item.key) === brief) continue
-            apply(item, brief, visible.has(item.entry))
-          }
-          refresh()
-        })
-      )
+      transitionViews(panel, (visible) => maintain(readingAnchor(), () => toggleMonthView(visible)))
     },
     { signal }
   )
@@ -305,6 +278,7 @@ export function mountNoteMonth(
     button.disabled = false
   }
   return {
+    group,
     open: () => collapse(false),
     dispose() {
       observer.disconnect()

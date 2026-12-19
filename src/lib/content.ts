@@ -27,7 +27,7 @@ export function entryPath(entry: Entry) {
   return basePath(`${entry.collection}/${entry.id.split("/").map(encodeURIComponent).join("/")}/`)
 }
 
-export function noteMonth(entry: CollectionEntry<"notes">) {
+function noteMonth(entry: CollectionEntry<"notes">) {
   const { year, month } = dateParts(entry.data.date)
   return `${year}-${month}`
 }

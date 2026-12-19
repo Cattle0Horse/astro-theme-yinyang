@@ -33,12 +33,19 @@ export function returnToPageStart(url: URL, navigationPending: boolean) {
   })
 }
 
+// Each manual entry needs its own key for interrupted scrolls, even when
+// Astro keeps the same router index while a list changes its URL in place.
+export function pushReadingEntry(url: string, changes: Partial<ReadingHistoryState>) {
+  const next = { ...currentState(), ...changes, yinyangReadingEntry: newEntryKey() }
+  history.pushState(next, "", url)
+  return next
+}
+
 export function pushReadingFragment(link: HTMLAnchorElement) {
   if (link.hash === location.hash) return
   const state = { ...currentState(), ...position() }
   history.replaceState(state, "")
-  const next = { ...state, index: (state.index ?? 0) + 1, yinyangReadingEntry: newEntryKey() }
-  history.pushState(next, "", link.href)
+  const next = pushReadingEntry(link.href, { index: (state.index ?? 0) + 1 })
   // Synchronize Astro without triggering the native jump before the scroll animation.
   window.dispatchEvent(new PopStateEvent("popstate", { state: next }))
 }

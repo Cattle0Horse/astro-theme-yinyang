@@ -1,6 +1,6 @@
 ---
 import SiteLayout from "../../layouts/SiteLayout.astro"
-import Timeline from "../../components/Timeline.astro"
+import PostTimeline from "../../components/PostTimeline.astro"
 import { published, tagsFor } from "../../lib/content"
 
 export async function getStaticPaths() {
@@ -15,6 +15,6 @@ const { label, entries } = Astro.props
     <h1 class="section-title">
       <span data-entry-tag-heading>#{label}</span>
     </h1>
-    <Timeline entries={entries.map((entry) => ({ entry }))} />
+    <PostTimeline entries={entries} />
   </section>
 </SiteLayout>

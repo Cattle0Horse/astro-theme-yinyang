@@ -1,5 +1,5 @@
 ---
-import NoteListing from "../../../components/NoteListing.astro"
+import NoteTimeline from "../../../components/notes/NoteTimeline.astro"
 import { noteCalendar, published } from "../../../lib/content"
 
 export async function getStaticPaths() {
@@ -10,4 +10,4 @@ export async function getStaticPaths() {
 const { months, entries } = Astro.props
 ---
 
-<NoteListing title="Notes" entries={entries} months={months} />
+<NoteTimeline month={Astro.params.month} entries={entries} months={months} />

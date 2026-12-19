@@ -1,26 +1,53 @@
-import { prepareReading } from "../../lib/entry-transition"
-import { hasReadingFeature } from "../../lib/reading-features"
+import { prepareReadingFragment } from "../../lib/reading-resources"
 
-const enhancements = [
-  ["[data-has-sidenotes]", () => import("../../lib/reading-sidenotes.client")],
-  ["[data-has-code-folds]", () => import("../../lib/reading-code.client")],
-  ["[data-has-images]", () => import("../../lib/reading-images.client")]
-] as const
-
-// Only adopt the month's markup, never rerun scripts or copy the fetched page shell.
+// Fetching a month has no effect on the live document. Its owner decides
+// whether the result still belongs to the list or the incoming Astro page.
 export async function fetchMonth(path: string, month: string, signal: AbortSignal) {
   const response = await fetch(path, { signal })
   if (!response.ok) throw new Error("无法读取月份页")
-  const template = document.createElement("template")
   const html = await response.text()
   signal.throwIfAborted()
+  const template = document.createElement("template")
   template.innerHTML = html
-  const source = template.content.querySelector<HTMLElement>(".note-window > .note-month")
-  if (!source || source.dataset.month !== month) throw new Error("月份页内容不匹配")
-  const style = template.content.querySelector<HTMLLinkElement>("link[data-katex-style]")
-  if (style && !document.head.querySelector("link[data-katex-style]")) document.head.append(style)
-  source.remove()
-  const modules = enhancements.filter(([selector]) => source.querySelector(selector) && !hasReadingFeature(selector))
-  void Promise.allSettled([prepareReading(source), ...modules.map(([, load]) => load())])
-  return source
+  const group = template.content.querySelector<HTMLElement>(".note-window > .note-month")
+  if (!group || group.dataset.month !== month) throw new Error("月份页内容不匹配")
+  const katex = template.content.querySelector<HTMLLinkElement>("link[data-katex-style]")
+  group.remove()
+  katex?.remove()
+  return { group, katex }
+}
+
+type Month = Awaited<ReturnType<typeof fetchMonth>>
+
+export function adoptMonth({ group, katex }: Month, page: Document) {
+  if (katex && !page.head.querySelector("link[data-katex-style]")) page.head.append(katex)
+  prepareReadingFragment(group)
+  return group
+}
+
+export function createMonthSource(months: string[], root: string, signal: AbortSignal) {
+  const pending = new Map<number, { task: Promise<Month>; controller: AbortController }>()
+  const path = (index: number) => root + months[index] + "/"
+
+  function request(index: number) {
+    const current = pending.get(index)
+    if (current) return current.task
+    const controller = new AbortController()
+    const task = fetchMonth(path(index), months[index]!, controller.signal).finally(() => {
+      if (pending.get(index)?.controller === controller) pending.delete(index)
+    })
+    pending.set(index, { controller, task })
+    return task
+  }
+
+  function discardExcept(keep?: number) {
+    for (const [index, request] of pending) {
+      if (index === keep) continue
+      request.controller.abort()
+      pending.delete(index)
+    }
+  }
+
+  signal.addEventListener("abort", () => discardExcept(), { once: true })
+  return { path, request, discardExcept, isPending: (index: number) => pending.has(index) }
 }

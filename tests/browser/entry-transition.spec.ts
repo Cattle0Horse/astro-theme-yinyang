@@ -212,6 +212,31 @@ test("a visible Note below the current month can return to the same line across 
   expect((await paragraph.boundingBox())!.y).toBeCloseTo(top, 0)
 })
 
+test("a neighboring month brings its formula styles back to the restored document", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // Use the site's own rendered math in a month whose parent page has no formulas.
+  const url = "/notes/2026-08/"
+  const month = await (await page.request.get(url)).text()
+  await page.goto("/posts/math-demo/")
+  const fixture = await page.evaluate((html) => {
+    const archive = new DOMParser().parseFromString(html, "text/html")
+    archive.head.append(document.querySelector("link[data-katex-style]")!.cloneNode(true))
+    archive.querySelector(".reading")!.append(document.querySelector(".reading .katex")!.cloneNode(true))
+    return archive.documentElement.outerHTML
+  }, month)
+  await page.route("**" + url, (route) => route.fulfill({ contentType: "text/html", body: fixture }))
+  await page.goto("/notes/2026-10/")
+  const neighbor = page.locator('[data-month="2026-08"]')
+  const formula = neighbor.locator(".katex").first()
+  await expect(formula).toHaveCSS("font-family", /KaTeX_Main/u)
+  await neighbor.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 145))
+  await neighbor.locator(".note-entry-time").first().click()
+  await expect(page.locator(".article-title")).toBeVisible()
+  await waitForPageEntrance(page)
+  await page.goBack()
+  await expect(formula).toHaveCSS("font-family", /KaTeX_Main/u)
+})
+
 test("an empty Note shares only its time and unrelated pages use the regular transition", async ({ page }) => {
   await page.goto("/notes/2026-08/")
   await page.locator('a[href="/notes/2026-08/004/"]').click()

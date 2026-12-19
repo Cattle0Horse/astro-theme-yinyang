@@ -1,0 +1,58 @@
+---
+import { entryPath } from "../../lib/content"
+import type { dateParts } from "../../lib/content-format"
+import type { RenderedNote } from "../../lib/entry-render"
+import ArticleBody from "../ArticleBody.astro"
+import EntryTags from "../EntryTags.astro"
+import EntryTitle from "../EntryTitle.astro"
+import NoteSources from "../NoteSources.astro"
+import { viewPaths } from "./view-icons"
+
+interface Props extends RenderedNote {
+  date: ReturnType<typeof dateParts>
+  layout: "day" | "tag"
+}
+
+const { entry, rendered, date, layout } = Astro.props
+const href = entryPath(entry)
+const label = date.month + "." + date.day
+const timestamp = `${date.year}-${date.month}-${date.day} ${date.time}`
+---
+
+<article class="timeline-item note-entry" data-entry-preview={href}>
+  {layout === "day" ? (
+    <>
+      <header class="entry-facts">
+        <a class="note-entry-time" href={href} data-astro-prefetch="tap" aria-label={timestamp + "，单独阅读"}>
+          <time datetime={entry.data.date} data-entry-part="time">
+            {date.time || label}
+          </time>
+        </a>
+        <EntryTags entry={entry} embedded />
+        <NoteSources source={entry.data.source} />
+      </header>
+      <button type="button" class="entry-toggle" hidden aria-expanded="true" aria-controls={rendered.scope} aria-label={timestamp + " 短记正文"}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d={viewPaths.down}></path>
+        </svg>
+      </button>
+    </>
+  ) : (
+    <a class="note-entry-time" href={href} data-astro-prefetch="tap">
+      <time datetime={entry.data.date} data-entry-part="time">
+        {label}
+        {date.time && " · " + date.time}
+      </time>
+    </a>
+  )}
+  {entry.data.title && (
+    <h3 class="note-entry-title">
+      <a href={href} class="entry-name" data-astro-prefetch="tap">
+        <EntryTitle title={entry.data.title} lang={entry.data.lang} />
+      </a>
+    </h3>
+  )}
+  {layout === "tag" && <NoteSources source={entry.data.source} />}
+  <ArticleBody entry={entry} rendered={rendered} />
+  {layout === "tag" && <EntryTags entry={entry} embedded />}
+</article>

@@ -58,9 +58,16 @@ async function recordAnnotationOutlines(page: Page) {
   })
   const canvas = page.locator("canvas[data-annotation-outline]")
   return async (count: number, matches: (outline: RecordedOutlinePoint[]) => boolean = () => true) => {
-    const closed = async () => (await canvas.evaluate((element) => JSON.parse((element as HTMLElement).dataset.closedOutlines ?? "[]") as RecordedOutlinePoint[][])).filter(matches)
-    await expect.poll(async () => (await closed()).length).toBe(count)
-    return closed()
+    // The canvas can disappear between a successful poll and a second read.
+    let closed: RecordedOutlinePoint[][] = []
+    await expect
+      .poll(async () => {
+        const frame = await canvas.evaluateAll((nodes) => nodes[0]?.getAttribute("data-closed-outlines"))
+        closed = (JSON.parse(frame ?? "[]") as RecordedOutlinePoint[][]).filter(matches)
+        return closed.length
+      })
+      .toBe(count)
+    return closed
   }
 }
 

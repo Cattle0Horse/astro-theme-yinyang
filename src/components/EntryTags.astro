@@ -1,0 +1,23 @@
+---
+import { tagsPath, type Entry } from "../lib/content"
+import { tagId } from "../lib/content-format"
+
+interface Props {
+  entry: Entry
+  embedded?: boolean
+}
+
+const { entry, embedded = false } = Astro.props
+const tags = entry.data.tags
+const Group = embedded ? "div" : Fragment
+---
+
+{tags.length > 0 && (
+  <Group class={embedded ? "note-tags" : undefined} aria-label={embedded ? "标签" : undefined}>
+    {tags.map((tag) => (
+      <a class="tag-link" href={tagsPath(entry.collection, tagId(tag))}>
+        #{tag}
+      </a>
+    ))}
+  </Group>
+)}

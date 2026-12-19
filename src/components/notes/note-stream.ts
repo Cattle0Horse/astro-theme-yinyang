@@ -1,35 +1,14 @@
 import { installReadingFeature, refreshReadingFeatures } from "../../lib/reading-features"
 import { scrollToReadingPosition } from "../../lib/reading-scroll"
 import { mountMonthRail } from "./month-rail"
-import { savedNotePlace, type ReadingPlace } from "./note-place"
-import { fetchMonth } from "./month-source"
+import { loadNotePlace, saveNotePlace, selectMonth, type ViewState } from "./note-place"
+import { adoptMonth, createMonthSource } from "./month-source"
 import { leaveMonth, revealMonth } from "./note-motion"
-import { mountNoteMonth, type ViewState } from "./note-views"
-
-// A Note's entrance may still be translating it when Astro saves the history entry.
-const top = (node: HTMLElement) =>
-  node.classList.contains("note-entry") && node.offsetParent ? node.offsetParent.getBoundingClientRect().top + node.offsetTop : node.getBoundingClientRect().top
-const bottom = (node: HTMLElement) => node.getBoundingClientRect().bottom
-
-function readingAnchor(group: HTMLElement, start: number) {
-  if (group.hasAttribute("data-closed")) return group
-  const entries = group.getElementsByClassName("note-entry") as HTMLCollectionOf<HTMLElement>
-  let low = 0,
-    high = entries.length
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2)
-    const entry = entries[middle]!
-    if (top(entry) + entry.offsetHeight <= start) low = middle + 1
-    else high = middle
-  }
-  const entry = entries[low]
-  return entry && top(entry) < innerHeight ? entry : group
-}
+import { mountNoteMonth } from "./note-views"
+import { top, bottom, readingAnchor, createNoteViewport } from "./note-viewport"
 
 function mountStream(stream: HTMLElement) {
   const months = stream.dataset.months!.split(",")
-  const root = stream.dataset.root!
-  const path = (i: number) => root + months[i] + "/"
   const list = stream.querySelector<HTMLElement>(".note-window")!
   const messages = stream.querySelector<HTMLElement>(".month-messages")!
   const initial = list.querySelector<HTMLElement>(".note-month")!
@@ -40,10 +19,10 @@ function mountStream(stream: HTMLElement) {
   const last = () => list.lastElementChild as HTMLElement
   const controller = new AbortController()
   const { signal } = controller
-  const mounted = new Map<HTMLElement, ReturnType<typeof mountNoteMonth>>()
-  const pending = new Map<number, { task: Promise<HTMLElement>; controller: AbortController }>()
-  const failed = new Map<number, HTMLElement>()
-  const restore = savedNotePlace(initial.dataset.month)
+  const mounted = new Map<number, ReturnType<typeof mountNoteMonth>>()
+  const source = createMonthSource(months, stream.dataset.root!, signal)
+  const failed = new Set<number>()
+  const restore = loadNotePlace(initial)
   const state: ViewState = { brief: new Set(restore?.brief), closed: new Set(restore?.closed) }
   let active = index(initial)
   let header = 0
@@ -53,16 +32,14 @@ function mountStream(stream: HTMLElement) {
   let cancelMove: (() => void) | undefined
   let exitMotion: Animation | undefined
   let idle = 0
-  let reservedY = 0
+  const viewport = createNoteViewport(list)
   const control = stream.querySelector<HTMLElement>(".month-rail")
-  const rail = control && mountMonthRail(control, months, path, jump, signal)
-  const viewport = new ResizeObserver(measure)
+  const rail = control && mountMonthRail(control, months, source.path, jump, signal)
+  const headerSize = new ResizeObserver(measure)
   const sizes = new ResizeObserver(() => {
-    correctPosition()
+    if (!cancelMove) viewport.reconcile()
     schedule()
   })
-  let pinned: HTMLElement | undefined
-  let pinnedY = 0
 
   function measure() {
     header = getComputedStyle(mast).position === "sticky" ? mast.getBoundingClientRect().height : 0
@@ -70,48 +47,16 @@ function mountStream(stream: HTMLElement) {
     schedule()
   }
 
-  function pin(node: HTMLElement) {
-    pinned = node
-    pinnedY = top(node) + scrollY
-  }
-
-  function correctPosition() {
-    if (!pinned?.isConnected || cancelMove) return
-    const next = top(pinned) + scrollY
-    if (scrollY > 0 && Math.abs(next - pinnedY) >= 1) window.scrollBy(0, next - pinnedY)
-    pinnedY = next
-  }
-
-  function place(): ReadingPlace {
-    const group = [...mounted.keys()].find((node) => index(node) === active) ?? first()
+  function save(url?: string) {
+    if (signal.aborted || !stream.isConnected) return
+    const group = mounted.get(active)?.group
+    if (!group) return
     const visible = readingAnchor(group, header + 64)
-    const neighbor = group.nextElementSibling
-    const next = neighbor instanceof HTMLElement && top(neighbor) < innerHeight ? neighbor.dataset.month : undefined
-    return { month: group.dataset.month!, next, entry: visible.dataset.entryPreview, top: top(visible), brief: [...state.brief], closed: [...state.closed] }
-  }
-
-  function save(url = location.href) {
-    if (signal.aborted || !stream.isConnected || !mounted.size) return
-    history.replaceState({ ...history.state, notePlace: place() }, "", url)
-  }
-
-  // Put a floor under the list before it shrinks. The browser must not clamp
-  // scrollY on a later animation frame or while the next month is loading.
-  function makeRoom(y: number) {
-    reservedY = Math.max(0, y)
-    const footer = document.documentElement.scrollHeight - scrollY - bottom(list)
-    const height = reservedY + innerHeight - (scrollY + top(list)) - footer
-    list.style.minHeight = reservedY > 0 ? Math.max(0, Math.ceil(height)) + "px" : ""
+    saveNotePlace(group, visible, top(visible), state, url)
   }
 
   function maintain(anchor: HTMLElement, update: () => void) {
-    const y = anchor.classList.contains("note-entry") ? Math.max(top(anchor), parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) : top(anchor)
-    const ref = anchor.classList.contains("month-dock") ? anchor.parentElement! : anchor
-    const target = scrollY + top(ref) - y
-    makeRoom(target)
-    update()
-    window.scrollTo(0, scrollY + top(ref) - y)
-    pin(anchor.classList.contains("month-dock") ? ref : ref.closest<HTMLElement>(".note-month")!)
+    viewport.maintain(anchor, update)
     schedule()
     save()
   }
@@ -119,12 +64,14 @@ function mountStream(stream: HTMLElement) {
   function locate(day: HTMLElement) {
     const offset = parseFloat(getComputedStyle(day.querySelector(".day-mark")!).top)
     const target = scrollY + top(day) - offset
-    makeRoom(target)
+    viewport.makeRoom(target)
     move(day, target)
   }
 
   function move(node: HTMLElement, target: number) {
-    cancelMove = scrollToReadingPosition(node, target)
+    // The last eased step may round to the previous pixel and emit no scrollend.
+    // Only a completed move can save the destination, never a popstate interruption.
+    cancelMove = scrollToReadingPosition(node, target, settled)
   }
 
   function endMove() {
@@ -135,7 +82,7 @@ function mountStream(stream: HTMLElement) {
 
   function mount(group: HTMLElement) {
     mounted.set(
-      group,
+      index(group),
       mountNoteMonth(group, state, maintain, locate, () => readingAnchor(group, header + 64))
     )
     sizes.observe(group)
@@ -143,28 +90,10 @@ function mountStream(stream: HTMLElement) {
 
   function remove(group: HTMLElement) {
     sizes.unobserve(group)
-    mounted.get(group)?.dispose()
-    mounted.delete(group)
+    const i = index(group)
+    mounted.get(i)?.dispose()
+    mounted.delete(i)
     group.remove()
-  }
-
-  function request(i: number) {
-    const current = pending.get(i)
-    if (current) return current.task
-    const controller = new AbortController()
-    const task = fetchMonth(path(i), months[i]!, controller.signal).finally(() => {
-      if (pending.get(i)?.controller === controller) pending.delete(i)
-    })
-    pending.set(i, { controller, task })
-    return task
-  }
-
-  function discardRequests(keep?: number) {
-    for (const [i, request] of pending) {
-      if (keep === i) continue
-      request.controller.abort()
-      pending.delete(i)
-    }
   }
 
   function interrupt() {
@@ -172,7 +101,7 @@ function mountStream(stream: HTMLElement) {
     generation++
     destination = undefined
     exitMotion?.cancel()
-    discardRequests()
+    source.discardExcept()
     messages.replaceChildren()
     rail?.select(active)
     schedule()
@@ -180,13 +109,13 @@ function mountStream(stream: HTMLElement) {
 
   function failure(i: number, retry: () => void) {
     if (signal.aborted || failed.has(i)) return
+    failed.add(i)
     const box = document.createElement("div")
-    failed.set(i, box)
     box.className = "month-failure"
     const button = document.createElement("button")
     const link = document.createElement("a")
     button.textContent = "重试"
-    link.href = path(i)
+    link.href = source.path(i)
     link.textContent = "直接打开"
     button.onclick = () => {
       box.remove()
@@ -198,27 +127,27 @@ function mountStream(stream: HTMLElement) {
   }
 
   function insert(group: HTMLElement, above: boolean) {
-    const old = first()
-    const y = top(old)
-    if (above) list.prepend(group)
-    else list.append(group)
-    mount(group)
-    refreshReadingFeatures(group)
-    if (above) {
-      window.scrollBy(0, top(old) - y)
-      pin(old)
+    function attach() {
+      if (above) list.prepend(group)
+      else list.append(group)
+      mount(group)
+      refreshReadingFeatures(group)
     }
+
+    if (above) viewport.preserve(first(), attach)
+    else attach()
   }
 
   async function extend(direction: number) {
     const above = direction < 0
     const edge = above ? first() : last()
     const i = index(edge) + direction
-    if (!months[i] || pending.has(i) || failed.has(i)) return
+    if (!months[i] || source.isPending(i) || failed.has(i)) return
     const version = generation
     try {
-      const group = await request(i)
+      const result = await source.request(i)
       if (signal.aborted || version !== generation || destination || cancelMove || edge !== (above ? first() : last())) return
+      const group = adoptMonth(result, document)
       insert(group, above)
       if (top(group) < innerHeight && bottom(group) > header) revealMonth(group, above ? -1 : 1)
       schedule()
@@ -230,39 +159,31 @@ function mountStream(stream: HTMLElement) {
   // Retain neighboring months for reversal. A short or collapsed month can share the viewport with several others.
   function trim() {
     if (mounted.size <= 3) return
-    const ref = [...mounted.keys()].find((node) => index(node) === active)!
-    const y = top(ref)
-    let removed = false
-    for (const group of [first(), last()]) {
-      if (Math.abs(index(group) - active) < 2) continue
-      if (bottom(group) > -innerHeight && top(group) < innerHeight * 2) continue
-      if (group.contains(document.activeElement)) ref.querySelector<HTMLElement>(".one-month")?.focus({ preventScroll: true })
-      remove(group)
-      removed = true
-    }
-    if (removed) {
+    const ref = mounted.get(active)!.group
+    const removed = [first(), last()].filter((group) => Math.abs(index(group) - active) >= 2 && (bottom(group) <= -innerHeight || top(group) >= innerHeight * 2))
+    if (!removed.length) return
+    viewport.preserve(ref, () => {
+      for (const group of removed) {
+        if (group.contains(document.activeElement)) ref.querySelector<HTMLElement>(".one-month")?.focus({ preventScroll: true })
+        remove(group)
+      }
       refreshReadingFeatures(null)
-      window.scrollBy(0, top(ref) - y)
-      pin(ref)
-      schedule()
-    }
+    })
+    schedule()
   }
 
   function sync() {
     frame = 0
     if (signal.aborted || cancelMove || destination) return
-    // A late image can move the next heading before its resize callback runs.
-    // Restore the reading anchor before deciding which month owns the viewport.
-    correctPosition()
-    if (reservedY > scrollY + 1) makeRoom(scrollY)
+    viewport.reconcile()
     let group = first()
     while (group.nextElementSibling instanceof HTMLElement && top(group.nextElementSibling) <= header + 27) group = group.nextElementSibling
     const i = index(group)
     if (i !== active) {
       active = i
-      pin(group)
+      viewport.pin(group)
       rail?.select(i)
-      save(path(i))
+      save(source.path(i))
     }
     trim()
     if (top(first()) > header - innerHeight * 0.75) void extend(-1)
@@ -285,7 +206,7 @@ function mountStream(stream: HTMLElement) {
     destination = { index: i, replace }
     // Step from the requested month even while its response is still pending.
     rail?.select(i)
-    discardRequests(i)
+    source.discardExcept(i)
     const loading = document.createElement("span")
     const timer = window.setTimeout(() => {
       if (version === generation && !signal.aborted) {
@@ -293,16 +214,16 @@ function mountStream(stream: HTMLElement) {
         messages.append(loading)
       }
     }, 200)
-    const existing = [...mounted.keys()].find((node) => index(node) === i)
+    const existing = mounted.get(i)
     try {
       // Let the current scroll continue until the next target can take over.
-      const group = existing ?? (await request(i))
+      const result = existing ? undefined : await source.request(i)
       if (signal.aborted || version !== generation) return
       const direction = i > active ? 1 : -1
       const distant = !existing && (i < index(first()) - 1 || i > index(last()) + 1)
-      const skipScroll = distant || (!!existing && Math.abs(top(group) - header) > innerHeight * 3)
+      const skipScroll = existing ? Math.abs(top(existing.group) - header) > innerHeight * 3 : distant
       if (skipScroll) {
-        const leaving = [...mounted.keys()].find((node) => index(node) === active)
+        const leaving = mounted.get(active)?.group
         if (leaving) {
           window.clearTimeout(timer)
           loading.remove()
@@ -313,24 +234,23 @@ function mountStream(stream: HTMLElement) {
         }
       }
       if (!replace) save()
-      if (distant) {
-        for (const node of mounted.keys()) remove(node)
-        list.append(group)
-        mount(group)
-        refreshReadingFeatures(group)
-      } else if (!existing) insert(group, i < index(first()))
-      mounted.get(group)!.open()
+      if (result) {
+        if (distant) for (const month of mounted.values()) remove(month.group)
+        insert(adoptMonth(result, document), !distant && i < index(first()))
+      }
+      const month = mounted.get(i)!
+      month.open()
+      const group = month.group
       active = i
-      const next = { ...history.state, notePlace: undefined, scrollY: 0 }
-      if (replace) history.replaceState(next, "", path(i))
-      else history.pushState(next, "", path(i))
+      selectMonth(source.path(i), replace)
       const target = scrollY + top(group) - header
       if (skipScroll || Math.abs(target - scrollY) > innerHeight * 3) {
         cancelMove?.()
         window.scrollTo(0, target)
         revealMonth(group, direction)
+        save()
       } else move(group, target)
-      pin(group)
+      viewport.pin(group)
     } catch {
       if (generation === version) {
         rail?.select(active)
@@ -355,20 +275,11 @@ function mountStream(stream: HTMLElement) {
     if ((event as { navigationType?: string }).navigationType !== "traverse") save()
   }
 
-  viewport.observe(mast)
+  headerSize.observe(mast)
   measure()
   for (const group of list.querySelectorAll<HTMLElement>(":scope > .note-month")) mount(group)
   rail?.select(active)
-  if (!location.hash) {
-    const entry = restore?.entry && initial.querySelector<HTMLElement>(`[data-entry-preview="${CSS.escape(restore.entry)}"]`)
-    const ref = entry || initial
-    if (restore || active !== 0) {
-      const y = scrollY + top(ref) - (restore?.top ?? header)
-      makeRoom(y)
-      window.scrollTo(0, y)
-      pin(ref)
-    }
-  }
+  if (!location.hash && (restore || active !== 0)) viewport.restore(initial, restore, header)
   window.addEventListener(
     "scroll",
     () => {
@@ -408,10 +319,9 @@ function mountStream(stream: HTMLElement) {
   return () => {
     controller.abort()
     exitMotion?.cancel()
-    discardRequests()
     clearTimeout(idle)
     cancelAnimationFrame(frame)
-    viewport.disconnect()
+    headerSize.disconnect()
     sizes.disconnect()
     document.documentElement.style.removeProperty("--notes-header")
     for (const month of mounted.values()) month.dispose()

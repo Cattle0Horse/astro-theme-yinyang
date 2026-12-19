@@ -1,8 +1,8 @@
 ---
-import NoteListing from "../../components/NoteListing.astro"
+import NoteTimeline from "../../components/notes/NoteTimeline.astro"
 import { noteCalendar, published } from "../../lib/content"
 
 const { months, groups } = noteCalendar(await published("notes"))
 ---
 
-<NoteListing title="Notes" entries={groups.get(months[0] ?? "") ?? []} months={months} />
+<NoteTimeline entries={groups.get(months[0] ?? "") ?? []} months={months} />

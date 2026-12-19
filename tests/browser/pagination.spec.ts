@@ -1,7 +1,16 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { waitForPageEntrance } from "./page-entrance"
 
 const tag = "/notes/tags/" + encodeURIComponent("分页示例") + "/"
+
+async function holdMonth(page: Page, month: string) {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  await page.route("**/notes/" + month + "/", async (route) => {
+    await promise
+    await route.continue()
+  })
+  return resolve
+}
 
 test("Notes tags still paginate independently of the month archive", async ({ page }) => {
   await page.goto(tag)
@@ -36,14 +45,7 @@ test("month links skip empty months and work without scripts", async ({ browser,
 })
 
 test("adding newer entries keeps the visible note anchored, including after returning from its detail", async ({ page }) => {
-  let release!: () => void
-  const delay = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route("**/notes/2026-10/", async (route) => {
-    await delay
-    await route.continue()
-  })
+  const release = await holdMonth(page, "2026-10")
   await page.goto("/notes/2026-08/")
   const august = page.locator('[data-month="2026-08"]')
   const first = august.locator(".note-entry").first()
@@ -211,15 +213,33 @@ test("scrolling both ways remounts reading features without retaining the entire
   expect(await page.evaluate(() => history.length)).toBe(length)
 })
 
+test("going forward to a settled month keeps brief choices in the neighboring month", async ({ page }) => {
+  await page.goto("/notes/2026-08/")
+  const mode = page.locator('[data-month="2026-08"] .month-view')
+  const july = page.locator('[data-month="2026-07"]')
+  await expect(july).toHaveCount(1)
+  await waitForPageEntrance(page)
+  // Locator clicks can scroll the sticky month heading to the viewport center,
+  // changing the active month before the first step.
+  const { x, y, width, height } = (await mode.boundingBox())!
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await expect(mode).toHaveAttribute("aria-pressed", "true")
+  await waitForPageEntrance(page)
+  await page.getByRole("link", { name: /更早的月份/u }).click()
+  await expect.poll(() => july.evaluate((group) => Math.abs(group.getBoundingClientRect().top))).toBeLessThan(2)
+  await expect(page.locator("html")).not.toHaveAttribute("data-reading-scroll")
+  await page.goBack()
+  await expect(page).toHaveURL(/\/notes\/2026-08\/$/u)
+  await expect(mode).toHaveAttribute("aria-pressed", "true")
+  await waitForPageEntrance(page)
+  await page.goForward()
+  await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+  await expect(july.locator(".one-month")).toBeInViewport()
+  await expect(mode).toHaveAttribute("aria-pressed", "true")
+})
+
 test("repeated month steps supersede a pending request and keep the last destination", async ({ page }) => {
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route("**/notes/2026-08/", async (route) => {
-    await gate
-    await route.continue()
-  })
+  const release = await holdMonth(page, "2026-08")
   await page.goto("/notes/2026-10/")
   const older = page.getByRole("link", { name: /更早的月份/u })
   try {
@@ -236,14 +256,7 @@ test("repeated month steps supersede a pending request and keep the last destina
 })
 
 test("reversing a pending month step goes to the month heading even from mid-month", async ({ page }) => {
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route("**/notes/2026-08/", async (route) => {
-    await gate
-    await route.continue()
-  })
+  const release = await holdMonth(page, "2026-08")
   await page.goto("/notes/2026-10/")
   const october = page.locator('[data-month="2026-10"]')
   await expect(page.locator('[data-month="2026-11"]')).toHaveCount(1)
@@ -283,14 +296,7 @@ for (const input of ["pointer", "keyboard"]) {
 }
 
 test("a slower next month keeps the preceding scroll moving and shares its history entry", async ({ page }) => {
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route("**/notes/2026-07/", async (route) => {
-    await gate
-    await route.continue()
-  })
+  const release = await holdMonth(page, "2026-07")
   await page.goto("/notes/2026-10/")
   const august = page.locator('[data-month="2026-08"]')
   await expect(august).toHaveCount(1)

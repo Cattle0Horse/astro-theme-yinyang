@@ -1,5 +1,5 @@
 ---
-import NoteListing from "../../../../components/NoteListing.astro"
+import NoteTagPage from "../../../../components/notes/NoteTagPage.astro"
 import { published, tagsFor, tagsPath } from "../../../../lib/content"
 import { site } from "../../../../site.config"
 
@@ -11,4 +11,4 @@ const { label, entries } = Astro.props
 const root = tagsPath("notes", Astro.params.tag)
 ---
 
-<NoteListing title={"#" + label} tagged entries={entries.slice(0, site.postsPerPage)} root={root} total={Math.ceil(entries.length / site.postsPerPage)} />
+<NoteTagPage label={label} entries={entries.slice(0, site.postsPerPage)} root={root} total={Math.ceil(entries.length / site.postsPerPage)} />

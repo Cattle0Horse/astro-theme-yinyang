@@ -18,7 +18,7 @@
 - **保持共同的左边界。** 页头、`Notes`、年月和日期数字对齐。宽屏的月份箭头向左让出文字起点，窄屏则放到年月后。月签借用类似文章目录的侧边空间，进入 Notes 时页头和主栏不横移。
 - **给正文留宽度。** 时间和标签优先同行，来源在空间不足时换行。只有实际存在的单条切换按钮才占用右侧空间。吸附位置考虑窄屏页头的实际高度，整月收起后取消该月吸附，避免挡住下个月。
 
-实现见 [NoteTimeline.astro](../src/components/notes/NoteTimeline.astro) 和 [notes.css](../src/components/notes/notes.css)。
+月份页和标签页各自决定分组和导航，共用 [NoteEntry.astro](../src/components/notes/NoteEntry.astro) 渲染每条短记。只有[月份时间线](../src/components/notes/NoteTimeline.astro)需要[月签与速览样式](../src/components/notes/notes.css)。
 
 ## 速览与整月折叠
 
@@ -57,7 +57,7 @@
 - 临时展开不改变已保存的选择和月份三态。点击可以固定展开，按 Esc 可结束临时预览。如果焦点还在临时展开的正文内，收回前把焦点交还按钮。
 - 支持精细悬停的设备，在月份完全展开时淡出默认控件，悬停或键盘聚焦再显示。收起、混合等需要提示的状态保留可见线索。触屏直接给出可操作的入口，常用点击区域按主题的 40 px 规格处理。
 
-实现见 [note-views.ts](../src/components/notes/note-views.ts) 和 [view-icons.ts](../src/components/notes/view-icons.ts)。
+实现见 [note-preview.ts](../src/components/notes/note-preview.ts)、[note-views.ts](../src/components/notes/note-views.ts) 和 [view-icons.ts](../src/components/notes/view-icons.ts)。
 
 ## 月签与触屏操作
 
@@ -129,9 +129,10 @@
 
 - **在上方插入或移除月份。** 记录原内容的位置，更新后按差值补偿滚动。图片晚到使布局再次变化时，重新校正锚点再判断当前月，避免月签来回跳。
 - **收起长文或最后一个月。** 页面突然变短，浏览器可能先把滚动位置拉回允许的最大值。收起前给列表预留足够高度，保持操作处的位置，向上读时再释放。入场动画的临时位移不写入历史。
+- **主动滚动到达月首。** 缓动最后两帧可能落在同一像素，浏览器未必再触发 `scrollend`。在滚动正常到达的回调中保存当前月份和速览选择，避免后退再前进时丢失邻月状态。被中断的跳转不执行这次保存。
 - **跨月返回。** 例如地址仍是 10 月，屏幕下方已露出 8 月，读者从那里打开一条短记。仅恢复 10 月的静态页，返回过渡就找不到 8 月的原文。记录露出的下一月，返回时核对月份顺序，在换页原有的 150 ms 等待上限内尝试补齐。来不及时先返回列表，交给正常续载流程。
 
-实现见 [reading-scroll.ts](../src/lib/reading-scroll.ts)、[note-place.ts](../src/components/notes/note-place.ts) 和 [note-stream.ts](../src/components/notes/note-stream.ts)。
+实现见 [reading-scroll.ts](../src/lib/reading-scroll.ts)、[note-viewport.ts](../src/components/notes/note-viewport.ts) 和 [note-place.ts](../src/components/notes/note-place.ts)。
 
 ## 按月加载与请求管理
 
@@ -148,7 +149,7 @@
 
 **同时保留的月份数可以超过三个。** 连续几个很短或已折叠的月份可能同屏出现。强行限制三个会把读者眼前的内容移走。反过来，正文很长时也无需让整份归档常驻。
 
-滚动更新合并到动画帧，查找可见条目时先二分定位起点。整月切换会更新当月各条状态，只有可见部分需要计算过渡。单月依然输出并挂载全文，极端大月的 HTML 体积和首次排版成本仍需单独评估。
+滚动更新合并到动画帧，查找可见条目时先二分定位起点。整月切换先一起读取可见条目的起始位置，再批量更新当月状态，最后统一测量终点并播放过渡。逐条写入再测量会反复触发页面排版。单月依然输出并挂载全文，极端大月的 HTML 体积和首次排版成本仍需单独评估。
 
 ### 连续点击、慢请求与失败
 
@@ -186,7 +187,7 @@ sequenceDiagram
 - **换目标时取消请求，还要检查返回结果。** 取消可以节省传输，新旧跳转的序号决定谁还能更新页面。自动续载还要确认原来的边界仍在。跳到 7 月后允许重新预载相邻的 8 月，预载完成不会把当前月改回 8 月。
 - **保留可读内容。** 主动跳月等待超过 200 ms 才显示「正在载入」，避免快请求一闪而过。失败时保留当前正文，月签回到实际月份，提供「重试」和「直接打开」。自动续载失败后暂停该月的重复尝试，避免每帧重发。
 
-实现见 [content.ts](../src/lib/content.ts)、[month-source.ts](../src/components/notes/month-source.ts)、[note-stream.ts](../src/components/notes/note-stream.ts) 和 [reading-features.ts](../src/lib/reading-features.ts)。
+实现见 [content.ts](../src/lib/content.ts)、[month-source.ts](../src/components/notes/month-source.ts)、[note-stream.ts](../src/components/notes/note-stream.ts) 和 [reading-resources.ts](../src/lib/reading-resources.ts)。
 
 ## 回归场景
 

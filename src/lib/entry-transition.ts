@@ -2,23 +2,10 @@ import { supportsViewTransitions, type TransitionBeforePreparationEvent } from "
 import { cancelSharedEntryMotion, entryTagLink, interruptEntryEntrance, prepareEntryMotion } from "./entry-motion"
 import { clearHeadingFeedback } from "./heading-feedback"
 import { closeHeaderMenu, openHeaderMenu } from "../components/header-menu"
-import { prepareCopyIcon } from "./copy-state"
+import { prepareReading, preloadReadingActions } from "./reading-resources"
 import "./image-zoom-trigger"
 import { returnToPageStart } from "./reading-history"
 import { prepareNoteReturn } from "../components/notes/note-place"
-
-export function prepareReading(page: ParentNode) {
-  if (!page.querySelector(".reading")) return
-  const modules = []
-  if (page.querySelector("[data-reading-actions]")) modules.push(import("../components/reading-actions"))
-  if (page.querySelector('[data-reading-action="copy"]')) modules.push(prepareCopyIcon())
-  if (page.querySelector("[data-article-toc]")) modules.push(import("../components/article-toc"))
-  if (page.querySelector("[data-reading-scroll-controls]")) modules.push(import("../components/reading-scroll-controls"))
-  if (page.querySelector(".reading .katex")) modules.push(import("./math-selection"))
-  if (page.querySelector("[data-footnote-ref]")) modules.push(import("./footnote-feedback"))
-  if (page.querySelector("a[data-image-zoom]")) modules.push(import("./image-zoom"))
-  return Promise.allSettled(modules)
-}
 
 void prepareReading(document)
 
@@ -80,7 +67,7 @@ document.addEventListener("astro:before-preparation", (event) => {
     try {
       const link = preparation.sourceElement
       if (link instanceof Element && link.closest("[data-entry-preview]")?.getAttribute("data-entry-preview") === to.pathname) {
-        void Promise.allSettled([prepareCopyIcon(), import("../components/reading-actions")])
+        void preloadReadingActions()
       }
       await load()
       if (signal.aborted || preparation.defaultPrevented) return

@@ -1,5 +1,5 @@
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from "astro:transitions/client"
-import { savedNotePlace } from "../components/notes/note-place"
+import { matchNoteText } from "../components/notes/note-preview"
 
 const root = document.documentElement
 const sharedPart = "[data-entry-part], [data-entry-tag-heading], [data-entry-lead]"
@@ -95,24 +95,7 @@ interface SharedPart {
   name: string
   from: HTMLElement
   to: HTMLElement
-}
-
-// During a collapse the full layout stays mounted until the last frame.
-function showingBrief(preview: Element) {
-  return !!preview.querySelector(':scope > .entry-toggle[aria-expanded="false"]')
-}
-
-// The full note can start with a heading while its brief preview shows a paragraph.
-function noteText(preview: HTMLElement, detail: HTMLElement, title: HTMLElement, returning: boolean) {
-  const month = preview.closest(".note-stream")?.querySelector<HTMLElement>(".note-month")?.dataset.month
-  const brief = returning ? savedNotePlace(month)?.brief.includes(preview.dataset.entryPreview!) : showingBrief(preview)
-  const selector = brief ? "p" : ":scope > :is(p, h1, h2, h3, h4, h5, h6), :scope > blockquote > p"
-  const lead = preview.querySelector(".reading")?.querySelector<HTMLElement>(selector)
-  const text = lead?.textContent?.trim()
-  if (!lead || !text || lead.closest("[data-footnotes], [hidden]:not(.reading)") || lead.querySelector("img, video, iframe, svg, .katex")) return
-  if (title.textContent?.trim() === text) return { name: "entry-title", preview: lead, detail: title }
-  const match = detail.querySelector(".reading")?.querySelector<HTMLElement>(selector)
-  if (match?.textContent?.trim() === text) return { name: "entry-text", preview: lead, detail: match }
+  resolveTarget?: () => HTMLElement
 }
 
 function entryParts(outgoing: Document, incoming: Document): SharedPart[] {
@@ -134,21 +117,16 @@ function entryParts(outgoing: Document, incoming: Document): SharedPart[] {
   const title = detail.querySelector<HTMLElement>('[data-entry-part="title"]')
   if (label && title) pair("entry-title", label, title)
   else if (title && preview.matches(".note-entry")) {
-    const text = noteText(preview, detail, title, !!oldDetail)
-    if (text) pair(text.name, text.preview, text.detail)
+    const text = matchNoteText(preview, detail, title, !!oldDetail)
+    if (text) {
+      if (oldDetail) parts.push({ name: text.name, from: text.detail, to: preview, resolveTarget: text.visible })
+      else parts.push({ name: text.name, from: text.visible(), to: text.detail })
+    }
   }
   const time = preview.querySelector<HTMLElement>('[data-entry-part="time"]')
   const date = detail.querySelector<HTMLElement>('[data-entry-part="time"]')
   if (time && date) pair("entry-time", time, date)
   return parts
-}
-
-// Excerpts are created when the month mounts, after Astro swaps in the static HTML.
-function visiblePart(element: HTMLElement) {
-  if (element.matches(sharedPart)) return element
-  const preview = element.closest(".note-entry")
-  if (!preview || !showingBrief(preview)) return element
-  return preview.querySelector<HTMLElement>(":scope > .brief-excerpt") ?? preview.querySelector<HTMLElement>(":scope > .reading") ?? element
 }
 
 function share(element: HTMLElement, name: string) {
@@ -179,11 +157,11 @@ function prepareEntryTransition({ newDocument, signal }: TransitionBeforePrepara
   const candidates = entryParts(document, newDocument)
   const tagHeading = sourceTag && newDocument.querySelector<HTMLElement>("[data-entry-tag-heading]")
   if (sourceTag && tagHeading) candidates.push({ name: "entry-tag", from: sourceTag, to: tagHeading })
-  const parts = candidates.flatMap(({ name, from: source, to }) => {
-    const from = visiblePart(source)
+  const parts = candidates.flatMap((candidate) => {
+    const { name, from } = candidate
     const motion = tagHeading && name !== "entry-tag" ? sampleEntryMotion(name) : undefined
     const before = visibleBounds(from)
-    return before ? [{ from, to, before, name, motion }] : []
+    return before ? [{ ...candidate, before, motion }] : []
   })
   cancelSharedEntryMotion()
   if (!parts.length) return
@@ -213,7 +191,7 @@ function prepareEntryTransition({ newDocument, signal }: TransitionBeforePrepara
         () => {
           let distance = 0
           for (const part of parts) {
-            part.to = visiblePart(part.to)
+            if (part.resolveTarget) part.to = part.resolveTarget()
             const { to, before, name, motion } = part
             const after = visibleBounds(to)
             if (!after) continue

@@ -9,7 +9,7 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
   const links = [...rail.querySelectorAll<HTMLAnchorElement>("a[data-step]")]
   const max = months.length - 1
   const percent = (value: number) => (100 * value) / max + "%"
-  let active = -1
+  let selected = -1
   let press: { id: number; y: number; dragging: boolean } | undefined
   let hoverTimer = 0
   let cancelled = false
@@ -57,9 +57,9 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
   }
 
   function select(index: number) {
-    if (index === active) return
-    const initial = active === -1
-    active = index
+    if (index === selected) return
+    const initial = selected === -1
+    selected = index
     if (!press) {
       slider.value = String(index)
       paint(index)
@@ -83,14 +83,14 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
 
   function finish(cancel = false) {
     if (!press) return
-    const i = cancel ? active : Math.round(slider.valueAsNumber)
+    const i = cancel ? selected : Math.round(slider.valueAsNumber)
     press = undefined
     delete rail.dataset.drag
     hideHint()
     slider.step = "1"
     slider.value = String(i)
     paint(i)
-    if (i !== active) jump(i)
+    if (i !== selected) jump(i)
   }
 
   for (const link of links) {
@@ -99,7 +99,7 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
       (e) => {
         if (!link.hasAttribute("href") || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
         e.preventDefault()
-        jump(active + Number(link.dataset.step))
+        jump(selected + Number(link.dataset.step))
       },
       { signal }
     )
@@ -120,7 +120,7 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
     "input",
     () => {
       if (cancelled) {
-        slider.value = String(active)
+        slider.value = String(selected)
         return
       }
       if (!press || press.dragging) paint(slider.valueAsNumber)
@@ -130,7 +130,7 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
   slider.addEventListener(
     "change",
     () => {
-      if (!press && !cancelled && slider.valueAsNumber !== active) jump(slider.valueAsNumber)
+      if (!press && !cancelled && slider.valueAsNumber !== selected) jump(slider.valueAsNumber)
     },
     { signal }
   )
