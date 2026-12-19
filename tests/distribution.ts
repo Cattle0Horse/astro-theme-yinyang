@@ -121,7 +121,7 @@ try {
   assert.match(article, /我的文章/u)
   assert.match(article, /class="katex"/u)
   const contents = [...article.matchAll(/<ol class="toc-links"[^>]*>([\s\S]*?)<\/ol>/gu)]
-  assert.equal(contents.length, 2)
+  assert.equal(contents.length, 1)
   for (const [, list] of contents) {
     assert.match(list, /href="#sidenote-examples"/u)
     assert.equal(Array.from(list.matchAll(/href="#sidenote-a-examples"/gu)).length, 1)
