@@ -1,19 +1,44 @@
-function mountToc(toc: HTMLElement, article: HTMLElement) {
-  const controller = new AbortController()
-  const { signal } = controller
-  let frame = 0
-  const wide = matchMedia("(min-width: 84rem)")
-  const sidebar = toc.closest(".article")?.querySelector<HTMLElement>(".toc-desktop")
-  const scroller = sidebar?.querySelector<HTMLElement>("[data-toc-scroll]") ?? null
-  const links = [...(scroller?.querySelectorAll<HTMLAnchorElement>("a[href^='#']") ?? [])]
-  const indicator = scroller?.querySelector<HTMLElement>(".toc-indicator")
-  let revealedHeading = ""
-  let pointerOverList = false
-  let activeIndex = -1
-  let firstVisible = -1
-  let lastVisible = -1
-  let indicatorTransform = ""
-  const headingsByPosition = links.flatMap((link) => {
+const WIDE_TOC_QUERY = "(min-width: 84rem)"
+// Matches the reading anchor offset below the top edge of the viewport.
+const READING_LINE_PX = 66
+// Sub-pixel scroll rounding tolerance when checking if the viewport reached the bottom.
+const BOTTOM_TOLERANCE_PX = 2
+const REVEAL_PADDING_PX = 8
+
+interface TocHeading {
+  element: HTMLElement
+  link: HTMLAnchorElement
+  item: HTMLElement
+}
+
+interface VisibleRange {
+  first: number
+  last: number
+}
+
+interface IndicatorLayout {
+  transform: string
+  revealAt: number | undefined
+}
+
+interface ItemOffsets {
+  tops: number[]
+  bottoms: number[]
+  scrollerHeight: number
+}
+
+interface TocMetrics {
+  headingTops: number[]
+  maxScroll: number
+  viewportHeight: number
+  items: ItemOffsets | undefined
+}
+
+function collectHeadings(scroller: HTMLElement, article: HTMLElement): TocHeading[] {
+  const links = [...scroller.querySelectorAll<HTMLAnchorElement>("a[href^='#']")]
+  return links.flatMap((link) => {
+    const item = link.parentElement
+    if (!item) return []
     let id: string
     try {
       id = decodeURIComponent(link.hash.slice(1))
@@ -21,100 +46,181 @@ function mountToc(toc: HTMLElement, article: HTMLElement) {
       return []
     }
     const element = document.getElementById(id)
-    return element && article.contains(element) ? [{ element, slug: link.hash, link }] : []
+    return element && article.contains(element) ? [{ element, link, item }] : []
   })
-  const refreshHeading = () => {
+}
+
+function measureMetrics(scroller: HTMLElement, headings: TocHeading[], measureItems: boolean): TocMetrics {
+  const root = document.documentElement
+  const viewportHeight = root.clientHeight
+  const maxScroll = Math.max(0, root.scrollHeight - viewportHeight)
+  const baseScrollY = scrollY
+  const headingTops = headings.map(({ element }) => element.getBoundingClientRect().top + baseScrollY)
+
+  let items: ItemOffsets | undefined
+  if (measureItems) {
+    const bounds = scroller.getBoundingClientRect()
+    const baseScrollTop = scroller.scrollTop
+    const tops: number[] = []
+    const bottoms: number[] = []
+    for (const { item } of headings) {
+      const rect = item.getBoundingClientRect()
+      tops.push(rect.top - bounds.top + baseScrollTop)
+      bottoms.push(rect.bottom - bounds.top + baseScrollTop)
+    }
+    items = { tops, bottoms, scrollerHeight: bounds.height }
+  }
+
+  return { headingTops, maxScroll, viewportHeight, items }
+}
+
+function findHeadingBoundary(headingTops: number[], docEdge: number, includeEdge: boolean): number {
+  let low = 0
+  let high = headingTops.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    const top = headingTops[middle]
+    if (top < docEdge || (includeEdge && top === docEdge)) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+
+function resolveActiveIndex(metrics: TocMetrics, currentScrollY: number): number {
+  const { headingTops, maxScroll, viewportHeight } = metrics
+  if (currentScrollY >= maxScroll - BOTTOM_TOLERANCE_PX) return headingTops.length - 1
+  // Within the final viewport of scroll distance, advance the activation line toward the
+  // bottom edge so short trailing sections each highlight before reaching the page bottom.
+  const activeEdge = Math.max(READING_LINE_PX, viewportHeight - (maxScroll - currentScrollY))
+  return Math.max(0, findHeadingBoundary(headingTops, currentScrollY + activeEdge, true) - 1)
+}
+
+function resolveVisibleRange(metrics: TocMetrics, currentScrollY: number, activeIndex: number, isWide: boolean): VisibleRange {
+  if (!isWide) return { first: -1, last: -1 }
+  // Clamp to include activeIndex so the side indicator always covers the current link.
+  const first = Math.min(activeIndex, Math.max(0, findHeadingBoundary(metrics.headingTops, currentScrollY, true) - 1))
+  const last = Math.max(activeIndex, findHeadingBoundary(metrics.headingTops, currentScrollY + metrics.viewportHeight, false) - 1)
+  return { first, last }
+}
+
+function computeIndicator(scroller: HTMLElement, items: ItemOffsets | undefined, visible: VisibleRange, activeIndex: number, shouldReveal: boolean): IndicatorLayout | undefined {
+  if (!items || visible.first < 0 || visible.last < visible.first) return undefined
+  const top = items.tops[visible.first]
+  const bottom = items.bottoms[visible.last]
+  const transform = `translateY(${top}px) scaleY(${bottom - top})`
+  let revealAt: number | undefined
+  if (shouldReveal) {
+    const scrollTop = scroller.scrollTop
+    const itemTop = items.tops[activeIndex]
+    const itemBottom = items.bottoms[activeIndex]
+    if (itemTop < scrollTop || itemBottom > scrollTop + items.scrollerHeight) revealAt = itemTop - REVEAL_PADDING_PX
+  }
+  return { transform, revealAt }
+}
+
+function mountToc(toc: HTMLElement, article: HTMLElement) {
+  const scroller = toc.querySelector<HTMLElement>("[data-toc-scroll]")
+  if (!scroller) return undefined
+  const headings = collectHeadings(scroller, article)
+  if (!headings.length) return undefined
+
+  const indicator = scroller.querySelector<HTMLElement>(".toc-indicator")
+  const wide = matchMedia(WIDE_TOC_QUERY)
+  const controller = new AbortController()
+  const { signal } = controller
+
+  let frame = 0
+  let pointerOverList = false
+  let activeIndex = -1
+  let revealedIndex = -1
+  let visible: VisibleRange = { first: -1, last: -1 }
+  let indicatorTransform = ""
+  let metrics: TocMetrics | undefined
+  let metricsDirty = true
+
+  const refresh = () => {
     frame = 0
-    if (!headingsByPosition.length) return
 
-    function boundary(edge: number, includeEdge: boolean) {
-      let low = 0
-      let high = headingsByPosition.length
-      while (low < high) {
-        const middle = (low + high) >>> 1
-        const top = headingsByPosition[middle].element.getBoundingClientRect().top
-        if (top < edge || (includeEdge && top === edge)) low = middle + 1
-        else high = middle
-      }
-      return low
+    // Measure layout only when invalidated; scroll frames run pure arithmetic over cached offsets.
+    const measureItems = Boolean(indicator) && wide.matches
+    if (metricsDirty || !metrics || (measureItems && !metrics.items)) {
+      metrics = measureMetrics(scroller, headings, measureItems)
+      metricsDirty = false
     }
 
-    const root = document.documentElement
-    const readingY = scrollY
-    const atBottom = readingY + root.clientHeight >= root.scrollHeight - 2
-    const index = atBottom ? headingsByPosition.length - 1 : Math.max(0, boundary(66, true) - 1)
-    const active = headingsByPosition[index].slug
-    const last = wide.matches ? boundary(innerHeight, false) - 1 : -1
-    const first = last >= 0 ? Math.max(0, boundary(0, true) - 1) : -1
-    const start = headingsByPosition[first]?.link.parentElement
-    const end = headingsByPosition[last]?.link.parentElement
-    let transform = ""
-    let revealAt: number | undefined
-    if (indicator && scroller && start && end) {
-      const bounds = scroller.getBoundingClientRect()
-      const top = start.getBoundingClientRect().top
-      const bottom = end.getBoundingClientRect().bottom
-      const scrollTop = scroller.scrollTop
-      transform = `translateY(${top - bounds.top + scrollTop}px) scaleY(${bottom - top})`
-      if (revealedHeading !== active && !pointerOverList) {
-        const item = headingsByPosition[index].link.parentElement?.getBoundingClientRect()
-        if (item && (item.top < bounds.top || item.bottom > bounds.bottom)) revealAt = scrollTop + item.top - bounds.top - 8
-        revealedHeading = active
-      }
-    }
-    if (index !== activeIndex) {
-      headingsByPosition[activeIndex]?.link.removeAttribute("aria-current")
-      headingsByPosition[index].link.setAttribute("aria-current", "location")
+    const currentScrollY = scrollY
+    const nextActive = resolveActiveIndex(metrics, currentScrollY)
+    const nextVisible = resolveVisibleRange(metrics, currentScrollY, nextActive, wide.matches)
+    const shouldReveal = revealedIndex !== nextActive && !pointerOverList
+    const layout = indicator ? computeIndicator(scroller, metrics.items, nextVisible, nextActive, shouldReveal) : undefined
+    if (layout && shouldReveal) revealedIndex = nextActive
 
-      activeIndex = index
+    // Write phase: apply only the diffs from the previous frame.
+    if (nextActive !== activeIndex) {
+      headings[activeIndex]?.link.removeAttribute("aria-current")
+      headings[nextActive].link.setAttribute("aria-current", "location")
+      activeIndex = nextActive
     }
-    if (first !== firstVisible || last !== lastVisible) {
-      for (let i = Math.max(0, firstVisible); i <= lastVisible; i++) {
-        if (i < first || i > last) headingsByPosition[i].link.removeAttribute("data-toc-visible")
+    if (nextVisible.first !== visible.first || nextVisible.last !== visible.last) {
+      for (let i = Math.max(0, visible.first); i <= visible.last; i++) {
+        if (i < nextVisible.first || i > nextVisible.last) headings[i].link.removeAttribute("data-toc-visible")
       }
-      for (let i = Math.max(0, first); i <= last; i++) {
-        if (i < firstVisible || i > lastVisible) headingsByPosition[i].link.setAttribute("data-toc-visible", "")
+      for (let i = Math.max(0, nextVisible.first); i <= nextVisible.last; i++) {
+        if (i < visible.first || i > visible.last) headings[i].link.setAttribute("data-toc-visible", "")
       }
-      firstVisible = first
-      lastVisible = last
+      visible = nextVisible
     }
+    const transform = layout?.transform ?? ""
     indicator?.toggleAttribute("data-toc-active", Boolean(transform))
     if (indicator && indicatorTransform !== transform) {
       indicator.style.transform = transform
       indicatorTransform = transform
     }
-    if (scroller && revealAt !== undefined) scroller.scrollTop = revealAt
+    if (layout?.revealAt !== undefined) scroller.scrollTop = layout.revealAt
   }
+
   const schedule = () => {
-    if (!frame) frame = requestAnimationFrame(refreshHeading)
+    if (!frame) frame = requestAnimationFrame(refresh)
   }
-  const onWide = () => {
+
+  const invalidate = () => {
+    metricsDirty = true
     schedule()
   }
-  if (headingsByPosition.length) {
-    scroller?.addEventListener(
-      "pointerenter",
-      (event) => {
-        pointerOverList = event.pointerType !== "touch"
-      },
-      { signal }
-    )
-    scroller?.addEventListener(
-      "pointerleave",
-      () => {
-        pointerOverList = false
-        schedule()
-      },
-      { signal }
-    )
-    wide.addEventListener("change", onWide, { signal })
-    refreshHeading()
-    window.addEventListener("scroll", schedule, { passive: true, signal })
-    window.addEventListener("resize", schedule, { signal })
-    document.addEventListener("yinyang:reading-scroll-end", schedule, { signal })
-  }
+
+  scroller.addEventListener(
+    "pointerenter",
+    (event) => {
+      pointerOverList = event.pointerType !== "touch"
+    },
+    { signal }
+  )
+  scroller.addEventListener(
+    "pointerleave",
+    () => {
+      pointerOverList = false
+      schedule()
+    },
+    { signal }
+  )
+  wide.addEventListener("change", invalidate, { signal })
+  refresh()
+
+  // Invalidate cached offsets when layout changes (e.g. font size, web fonts, code fold, images).
+  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(invalidate) : undefined
+  observer?.observe(article)
+  observer?.observe(scroller)
+
+  window.addEventListener("scroll", schedule, { passive: true, signal })
+  window.addEventListener("resize", invalidate, { signal })
+  document.addEventListener("yinyang:reading-scroll-end", invalidate, { signal })
+  void document.fonts?.ready.then(() => {
+    if (!signal.aborted) invalidate()
+  })
+
   return () => {
     controller.abort()
+    observer?.disconnect()
     indicator?.removeAttribute("data-toc-active")
     if (frame) cancelAnimationFrame(frame)
   }
@@ -122,17 +228,20 @@ function mountToc(toc: HTMLElement, article: HTMLElement) {
 
 let cleanupToc: (() => void) | undefined
 
+function unmountToc() {
+  cleanupToc?.()
+  cleanupToc = undefined
+}
+
 function initializeToc() {
+  unmountToc()
   const toc = document.querySelector<HTMLElement>("[data-article-toc]")
   const scope = toc?.dataset.articleToc
   const article = scope && document.getElementById(scope)
   if (toc && article) cleanupToc = mountToc(toc, article)
 }
 
-document.addEventListener("astro:before-swap", () => {
-  cleanupToc?.()
-  cleanupToc = undefined
-})
+document.addEventListener("astro:before-swap", unmountToc)
 document.addEventListener("astro:after-swap", initializeToc)
 initializeToc()
 

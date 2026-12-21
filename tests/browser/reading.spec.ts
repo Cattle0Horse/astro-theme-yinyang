@@ -1214,6 +1214,74 @@ test("rapid TOC changes keep their fragments and restore the last settled readin
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(settled)
 })
 
+test("desktop TOC highlights short trailing sections that cannot reach the top reading line", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await page.goto("/posts/math-demo/")
+  const toc = page.getByRole("navigation", { name: "文章目录" })
+  const links = toc.getByRole("link")
+  const count = await links.count()
+  expect(count).toBeGreaterThanOrEqual(3)
+
+  const seen = await page.evaluate(async () => {
+    const navLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-article-toc] a[href^="#"]')]
+    const headings = navLinks.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1)))!)
+    const lastTwo = headings.slice(-2)
+    // Collapse the content after each of the last two headings so neither can reach 66px.
+    for (const heading of lastTwo) {
+      let node = heading.nextElementSibling
+      while (node && node !== lastTwo[1]) {
+        if (node instanceof HTMLElement) node.style.display = "none"
+        node = node.nextElementSibling
+      }
+    }
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - document.documentElement.clientHeight)
+    const unreachable = lastTwo.every((heading) => heading.getBoundingClientRect().top + scrollY - maxScroll > 66)
+    const visited: string[] = []
+    for (let y = Math.max(0, maxScroll - 800); y <= maxScroll; y += 20) {
+      window.scrollTo({ top: y, behavior: "instant" })
+      await new Promise(requestAnimationFrame)
+      const active = document.querySelector<HTMLAnchorElement>('[data-article-toc] a[aria-current="location"]')?.hash
+      if (active && visited.at(-1) !== active) visited.push(active)
+    }
+    return {
+      unreachable,
+      visited,
+      expectedPenultimate: navLinks.at(-2)!.hash,
+      expectedLast: navLinks.at(-1)!.hash
+    }
+  })
+
+  expect(seen.unreachable).toBe(true)
+  expect(seen.visited).toContain(seen.expectedPenultimate)
+  expect(seen.visited.at(-1)).toBe(seen.expectedLast)
+  expect(seen.visited.indexOf(seen.expectedPenultimate)).toBeLessThan(seen.visited.indexOf(seen.expectedLast))
+})
+
+test("desktop TOC indicator matches the highlighted links after font size changes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await page.goto("/posts/math-demo/")
+  await page.getByRole("button", { name: "调整字号" }).click()
+  const slider = page.getByRole("slider", { name: "全站字号" })
+
+  for (const key of ["End", "Home"] as const) {
+    await slider.press(key)
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const scroller = document.querySelector("[data-toc-scroll]")
+          const indicator = scroller?.querySelector(".toc-indicator")
+          const visible = [...(scroller?.querySelectorAll('a[data-toc-visible], a[aria-current="location"]') ?? [])]
+          if (!indicator || !visible.length) return false
+          const ind = indicator.getBoundingClientRect()
+          const first = visible[0].parentElement!.getBoundingClientRect()
+          const last = visible.at(-1)!.parentElement!.getBoundingClientRect()
+          return Math.abs(ind.top - first.top) <= 0.5 && Math.abs(ind.height - (last.bottom - first.top)) <= 0.5
+        })
+      )
+      .toBe(true)
+  }
+})
+
 test("forward restores the reading position when back interrupts a chapter jump", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 850 })
   await page.goto("/posts/math-demo/")
