@@ -16,16 +16,20 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
     <nav class="toc-desktop" aria-label="文章目录" data-article-toc={scope}>
       <h2 class="toc-heading">文章目录</h2>
       <div class="scroll-fade scroll-fade--block">
-        <ol class="toc-links" data-toc-scroll>
-          {links.map(({ depth, href, text }) => (
-            <li data-depth={depth}>
-              <a href={href} lang={lang} data-astro-reload>
-                {text}
-              </a>
-            </li>
-          ))}
-          <li class="toc-indicator" aria-hidden="true"></li>
-        </ol>
+        <div class="toc-scroll" data-toc-scroll>
+          <div class="toc-track">
+            <ol class="toc-links">
+              {links.map(({ depth, href, text }) => (
+                <li data-depth={depth}>
+                  <a href={href} lang={lang} data-astro-reload>
+                    {text}
+                  </a>
+                </li>
+              ))}
+            </ol>
+            <span class="toc-indicator" aria-hidden="true"></span>
+          </div>
+        </div>
       </div>
     </nav>
   </>

@@ -16,7 +16,6 @@
   --toc-link-inset: 8px;
   list-style: none;
   padding-inline-start: 10px;
-  position: relative;
 }
 .toc-links [data-depth="3"] {
   --toc-level: 1;
@@ -53,6 +52,10 @@
 }
 .toc-desktop .toc-links > li[data-depth] {
   position: relative;
+}
+.toc-desktop .toc-track {
+  position: relative;
+  overflow: clip;
 }
 .toc-desktop .toc-indicator {
   position: absolute;
@@ -92,7 +95,7 @@
     width: min(240px, calc((100% - var(--column)) / 2 - 48px));
     margin: 0;
   }
-  .toc-desktop .toc-links {
+  .toc-desktop .toc-scroll {
     min-height: 0;
     overflow: auto;
   }

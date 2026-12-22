@@ -26,7 +26,6 @@ function mountScrollFades(main: HTMLElement) {
     const fade = scroller.parentElement!
     const vertical = fade.classList.contains("scroll-fade--block")
     const table = scroller.hasAttribute("data-table")
-    const lastTocItem = scroller.hasAttribute("data-toc-scroll") ? [...scroller.querySelectorAll<HTMLElement>(":scope > li[data-depth]")].at(-1) : undefined
     let distance = 0
     let rtl = false
 
@@ -40,8 +39,7 @@ function mountScrollFades(main: HTMLElement) {
 
     function measure() {
       const size = vertical ? scroller.clientHeight : scroller.clientWidth
-      const contentSize = !vertical ? scroller.scrollWidth : lastTocItem ? lastTocItem.offsetTop + lastTocItem.offsetHeight : scroller.scrollHeight
-      distance = Math.max(0, contentSize - size)
+      distance = Math.max(0, (vertical ? scroller.scrollHeight : scroller.scrollWidth) - size)
       rtl = !vertical && scroller.matches(":dir(rtl)")
       if (table) {
         const scrollable = distance > SCROLL_TOLERANCE_PX

@@ -241,6 +241,7 @@ function mountToc(toc: HTMLElement, article: HTMLElement) {
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(invalidate) : undefined
   observer?.observe(article)
   observer?.observe(scroller)
+  if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild)
 
   window.addEventListener("scroll", schedule, { passive: true, signal })
   window.addEventListener("resize", invalidate, { signal })

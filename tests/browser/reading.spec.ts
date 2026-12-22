@@ -1089,7 +1089,7 @@ test("desktop TOC keeps its page inset at the sidebar breakpoint", async ({ page
 test("TOC scrolls the article smoothly and hides its own scrollbar after use", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 400 })
   await page.goto("/posts/math-demo/")
-  const toc = page.getByRole("navigation", { name: "文章目录" }).getByRole("list")
+  const toc = page.getByRole("navigation", { name: "文章目录" }).locator("[data-toc-scroll]")
   await expect(toc).toHaveCSS("scrollbar-color", "rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)")
   await toc.evaluate((element) => {
     element.scrollTop = element.scrollHeight
@@ -1113,9 +1113,9 @@ test("desktop TOC keeps tracking visible headings during a jump without moving t
   const pointer = { x: x + width / 2, y: y + height / 2 }
   const result = await destination.evaluate(async (link, pointer) => {
     if (!(link instanceof HTMLAnchorElement)) throw new Error("Expected a heading link")
-    const list = link.closest("ol")!
-    const indicator = list.querySelector(".toc-indicator")!
-    const start = list.scrollTop
+    const scroller = link.closest("[data-toc-scroll]")!
+    const indicator = scroller.querySelector(".toc-indicator")!
+    const start = scroller.scrollTop
     const image = Array.from(document.images).find((image) => image.closest(".reading") && image.complete && image.naturalWidth)
     if (!image) throw new Error("Expected a loaded article image")
     link.click()
@@ -1127,7 +1127,7 @@ test("desktop TOC keeps tracking visible headings during a jump without moving t
     const until = performance.now() + 1200
     while (performance.now() < until) {
       await new Promise(requestAnimationFrame)
-      positions.add(list.scrollTop)
+      positions.add(scroller.scrollTop)
       indicatorPositions.add(indicator.getBoundingClientRect().top)
       const hit = document.elementFromPoint(pointer.x, pointer.y)!
       cursors.add(getComputedStyle(hit).cursor)
