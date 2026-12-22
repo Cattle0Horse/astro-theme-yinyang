@@ -59,13 +59,14 @@
   inset-block-start: 0;
   inset-inline-start: 0.5px;
   width: 2px;
-  /* scaleY stretches this strip across the visible rows, including any corner shading. */
-  height: 1px;
+  height: 0;
   background: var(--accent-muted);
   pointer-events: none;
   transform-origin: top;
   visibility: hidden;
-  transition: transform 240ms ease;
+  transition:
+    transform 240ms ease,
+    height 240ms ease;
 }
 .toc-desktop .toc-indicator[data-toc-active] {
   visibility: visible;

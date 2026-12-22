@@ -1257,6 +1257,23 @@ test("desktop TOC highlights short trailing sections that cannot reach the top r
   expect(seen.visited.indexOf(seen.expectedPenultimate)).toBeLessThan(seen.visited.indexOf(seen.expectedLast))
 })
 
+async function expectTocIndicatorAligned(page: Page) {
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const scroller = document.querySelector("[data-toc-scroll]")
+        const indicator = scroller?.querySelector(".toc-indicator")
+        const visible = [...(scroller?.querySelectorAll('a[data-toc-visible], a[aria-current="location"]') ?? [])]
+        if (!indicator || !visible.length) return false
+        const ind = indicator.getBoundingClientRect()
+        const first = visible[0].parentElement!.getBoundingClientRect()
+        const last = visible.at(-1)!.parentElement!.getBoundingClientRect()
+        return Math.abs(ind.top - first.top) <= 0.5 && Math.abs(ind.height - (last.bottom - first.top)) <= 0.5
+      })
+    )
+    .toBe(true)
+}
+
 test("desktop TOC indicator matches the highlighted links after font size changes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 })
   await page.goto("/posts/math-demo/")
@@ -1265,20 +1282,33 @@ test("desktop TOC indicator matches the highlighted links after font size change
 
   for (const key of ["End", "Home"] as const) {
     await slider.press(key)
-    await expect
-      .poll(async () =>
-        page.evaluate(() => {
-          const scroller = document.querySelector("[data-toc-scroll]")
-          const indicator = scroller?.querySelector(".toc-indicator")
-          const visible = [...(scroller?.querySelectorAll('a[data-toc-visible], a[aria-current="location"]') ?? [])]
-          if (!indicator || !visible.length) return false
-          const ind = indicator.getBoundingClientRect()
-          const first = visible[0].parentElement!.getBoundingClientRect()
-          const last = visible.at(-1)!.parentElement!.getBoundingClientRect()
-          return Math.abs(ind.top - first.top) <= 0.5 && Math.abs(ind.height - (last.bottom - first.top)) <= 0.5
-        })
-      )
-      .toBe(true)
+    await expectTocIndicatorAligned(page)
+  }
+})
+
+test("short desktop TOC does not show a bottom scroll fade after shrinking font size", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await page.goto("/posts/reading/markdown/")
+  await page.getByRole("button", { name: "调整字号" }).click()
+  const slider = page.getByRole("slider", { name: "全站字号" })
+  const fade = page.locator("[data-article-toc] .scroll-fade")
+
+  await slider.press("End")
+  await expect(page.locator("html")).toHaveAttribute("data-font-size", "18")
+  await slider.press("Home")
+  await expect(page.locator("html")).toHaveAttribute("data-font-size", "14")
+  await expect(fade).not.toHaveAttribute("data-scroll-more-end")
+  await expect(fade).not.toHaveAttribute("data-scroll-more-start")
+})
+
+test("desktop TOC indicator matches the highlighted links under CSS zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await page.goto("/posts/footnote-highlight-demo/")
+  for (const zoom of ["0.9", "1.25"]) {
+    await page.evaluate((value) => {
+      document.documentElement.style.zoom = value
+    }, zoom)
+    await expectTocIndicatorAligned(page)
   }
 })
 

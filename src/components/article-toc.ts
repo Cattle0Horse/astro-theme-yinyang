@@ -18,6 +18,7 @@ interface VisibleRange {
 
 interface IndicatorLayout {
   transform: string
+  height: string
   revealAt: number | undefined
 }
 
@@ -50,25 +51,42 @@ function collectHeadings(scroller: HTMLElement, article: HTMLElement): TocHeadin
   })
 }
 
+function currentZoom(element: HTMLElement): number {
+  const zoom = (element as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom
+  return typeof zoom === "number" && zoom > 0 ? zoom : 1
+}
+
+function layoutTop(element: HTMLElement): number {
+  let top = 0
+  let current: HTMLElement | null = element
+  while (current) {
+    top += current.offsetTop
+    const parent: HTMLElement | null = current.offsetParent instanceof HTMLElement ? current.offsetParent : null
+    if (parent) top += parent.clientTop
+    current = parent
+  }
+  return top
+}
+
 function measureMetrics(scroller: HTMLElement, headings: TocHeading[], measureItems: boolean): TocMetrics {
   const root = document.documentElement
   const viewportHeight = root.clientHeight
   const maxScroll = Math.max(0, root.scrollHeight - viewportHeight)
-  const baseScrollY = scrollY
-  const headingTops = headings.map(({ element }) => element.getBoundingClientRect().top + baseScrollY)
+  const headingTops = headings.map(({ element }) => layoutTop(element))
 
   let items: ItemOffsets | undefined
   if (measureItems) {
+    const zoom = currentZoom(scroller)
     const bounds = scroller.getBoundingClientRect()
     const baseScrollTop = scroller.scrollTop
     const tops: number[] = []
     const bottoms: number[] = []
     for (const { item } of headings) {
       const rect = item.getBoundingClientRect()
-      tops.push(rect.top - bounds.top + baseScrollTop)
-      bottoms.push(rect.bottom - bounds.top + baseScrollTop)
+      tops.push((rect.top - bounds.top) / zoom + baseScrollTop)
+      bottoms.push((rect.bottom - bounds.top) / zoom + baseScrollTop)
     }
-    items = { tops, bottoms, scrollerHeight: bounds.height }
+    items = { tops, bottoms, scrollerHeight: bounds.height / zoom }
   }
 
   return { headingTops, maxScroll, viewportHeight, items }
@@ -107,7 +125,8 @@ function computeIndicator(scroller: HTMLElement, items: ItemOffsets | undefined,
   if (!items || visible.first < 0 || visible.last < visible.first) return undefined
   const top = items.tops[visible.first]
   const bottom = items.bottoms[visible.last]
-  const transform = `translateY(${top}px) scaleY(${bottom - top})`
+  const transform = `translateY(${top}px)`
+  const height = `${bottom - top}px`
   let revealAt: number | undefined
   if (shouldReveal) {
     const scrollTop = scroller.scrollTop
@@ -115,7 +134,7 @@ function computeIndicator(scroller: HTMLElement, items: ItemOffsets | undefined,
     const itemBottom = items.bottoms[activeIndex]
     if (itemTop < scrollTop || itemBottom > scrollTop + items.scrollerHeight) revealAt = itemTop - REVEAL_PADDING_PX
   }
-  return { transform, revealAt }
+  return { transform, height, revealAt }
 }
 
 function mountToc(toc: HTMLElement, article: HTMLElement) {
@@ -135,6 +154,7 @@ function mountToc(toc: HTMLElement, article: HTMLElement) {
   let revealedIndex = -1
   let visible: VisibleRange = { first: -1, last: -1 }
   let indicatorTransform = ""
+  let indicatorHeight = ""
   let metrics: TocMetrics | undefined
   let metricsDirty = true
 
@@ -143,9 +163,11 @@ function mountToc(toc: HTMLElement, article: HTMLElement) {
 
     // Measure layout only when invalidated; scroll frames run pure arithmetic over cached offsets.
     const measureItems = Boolean(indicator) && wide.matches
+    let layoutChanged = false
     if (metricsDirty || !metrics || (measureItems && !metrics.items)) {
       metrics = measureMetrics(scroller, headings, measureItems)
       metricsDirty = false
+      layoutChanged = true
     }
 
     const currentScrollY = scrollY
@@ -171,10 +193,19 @@ function mountToc(toc: HTMLElement, article: HTMLElement) {
       visible = nextVisible
     }
     const transform = layout?.transform ?? ""
-    indicator?.toggleAttribute("data-toc-active", Boolean(transform))
-    if (indicator && indicatorTransform !== transform) {
+    const height = layout?.height ?? ""
+    indicator?.toggleAttribute("data-toc-active", Boolean(layout))
+    if (indicator && (indicatorTransform !== transform || indicatorHeight !== height)) {
+      if (layoutChanged) indicator.style.transition = "none"
       indicator.style.transform = transform
+      indicator.style.height = height
+      if (layoutChanged) {
+        // Snap immediately on layout changes so shrinking TOCs never overhang and trigger scroll-fade.
+        void indicator.offsetHeight
+        indicator.style.transition = ""
+      }
       indicatorTransform = transform
+      indicatorHeight = height
     }
     if (layout?.revealAt !== undefined) scroller.scrollTop = layout.revealAt
   }
@@ -214,6 +245,7 @@ function mountToc(toc: HTMLElement, article: HTMLElement) {
   window.addEventListener("scroll", schedule, { passive: true, signal })
   window.addEventListener("resize", invalidate, { signal })
   document.addEventListener("yinyang:reading-scroll-end", invalidate, { signal })
+  document.fonts?.addEventListener("loadingdone", invalidate, { signal })
   void document.fonts?.ready.then(() => {
     if (!signal.aborted) invalidate()
   })

@@ -1,5 +1,8 @@
 import { installReadingFeature } from "./reading-features"
 
+// Sub-pixel rounding can leave scrollHeight/scrollWidth 1px above clientHeight/clientWidth.
+const SCROLL_TOLERANCE_PX = 1
+
 function mountScrollFades(main: HTMLElement) {
   const scrollers = [...main.querySelectorAll<HTMLElement>(".scroll-fade > :is(pre, .table-scroll, .katex-display, [data-toc-scroll], .sidenote-dialog-body)")]
   if (!scrollers.length) return
@@ -21,28 +24,30 @@ function mountScrollFades(main: HTMLElement) {
   const codeChanges = new MutationObserver(queueUpdate)
   for (const scroller of scrollers) {
     const fade = scroller.parentElement!
-    const vertical = scroller.hasAttribute("data-toc-scroll")
+    const vertical = fade.classList.contains("scroll-fade--block")
     const table = scroller.hasAttribute("data-table")
+    const lastTocItem = scroller.hasAttribute("data-toc-scroll") ? [...scroller.querySelectorAll<HTMLElement>(":scope > li[data-depth]")].at(-1) : undefined
     let distance = 0
     let rtl = false
 
     function updatePosition() {
+      const scrollable = distance > SCROLL_TOLERANCE_PX
       const offset = vertical ? scroller.scrollTop : scroller.scrollLeft * (rtl ? -1 : 1)
-      // Layout and scroll offsets can round differently at the ends.
-      const tolerance = Math.min(1, distance / 3)
-      if (table && distance > 0) scroller.style.setProperty("--table-left", (rtl ? distance - offset : offset) + "px")
-      fade.toggleAttribute("data-scroll-more-start", distance > 0 && offset > tolerance)
-      fade.toggleAttribute("data-scroll-more-end", distance > 0 && distance - offset > tolerance)
+      if (table && scrollable) scroller.style.setProperty("--table-left", (rtl ? distance - offset : offset) + "px")
+      fade.toggleAttribute("data-scroll-more-start", scrollable && offset > SCROLL_TOLERANCE_PX)
+      fade.toggleAttribute("data-scroll-more-end", scrollable && distance - offset > SCROLL_TOLERANCE_PX)
     }
 
     function measure() {
       const size = vertical ? scroller.clientHeight : scroller.clientWidth
-      distance = (vertical ? scroller.scrollHeight : scroller.scrollWidth) - size
+      const contentSize = !vertical ? scroller.scrollWidth : lastTocItem ? lastTocItem.offsetTop + lastTocItem.offsetHeight : scroller.scrollHeight
+      distance = Math.max(0, contentSize - size)
       rtl = !vertical && scroller.matches(":dir(rtl)")
       if (table) {
+        const scrollable = distance > SCROLL_TOLERANCE_PX
         scroller.style.setProperty("--table-width", size + "px")
-        scroller.tabIndex = distance > 0 ? 0 : -1
-        if (distance > 0) scroller.setAttribute("role", "region")
+        scroller.tabIndex = scrollable ? 0 : -1
+        if (scrollable) scroller.setAttribute("role", "region")
         else scroller.removeAttribute("role")
       }
       updatePosition()
