@@ -401,7 +401,7 @@ function mountStream(stream: HTMLElement) {
     "keydown",
     (event) => {
       if (event.key !== "Escape" || event.defaultPrevented) return
-      if (list.querySelector("[data-peeking]") || document.querySelector("dialog[open]")) return
+      if (list.querySelector("[data-peeking]") || document.querySelector("dialog:is([open], :popover-open)")) return
       interrupt()
     },
     { signal }

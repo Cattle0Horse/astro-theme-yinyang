@@ -14,7 +14,11 @@ function hoverPreview(panel: HTMLElement, items: Map<HTMLElement, NoteItem>, sta
   let timer = 0
   let active: NoteItem | undefined
   let returning: NoteItem | undefined
-  const cancelTimer = () => window.clearTimeout(timer)
+  let pendingScrollY: number | undefined
+  const cancelTimer = () => {
+    window.clearTimeout(timer)
+    pendingScrollY = undefined
+  }
 
   function dismiss(animate = false, keep?: NoteItem) {
     cancelTimer()
@@ -57,7 +61,9 @@ function hoverPreview(panel: HTMLElement, items: Map<HTMLElement, NoteItem>, sta
       }
       if (!event.target.closest(".entry-toggle") || !state.brief.has(item.key)) return
       dismiss()
+      pendingScrollY = window.scrollY
       timer = window.setTimeout(() => {
+        pendingScrollY = undefined
         if (!item.button.matches(":hover") || !state.brief.has(item.key)) return
         returning = undefined
         active = item
@@ -97,7 +103,7 @@ function hoverPreview(panel: HTMLElement, items: Map<HTMLElement, NoteItem>, sta
   window.addEventListener(
     "scroll",
     () => {
-      if (!active) cancelTimer()
+      if (!active && pendingScrollY !== undefined && window.scrollY !== pendingScrollY) cancelTimer()
     },
     { passive: true, signal }
   )
