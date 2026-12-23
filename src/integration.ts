@@ -58,15 +58,6 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
               plugins: [
                 inlineReading(),
                 {
-                  name: "yinyang:note-font-display",
-                  apply: "serve",
-                  enforce: "pre",
-                  transform(css, id) {
-                    if (id.includes("result.css?") && id.includes("&note-font"))
-                      return css.replaceAll('local("LXGW WenKai GB"),', "").replaceAll(/font-display:\s*swap/gu, "font-display:optional")
-                  }
-                },
-                {
                   name: "yinyang:astro-transition-styles",
                   enforce: "pre",
                   async transform(css, id) {

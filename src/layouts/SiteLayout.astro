@@ -31,7 +31,7 @@ const katexStyles = import.meta.env.DEV ? katexStylesUrl + "&direct" : katexStyl
 const readingStyles = import.meta.env.DEV ? readingUrl + "&direct" : readingUrl
 const uiFont = import.meta.env.DEV ? (await import("../styles/ui-fonts.css?url&no-inline")).default + "&direct" : basePath("fonts/ui.css")
 const proseFont = import.meta.env.DEV
-  ? (await import("lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css?url&no-inline")).default + "&direct" + (notes ? "&note-font" : "")
+  ? (await import("lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css?url&no-inline")).default + "&direct"
   : basePath(notes ? "fonts/notes.css" : "fonts/reading.css")
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",

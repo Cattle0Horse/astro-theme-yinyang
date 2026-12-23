@@ -57,7 +57,7 @@ async function writeUiFonts(output: string, text: string) {
   ] as const) {
     const url = new URL(import.meta.resolve(`@zf-web-font/opposans/OPPOSans-${style}.woff2`))
     const name = await saveSubset(output, url, text)
-    uiRules.push(`@font-face{font-family:"OPPO Sans";src:local("OPPO Sans ${style}"),url(${name}) format("woff2");font-weight:${weight};font-display:optional}`)
+    uiRules.push(`@font-face{font-family:"OPPO Sans";src:local("OPPO Sans ${style}"),url(${name}) format("woff2");font-weight:${weight};font-display:swap}`)
   }
   await writeFile(join(output, "ui.css"), uiRules.join("\n"))
 }
@@ -84,17 +84,14 @@ async function writeProseFonts(output: string, prose: Set<number>, notes: Set<nu
         if (notes.has(code)) noteCodes.push(code)
       }
     }
-    const face = async (characters: number[], section: "article" | "notes") => {
+    const face = async (characters: number[]) => {
       const name = await saveSubset(output, new URL(file, source), String.fromCodePoint(...characters))
       const unicode = characters.map((code) => "U+" + code.toString(16)).join(",")
-      // The Notes layout check must resolve the same web font that paints the month.
-      const local = section === "article" ? 'local("LXGW WenKai GB"),' : ""
-      const display = section === "article" ? "swap" : "optional"
-      return `@font-face{font-family:"LXGW WenKai GB";src:${local}url(${name}) format("woff2");font-display:${display};unicode-range:${unicode}}`
+      return `@font-face{font-family:"LXGW WenKai GB";src:local("LXGW WenKai GB"),url(${name}) format("woff2");font-display:swap;unicode-range:${unicode}}`
     }
-    if (codes.length) rules.push(await face(codes, "article"))
+    if (codes.length) rules.push(await face(codes))
     // Share across months without downloading unrelated article glyphs.
-    if (noteCodes.length) noteRules.push(await face(noteCodes, "notes"))
+    if (noteCodes.length) noteRules.push(await face(noteCodes))
   }
   await writeFile(join(output, "reading.css"), rules.join("\n"))
   await writeFile(join(output, "notes.css"), noteRules.join("\n"))

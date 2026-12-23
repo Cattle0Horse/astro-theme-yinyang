@@ -1,22 +1,15 @@
-// A new font arriving above the viewport can shift the whole month before
-// the next resize callback. Keep the fallback for this mount on slow loads.
+// Wait briefly for the font and enhancements so cached loads paint with final metrics.
+// Slow loads render with the fallback first and swap once the font finishes loading.
 export async function prepareMonthLayout(group: HTMLElement, enhancements?: Promise<unknown>) {
   const text = group.textContent
   if (!text) return
-  let ready = false
-  const font = document.fonts.load('16px "LXGW WenKai GB"', text).then(
-    () => {
-      ready = true
-    },
-    () => undefined
-  )
+  const font = document.fonts.load('16px "LXGW WenKai GB"', text).catch(() => undefined)
   let timer: number | undefined
   const deadline = new Promise<void>((resolve) => {
     timer = window.setTimeout(resolve, 80)
   })
   await Promise.race([Promise.all([font, enhancements]), deadline])
   clearTimeout(timer)
-  if (!ready) group.dataset.fontFallback = ""
 }
 
 export function stickyHeaderHeight(header: HTMLElement) {

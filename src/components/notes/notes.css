@@ -53,9 +53,6 @@ html:has(.note-stream) {
 html[data-js]:has(.note-stream:not([data-at-start])) {
   overscroll-behavior-y: contain;
 }
-.note-month[data-font-fallback] {
-  --prose-font: var(--prose-fallback);
-}
 .note-month:last-child:not([data-closed]) {
   min-height: calc(100dvh - var(--notes-header, 0px) - 24px);
 }
