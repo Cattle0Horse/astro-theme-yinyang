@@ -223,6 +223,14 @@ function mountStream(stream: HTMLElement) {
     updateStart()
   }
 
+  function pinTarget(group: HTMLElement) {
+    if (top(group) >= header) return group
+    const anchor = readingAnchor(group, header + 64)
+    if (anchor !== group && top(anchor) >= header) return anchor
+    const next = group.nextElementSibling
+    return next instanceof HTMLElement && top(next) < innerHeight ? next : group
+  }
+
   function sync() {
     frame = 0
     updateStart()
@@ -233,7 +241,7 @@ function mountStream(stream: HTMLElement) {
     const i = index(group)
     if (i !== active) {
       active = i
-      viewport.pin(group)
+      viewport.pin(pinTarget(group))
       rail?.select(i)
       save(source.path(i))
     }
