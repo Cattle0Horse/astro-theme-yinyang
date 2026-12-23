@@ -78,6 +78,7 @@ a.notes-page-link:active {
   color: var(--accent);
   font-size: calc(var(--fs-h3) - 0.125rem);
   font-weight: var(--ui-weight-emphasis);
+  font-variant-numeric: tabular-nums;
   margin-bottom: 0.45rem;
 }
 .timeline-heading::before,
