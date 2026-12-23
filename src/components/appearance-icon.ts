@@ -1,21 +1,26 @@
-import { svgToIcon } from "morphicons/adapters"
+import { appearanceIcons } from "virtual:yinyang-morph-icons"
 import { createMorph } from "morphicons/dom"
 import type { ColorMode } from "../lib/appearance"
 
 export function mountAppearanceIcon(button: HTMLButtonElement, initialMode: ColorMode) {
-  const sources = [...button.querySelectorAll<SVGSVGElement>("svg[data-mode-icon]")]
-  const icons = new Map(sources.map((source) => [source.dataset.modeIcon, svgToIcon(source.outerHTML)]))
-  const svg = sources[0].cloneNode(false) as SVGSVGElement
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
-  svg.removeAttribute("data-mode-icon")
+  const ns = "http://www.w3.org/2000/svg"
+  const svg = document.createElementNS(ns, "svg")
   svg.setAttribute("class", "appearance-morph-icon")
+  svg.setAttribute("viewBox", "0 0 24 24")
+  svg.setAttribute("fill", "none")
+  svg.setAttribute("stroke", "currentColor")
+  svg.setAttribute("stroke-width", "2")
+  svg.setAttribute("stroke-linecap", "round")
+  svg.setAttribute("stroke-linejoin", "round")
+  svg.setAttribute("aria-hidden", "true")
+  const path = document.createElementNS(ns, "path")
   svg.append(path)
-  const animation = createMorph(path, icons.get(initialMode)!, { reducedMotion: "never" })
+  const animation = createMorph(path, appearanceIcons[initialMode], { reducedMotion: "never" })
   button.append(svg)
   button.dataset.morphIcon = ""
   return {
     animate(mode: ColorMode) {
-      animation.morphTo(icons.get(mode)!)
+      animation.morphTo(appearanceIcons[mode])
     },
     destroy() {
       animation.destroy()

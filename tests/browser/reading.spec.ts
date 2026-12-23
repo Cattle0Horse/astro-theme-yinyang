@@ -697,7 +697,7 @@ test("the same copy icon spins while waiting and settles upright after success",
     (await iconModule).url()
   )
   const copy = page.getByRole("button", { name: "复制 Markdown 表格", exact: true }).first()
-  const checkLength = await copy.locator(".copy-success path").evaluate((path) => (path as SVGPathElement).getTotalLength())
+  const checkLength = await page.locator("#yi-check path").evaluate((path) => (path as SVGPathElement).getTotalLength())
   await copy.focus()
   await copy.press("Enter")
   const glyph = copy.locator(".copy-morph")
@@ -730,8 +730,6 @@ test("copy keeps a static success icon when the animation loads after the result
   const request = page.waitForRequest(animationModule)
   await page.goto(article, { waitUntil: "domcontentloaded" })
   const copy = page.getByRole("button", { name: "复制代码", exact: true }).first()
-  const path = copy.locator(".copy-success path")
-  const original = await path.getAttribute("d")
   await copy.click()
   const moduleUrl = (await request).url()
   try {
@@ -745,7 +743,8 @@ test("copy keeps a static success icon when the animation loads after the result
     expect(fading.opacity).toBeGreaterThan(0)
     expect(fading.spin).toBe("copy-pending-spin")
     await expect(copy).toHaveAttribute("data-copy-state", "success")
-    expect(await path.getAttribute("d")).toBe(original)
+    await expect(copy.locator(".copy-success")).toHaveCSS("opacity", "1")
+    await expect(copy.locator(".copy-morph")).toHaveCount(0)
   } finally {
     releaseModule()
   }
@@ -753,7 +752,8 @@ test("copy keeps a static success icon when the animation loads after the result
     await import(url)
     await new Promise(requestAnimationFrame)
   }, moduleUrl)
-  expect(await path.getAttribute("d")).toBe(original)
+  await expect(copy.locator(".copy-success")).toHaveCSS("opacity", "1")
+  await expect(copy.locator(".copy-morph")).toHaveCount(0)
 })
 
 test("fetches only the Markdown body when the reader copies it", async ({ page, context }) => {
@@ -992,7 +992,8 @@ test("display math reveals a ghost copy button and copies its TeX source", async
   await expect(copy).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   const icon = copy.locator(".copy-idle")
   await expect(icon).toHaveCSS("fill", "none")
-  await expect(icon.locator("path")).not.toHaveCSS("stroke", "none")
+  await expect(icon).not.toHaveCSS("stroke", "none")
+  await expect(icon.locator("use")).toHaveAttribute("href", "#yi-copy")
   const iconBounds = (await icon.boundingBox())!
   const formula = await formulaText.boundingBox()
   const button = await copy.boundingBox()
@@ -1007,7 +1008,7 @@ test("display math reveals a ghost copy button and copies its TeX source", async
   await copy.click()
   await expect(copy).toHaveAttribute("data-copy-state", "success")
   await expect(copy.locator(".copy-feedback > svg:visible")).toHaveCSS("opacity", "1")
-  await expect(copy.locator(".copy-feedback > svg:visible path").first()).not.toHaveCSS("stroke", "none")
+  await expect(copy.locator(".copy-feedback > svg:visible")).not.toHaveCSS("stroke", "none")
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source)
 })
 

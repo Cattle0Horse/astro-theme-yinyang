@@ -1,19 +1,31 @@
+interface FeatureEntry {
+  update: (root?: ParentNode | null) => void
+  dispose: () => void
+  fallback: boolean
+}
+
 function registryKey(selector: string) {
   return Symbol.for("yinyang.reading:" + selector)
 }
 
 export function hasReadingFeature(selector: string) {
-  return Reflect.has(document, registryKey(selector))
+  const existing = Reflect.get(document, registryKey(selector)) as FeatureEntry | undefined
+  return Boolean(existing && !existing.fallback)
 }
 
-export function installReadingFeature(selector: string, mount: (article: HTMLElement) => (() => void) | undefined) {
+export function installReadingFeature(selector: string, mount: (article: HTMLElement) => (() => void) | undefined, options?: { fallback?: boolean }) {
   const installed = registryKey(selector)
-  const existing = Reflect.get(document, installed)
-  if (typeof existing === "function") {
-    existing()
-    return
+  const fallback = Boolean(options?.fallback)
+  const existing = Reflect.get(document, installed) as FeatureEntry | undefined
+  if (existing) {
+    if (fallback || !existing.fallback) {
+      existing.update()
+      return
+    }
+    existing.dispose()
   }
   const articles = new Map<HTMLElement, (() => void) | undefined>()
+  const listeners = new AbortController()
 
   function update(root: ParentNode | null = document) {
     for (const [article, dispose] of articles) {
@@ -28,9 +40,17 @@ export function installReadingFeature(selector: string, mount: (article: HTMLEle
     }
   }
 
-  Reflect.set(document, installed, update)
-  document.addEventListener("astro:after-swap", () => update())
-  document.addEventListener("yinyang:reading-update", (event) => update((event as CustomEvent<ParentNode | null>).detail))
+  function dispose() {
+    listeners.abort()
+    for (const [, cleanup] of articles) cleanup?.()
+    articles.clear()
+    Reflect.deleteProperty(document, installed)
+  }
+
+  const entry: FeatureEntry = { update, dispose, fallback }
+  Reflect.set(document, installed, entry)
+  document.addEventListener("astro:after-swap", () => update(), { signal: listeners.signal })
+  document.addEventListener("yinyang:reading-update", (event) => update((event as CustomEvent<ParentNode | null>).detail), { signal: listeners.signal })
   update()
 }
 

@@ -15,6 +15,7 @@ export function prepareReading(root: ParentNode) {
   if (root.querySelector("[data-reading-scroll-controls]")) modules.push(import("../components/reading-scroll-controls"))
   if (root.querySelector(".reading .katex")) modules.push(import("./math-selection"))
   if (root.querySelector("[data-footnote-ref]")) modules.push(import("./footnote-feedback"))
+  if (root.querySelector("[data-has-sidenotes]")) modules.push(import("./reading-sidenotes.client"))
   if (root.querySelector("a[data-image-zoom]")) modules.push(import("./image-zoom"))
   return Promise.allSettled(modules)
 }
@@ -22,7 +23,6 @@ export function prepareReading(root: ParentNode) {
 // A fragment has no ReadingScripts.astro. Keep the inline entry points usable
 // on their own and only import features missing from the live document.
 const inlineFeatures = [
-  ["[data-has-sidenotes]", () => import("./reading-sidenotes.client")],
   ["[data-has-code-folds]", () => import("./reading-code.client")],
   ["[data-has-images]", () => import("./reading-images.client")]
 ] as const

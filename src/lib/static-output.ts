@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { createRequire } from "node:module"
 import { extname, resolve } from "node:path"
 import rss from "@astrojs/rss"
 import { entryPath, entryTitle, published } from "./content"
@@ -65,10 +66,53 @@ export async function staticFiles() {
   }
 }
 
+interface SharpInstance {
+  png(options: { compressionLevel: number; adaptiveFiltering: boolean; effort: number }): { toBuffer(): Promise<Buffer> }
+  jpeg(options: { mozjpeg: boolean; quality: number }): { toBuffer(): Promise<Buffer> }
+}
+
+type SharpFactory = (input: Buffer) => SharpInstance
+
+let sharpLoader: SharpFactory | null | undefined
+const optimizedAssets = new Map<string, Promise<Uint8Array>>()
+
+function loadSharp() {
+  if (sharpLoader !== undefined) return sharpLoader
+  try {
+    const astroRequire = createRequire(import.meta.resolve("astro/package.json"))
+    sharpLoader = astroRequire("sharp") as SharpFactory
+  } catch {
+    sharpLoader = null
+  }
+  return sharpLoader
+}
+
+async function optimizeImage(file: string, ext: string): Promise<Uint8Array> {
+  const raw = await readFile(file)
+  if (import.meta.env.DEV || (ext !== ".png" && ext !== ".jpg" && ext !== ".jpeg")) return new Uint8Array(raw)
+  const sharp = loadSharp()
+  if (!sharp) return new Uint8Array(raw)
+  try {
+    const optimized =
+      ext === ".png" ? await sharp(raw).png({ compressionLevel: 9, adaptiveFiltering: true, effort: 10 }).toBuffer() : await sharp(raw).jpeg({ mozjpeg: true, quality: 92 }).toBuffer()
+    return new Uint8Array(optimized.length < raw.length ? optimized : raw)
+  } catch {
+    return new Uint8Array(raw)
+  }
+}
+
 export async function staticResponse(source: StaticAsset) {
   if ("body" in source) return new Response(source.body, { headers: { "Content-Type": types[".md"] } })
   const { file } = source
-  return new Response(new Uint8Array(await readFile(file)), {
-    headers: { "Content-Type": types[extname(file).toLowerCase()] ?? "application/octet-stream" }
-  })
+  const ext = extname(file).toLowerCase()
+  const contentType = types[ext] ?? "application/octet-stream"
+  if (import.meta.env.DEV || (ext !== ".png" && ext !== ".jpg" && ext !== ".jpeg")) {
+    return new Response(new Uint8Array(await readFile(file)), { headers: { "Content-Type": contentType } })
+  }
+  let cached = optimizedAssets.get(file)
+  if (!cached) {
+    cached = optimizeImage(file, ext)
+    optimizedAssets.set(file, cached)
+  }
+  return new Response(new Uint8Array(await cached), { headers: { "Content-Type": contentType } })
 }

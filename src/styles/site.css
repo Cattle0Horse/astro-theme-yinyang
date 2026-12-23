@@ -10,11 +10,3 @@
 @source "../components";
 @source "../layouts";
 @source "../routes";
-
-@font-face {
-  font-family: "Fira Code";
-  src: url("firacode/distr/woff2/FiraCode-VF.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 300 700;
-  font-display: swap;
-}

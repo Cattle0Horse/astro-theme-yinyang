@@ -4,7 +4,7 @@
 
 ## 创建自己的站点
 
-使用 Node 24 和 pnpm，从 GitHub 的 `main` 分支创建站点。
+pnpm，从 GitHub 的 `main` 分支创建站点。
 
 ```sh
 pnpm create astro@latest my-blog --template Cattle0Horse/astro-theme-yinyang/starter

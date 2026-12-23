@@ -23,6 +23,6 @@ const enabled = resolveScenes(site.notFound?.available)
         </a>
       </div>
     </div>
-    {enabled.length > 0 && <NotFound home={basePath("")} articles={basePath("404-articles.json")} {enabled} client:load />}
+    {enabled.length > 0 && <NotFound home={basePath("")} articles={basePath("404-articles.json")} {enabled} client:idle />}
   </section>
 </SiteLayout>

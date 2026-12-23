@@ -12,6 +12,7 @@ import { rehypeReading } from "./lib/markdown/reading.ts"
 import { remarkTableSource } from "./lib/markdown/tables.ts"
 import { buildFonts } from "./lib/build-fonts.ts"
 import { inlineReading } from "./lib/inline-reading.ts"
+import { morphIconsPlugin } from "./lib/morph-icons-plugin.ts"
 import type { ThemeOptions } from "./site.config.ts"
 
 export type { NavigationItem, ThemeOptions } from "./site.config.ts"
@@ -50,13 +51,22 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
           updateConfig({
             output: "static",
             prefetch: { prefetchAll: false, defaultStrategy: "hover" },
-            image: { layout: "constrained", breakpoints: [400, 640, 800, 1200, 1600] },
+            image: { layout: "constrained", breakpoints: [400, 800, 1200, 1600] },
             // Local servers accept asset URLs and let missing paths reach the theme's 404.
             trailingSlash: command === "dev" || command === "preview" ? "ignore" : "always",
             build: { format: "directory" },
             vite: {
               plugins: [
                 inlineReading(),
+                morphIconsPlugin(),
+                {
+                  name: "yinyang:katex-woff2-only",
+                  enforce: "pre",
+                  transform(css, id) {
+                    if (!id.split("?", 1)[0].replaceAll("\\", "/").endsWith("/katex/dist/katex.min.css")) return
+                    return css.replace(/,url\([^)]+\.(?:woff|ttf)\) format\("[^"]+"\)/gu, "")
+                  }
+                },
                 {
                   name: "yinyang:astro-transition-styles",
                   enforce: "pre",

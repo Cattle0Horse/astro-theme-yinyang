@@ -1,5 +1,5 @@
 ---
-import { loadDefaultSimplifiedChineseParser, loadDefaultTraditionalChineseParser } from "budoux"
+import { parseChineseTitle } from "../lib/budoux"
 import { site } from "../site.config"
 
 interface Props {
@@ -12,8 +12,7 @@ const language = (lang ?? site.language).toLowerCase()
 let phrases = [title]
 if (/^zh(?:-|$)/u.test(language)) {
   const traditional = /(?:^|-)(?:hant|tw|hk|mo)(?:-|$)/u.test(language)
-  const parser = traditional ? loadDefaultTraditionalChineseParser() : loadDefaultSimplifiedChineseParser()
-  phrases = parser.parse(title)
+  phrases = parseChineseTitle(title, traditional)
 }
 ---
 

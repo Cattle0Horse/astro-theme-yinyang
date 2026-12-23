@@ -53,7 +53,7 @@ function mountReadingActions(article: HTMLElement) {
         const text =
           pre?.textContent ??
           button.closest(".table-frame")?.querySelector(":scope > .table-scroll > table")?.getAttribute("data-table-markdown") ??
-          button.closest("[data-math-block]")?.getAttribute("data-math-source")
+          button.closest("[data-math-block]")?.querySelector('annotation[encoding="application/x-tex"]')?.textContent
         if (text !== undefined && text !== null) copy(button, () => navigator.clipboard.writeText(text))
         return
       }

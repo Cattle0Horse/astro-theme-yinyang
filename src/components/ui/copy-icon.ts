@@ -1,28 +1,31 @@
-import { svgToIcon } from "morphicons/adapters"
+import { copyIcons } from "virtual:yinyang-morph-icons"
 import { createMorph } from "morphicons/dom"
 import type { CopyState } from "../../lib/copy-state"
 
 const spinDuration = 800
 
+function createMorphSvg(className: string) {
+  const ns = "http://www.w3.org/2000/svg"
+  const svg = document.createElementNS(ns, "svg")
+  svg.setAttribute("class", className)
+  svg.setAttribute("viewBox", "0 0 24 24")
+  svg.setAttribute("fill", "none")
+  svg.setAttribute("stroke", "currentColor")
+  svg.setAttribute("stroke-width", "2")
+  svg.setAttribute("stroke-linecap", "round")
+  svg.setAttribute("stroke-linejoin", "round")
+  svg.setAttribute("aria-hidden", "true")
+  const path = document.createElementNS(ns, "path")
+  svg.append(path)
+  return { svg, path }
+}
+
 export function mountCopyIcon(button: HTMLButtonElement) {
   const feedback = button.querySelector(".copy-feedback")
-  const idle = feedback?.querySelector<SVGSVGElement>(".copy-idle")
-  const pending = feedback?.querySelector(".copy-pending")
-  const success = feedback?.querySelector(".copy-success")
-  const error = feedback?.querySelector(".copy-error")
-  if (!feedback || !idle || !pending || !success || !error) return
+  if (!feedback) return
 
-  const icons = {
-    idle: svgToIcon(idle.outerHTML),
-    pending: svgToIcon(pending.outerHTML),
-    success: svgToIcon(success.outerHTML),
-    error: svgToIcon(error.outerHTML)
-  }
-  const glyph = idle.cloneNode(false) as SVGSVGElement
-  glyph.setAttribute("class", "copy-morph")
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
-  glyph.append(path)
-  const morph = createMorph(path, icons.idle, { reducedMotion: "never" })
+  const { svg: glyph, path } = createMorphSvg("copy-morph")
+  const morph = createMorph(path, copyIcons.idle, { reducedMotion: "never" })
   feedback.append(glyph)
   feedback.setAttribute("data-copy-morph", "")
 
@@ -38,7 +41,7 @@ export function mountCopyIcon(button: HTMLButtonElement) {
         rotation.cancel()
         rotation = glyph.animate({ rotate: [angle + "deg", "360deg"] }, { duration: 230, easing: "ease-out" })
       }
-      morph.morphTo(icons[state ?? "idle"])
+      morph.morphTo(copyIcons[state ?? "idle"])
       if (state === "pending") {
         rotation?.cancel()
         rotation = undefined

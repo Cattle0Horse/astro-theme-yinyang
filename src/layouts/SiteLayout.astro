@@ -1,11 +1,12 @@
 ---
 import { ClientRouter } from "astro:transitions"
 import SiteHeader from "../components/SiteHeader.astro"
+import ReadingSprite from "../components/ReadingSprite.astro"
 import { site } from "../site.config"
 import { basePath } from "../lib/content-format"
-import { startAppearance } from "../lib/appearance"
 import type { Appearance } from "../lib/appearance"
-import canvas from "../styles/canvas.css?raw"
+import appearanceInit from "../lib/appearance-boot.client.ts?inline-reading"
+import canvas from "../styles/canvas.css?inline"
 import readingUrl from "../styles/reading.css?url&no-inline"
 import katexStylesUrl from "katex/dist/katex.min.css?url&no-inline"
 import "../styles/site.css"
@@ -26,10 +27,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site)
 const fullTitle = title === site.title ? title : title + " · " + site.title
 const initial = { mode: "system", palette: site.defaultPalette, size: 15 } satisfies Appearance
 const paletteIds = site.allowPaletteChoice ? site.palettes.map(({ id }) => id) : [site.defaultPalette]
-const init = "(" + startAppearance.toString() + ")(" + JSON.stringify(paletteIds) + "," + JSON.stringify(initial) + ")"
 const katexStyles = import.meta.env.DEV ? katexStylesUrl + "&direct" : katexStylesUrl
 const readingStyles = import.meta.env.DEV ? readingUrl + "&direct" : readingUrl
 const uiFont = import.meta.env.DEV ? (await import("../styles/ui-fonts.css?url&no-inline")).default + "&direct" : basePath("fonts/ui.css")
+const codeFont = import.meta.env.DEV ? (await import("../styles/code-fonts.css?url&no-inline")).default + "&direct" : basePath("fonts/code.css")
 const proseFont = import.meta.env.DEV
   ? (await import("lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css?url&no-inline")).default + "&direct"
   : basePath(notes ? "fonts/notes.css" : "fonts/reading.css")
@@ -57,12 +58,13 @@ const contentMotion = {
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="color-scheme" content="light dark" />
     <style is:inline set:html={canvas}></style>
-    <script is:inline set:html={init}></script>
+    <script is:inline data-palettes={paletteIds.join(",")} set:html={appearanceInit}></script>
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="icon" href={basePath(site.favicon)} />
     <link rel="stylesheet" href={uiFont} />
     {hasReading && <link rel="stylesheet" href={readingStyles} />}
+    {hasReading && <link rel="stylesheet" href={codeFont} />}
     {hasKatex && <link rel="stylesheet" data-katex-style href={katexStyles} />}
     {hasReading && (notes ? <link rel="stylesheet" href={proseFont} /> : <link rel="stylesheet" href={proseFont} media="print" onload="this.removeAttribute('media')" />)}
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical.href} />}
@@ -86,6 +88,7 @@ const contentMotion = {
     </noscript>
   </head>
   <body>
+    {hasReading && <ReadingSprite />}
     <a class="skip-link" href="#main">
       跳到内容
     </a>

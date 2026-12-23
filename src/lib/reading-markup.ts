@@ -1,13 +1,84 @@
-import type { Element } from "hast"
-import { createElement } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
-import { ChevronDown, ListOrdered, WrapText } from "lucide-react"
-import { fromHtml } from "hast-util-from-html"
+import type { Element, Properties } from "hast"
 import { visit } from "unist-util-visit"
-import { CopyFeedback } from "../components/ui/CopyFeedback.ts"
-import { IconButton } from "../components/ui/IconButton.ts"
-
 import { codeFoldThreshold } from "./code-block.ts"
+import { readingIconIds } from "./reading-icons.ts"
+
+function svgUse(id: string, className?: string): Element {
+  return {
+    type: "element",
+    tagName: "svg",
+    properties: {
+      ...(className ? { className: [className] } : {}),
+      viewBox: "0 0 24 24",
+      ariaHidden: "true"
+    },
+    children: [
+      {
+        type: "element",
+        tagName: "use",
+        properties: { href: "#" + id },
+        children: []
+      }
+    ]
+  }
+}
+
+function iconButton(label: string, attributes: Properties, children: Element[]): Element {
+  return {
+    type: "element",
+    tagName: "button",
+    properties: {
+      type: "button",
+      ariaLabel: label,
+      dataTooltip: label,
+      className: ["icon-button"],
+      ...attributes
+    },
+    children
+  }
+}
+
+function actionButton(label: string, action: "copy" | "lines" | "wrap", icon: Element): Element {
+  return iconButton(
+    label,
+    {
+      dataReadingAction: action,
+      ...(action !== "copy" ? { ariaPressed: "false" } : {})
+    },
+    [icon]
+  )
+}
+
+function copyFeedback(): Element {
+  return {
+    type: "element",
+    tagName: "span",
+    properties: { className: ["copy-feedback"], ariaHidden: "true" },
+    children: [
+      svgUse(readingIconIds.copy, "copy-idle"),
+      svgUse(readingIconIds.loaderCircle, "copy-pending"),
+      svgUse(readingIconIds.check, "copy-success"),
+      svgUse(readingIconIds.circleAlert, "copy-error")
+    ]
+  }
+}
+
+function copyControl(label: string): Element {
+  return {
+    type: "element",
+    tagName: "span",
+    properties: { className: ["inline-flex", "items-center"] },
+    children: [
+      actionButton(label, "copy", copyFeedback()),
+      {
+        type: "element",
+        tagName: "span",
+        properties: { role: "status", className: ["sr-only"] },
+        children: []
+      }
+    ]
+  }
+}
 
 function codeLanguage(pre: Element) {
   if (typeof pre.properties.dataLanguage === "string") return pre.properties.dataLanguage
@@ -19,20 +90,6 @@ function codeLanguage(pre: Element) {
         ?.toString()
         .slice(9)
     : undefined
-}
-
-function actionButton(label: string, action: "copy" | "lines" | "wrap", icon: ReturnType<typeof createElement>) {
-  const attributes = { "data-reading-action": action, "aria-pressed": action === "copy" ? undefined : false }
-  return createElement(IconButton, { label, ...attributes }, icon)
-}
-
-function copyControl(label: string) {
-  return createElement(
-    "span",
-    { className: "inline-flex items-center" },
-    actionButton(label, "copy", createElement(CopyFeedback)),
-    createElement("span", { role: "status", className: "sr-only" })
-  )
 }
 
 function mathSource(display: Element) {
@@ -51,17 +108,16 @@ export function addMathControls(display: Element) {
   if (display.properties.dataMathControls !== undefined) return false
   const formula = display.children.find((child): child is Element => child.type === "element" && Array.isArray(child.properties.className) && child.properties.className.includes("katex"))
   if (!formula) return false
-  const source = mathSource(formula)
-  if (!source) return false
+  if (!mathSource(formula)) return false
   display.properties.dataMathBlock = ""
-  display.properties.dataMathSource = source
-  formula.children.push(...renderMarkup(createElement("span", { className: "math-actions", "data-enhancement": "" }, copyControl("复制公式"))))
+  formula.children.push({
+    type: "element",
+    tagName: "span",
+    properties: { className: ["math-actions"], dataEnhancement: "" },
+    children: [copyControl("复制公式")]
+  })
   display.properties.dataMathControls = ""
   return true
-}
-
-function renderMarkup(node: ReturnType<typeof createElement>) {
-  return fromHtml(renderToStaticMarkup(node), { fragment: true }).children.filter((child): child is Element => child.type === "element")
 }
 
 export function addCodeControls(block: Element, pre: Element, index: number) {
@@ -72,19 +128,21 @@ export function addCodeControls(block: Element, pre: Element, index: number) {
     code += value
   })
   const lines = code.trimEnd().split("\n").length
-  const toolbar = createElement(
-    "div",
-    { className: language ? "code-actions code-toolbar" : "code-actions", "data-code-actions": "" },
-    language && createElement("span", { className: "code-language" }, language),
-    createElement(
-      "div",
-      { "data-code-controls": "" },
-      actionButton("显示行号", "lines", createElement(ListOrdered, { "aria-hidden": true })),
-      actionButton("开启自动换行", "wrap", createElement(WrapText, { "aria-hidden": true })),
-      copyControl("复制代码")
-    )
-  )
-  block.children.unshift(...renderMarkup(toolbar))
+  const toolbar: Element = {
+    type: "element",
+    tagName: "div",
+    properties: { className: language ? ["code-actions", "code-toolbar"] : ["code-actions"], dataCodeActions: "" },
+    children: [
+      ...(language ? [{ type: "element" as const, tagName: "span", properties: { className: ["code-language"] }, children: [{ type: "text" as const, value: language }] }] : []),
+      {
+        type: "element",
+        tagName: "div",
+        properties: { dataCodeControls: "" },
+        children: [actionButton("显示行号", "lines", svgUse(readingIconIds.listOrdered)), actionButton("开启自动换行", "wrap", svgUse(readingIconIds.wrapText)), copyControl("复制代码")]
+      }
+    ]
+  }
+  block.children.unshift(toolbar)
   if (lines <= codeFoldThreshold) return false
   pre.properties.dataCollapsed = ""
   pre.properties.dataCodeIndex = index
@@ -92,24 +150,24 @@ export function addCodeControls(block: Element, pre: Element, index: number) {
     type: "element",
     tagName: "div",
     properties: { className: ["code-fold"], dataCodeFold: "" },
-    children: renderMarkup(
-      createElement(
-        "button",
-        {
+    children: [
+      {
+        type: "element",
+        tagName: "button",
+        properties: {
           type: "button",
-          className: "code-fold-button icon-button",
-          "data-code-lines": lines,
-          "aria-expanded": false
+          className: ["code-fold-button", "icon-button"],
+          dataCodeLines: lines,
+          ariaExpanded: "false"
         },
-        createElement(ChevronDown, { "aria-hidden": true }),
-        createElement("span", null, "展开全部 (" + lines + " 行)")
-      )
-    )
+        children: [svgUse(readingIconIds.chevronDown), { type: "element", tagName: "span", properties: {}, children: [{ type: "text", value: "展开全部 (" + lines + " 行)" }] }]
+      }
+    ]
   })
   return true
 }
 
-export function tableControls(table: Element) {
+export function tableControls(table: Element): Element[] {
   if (typeof table.properties.dataTableMarkdown !== "string") {
     const rows: Element[] = []
     visit(table, "element", (node) => {
@@ -151,5 +209,12 @@ export function tableControls(table: Element) {
     )
     table.properties.dataTableMarkdown = data.join("\n")
   }
-  return renderMarkup(createElement("div", { className: "table-actions", "data-enhancement": "" }, copyControl("复制 Markdown 表格")))
+  return [
+    {
+      type: "element",
+      tagName: "div",
+      properties: { className: ["table-actions"], dataEnhancement: "" },
+      children: [copyControl("复制 Markdown 表格")]
+    }
+  ]
 }

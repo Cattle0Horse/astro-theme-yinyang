@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFile } from "node:fs/promises"
+import { readdir, readFile } from "node:fs/promises"
 import { test } from "node:test"
 import { createMarkdownProcessor } from "@astrojs/markdown-remark"
 import type { Element } from "hast"
@@ -217,6 +217,23 @@ test("renders Hugo display math and chemistry without swallowing later sections"
   assert.ok(errors.length > 0, "Expected a visible math error fallback")
   assert.match(errors[0], /\\notacommand/u)
   assert.equal(await file("posts/math-demo/index.md"), await readFile("src/content/posts/math-demo/index.md", "utf8"))
+})
+
+test("ships WOFF2-only KaTeX fonts, subsetted code font, lean sidenote bootstrap, and no duplicated math source", async () => {
+  const astroAssets = await readdir(dist + "/_astro")
+  assert.deepEqual(
+    astroAssets.filter((name) => /\.(?:woff|ttf)$/u.test(name)),
+    []
+  )
+  const codeCss = await file("fonts/code.css")
+  assert.match(codeCss, /url\([a-f0-9]+\.woff2\) format\("woff2"\)/u)
+  const mathHtml = await file("posts/math-demo/index.html")
+  assert.doesNotMatch(mathHtml, /data-math-source=/u)
+  assert.match(mathHtml, /<annotation encoding="application\/x-tex">/u)
+  const sidenotesHtml = await file("posts/sidenote-demo/index.html")
+  const sidenoteScripts = [...sidenotesHtml.matchAll(/<script>([\s\S]*?)<\/script>/gu)].map((match) => match[1]).filter((script) => script.includes("[data-has-sidenotes]"))
+  assert.equal(sidenoteScripts.length, 1)
+  assert.ok(Buffer.byteLength(sidenoteScripts[0]!) < 4096, `Expected lean sidenote bootstrap under 4KB, got ${Buffer.byteLength(sidenoteScripts[0]!)}B`)
 })
 
 test("excludes non-entry documents, drafts, and draft-only attachments", async () => {

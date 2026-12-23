@@ -12,6 +12,17 @@ export interface RenderedNote {
   rendered: RenderedEntry
 }
 
+const renderedEntries = new Map<string, Promise<RenderedEntry>>()
+
+export function cachedRenderedEntry(key: string, load: () => Promise<RenderedEntry>): Promise<RenderedEntry> {
+  if (import.meta.env.DEV) return load()
+  const cached = renderedEntries.get(key)
+  if (cached) return cached
+  const pending = load()
+  renderedEntries.set(key, pending)
+  return pending
+}
+
 export function notePreview({ entry, rendered }: RenderedNote) {
   const content = rendered.note
   if (!content) return { toggle: false }
