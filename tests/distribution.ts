@@ -56,6 +56,9 @@ try {
   build("/")
   assert.match(await output("index.html"), /我的博客/u)
   assert.match(await output("index.html"), /href="\/logo\.png"/u)
+  assert.match(await output("index.html"), /rel="apple-touch-icon"/u)
+  const starterIco = await readFile(join(consumer, "dist/favicon.ico"))
+  assert.deepEqual(starterIco.subarray(0, 6), Buffer.from([0, 0, 1, 0, 1, 0]))
   assert.match(await output("posts/hello/index.html"), /第一篇文章/u)
   assert.deepEqual(await readdir(join(consumer, "dist/posts")), ["hello"])
   for (const path of ["tags/index.html", "notes/tags/index.html"]) {
@@ -89,6 +92,8 @@ try {
     "src/assets/icons/custom-notebook.svg": navigationIcon,
     "assets/icons/legacy-feed.svg": legacyIcon,
     "public/favicon.svg": svg,
+    "src/pages/about.astro":
+      '---\nimport SiteLayout from "astro-theme-yinyang/layout"\n---\n\n<SiteLayout title="关于" schemaType="WebPage">\n  <section class="shell">\n    <h1 class="section-title">关于本站</h1>\n  </section>\n</SiteLayout>\n',
     "src/content/posts/nested/mine/index.md":
       '---\ntitle: "我的文章"\ndate: 2026-01-01\ntags: [阅读]\ncover: /favicon.svg\n---\n\n## Sidenote examples\n\n## Sidenote a examples\n\n' +
       "$\\ce{H2O}$ [附件](attachment.txt) <!-- sidenote:a -->reference<!-- /sidenote:a -->\n\n:::sidenote{#a}\n## Examples\n\n[Local heading](#examples).\n:::\n",
@@ -117,8 +122,25 @@ try {
   const article = await output("posts/nested/mine/index.html")
   assert.match(await output("index.html"), /我的独立博客/u)
   assert.match(article, /href="\/my-blog\/favicon\.svg"/u)
+  assert.doesNotMatch(article, /rel="apple-touch-icon"/u)
+  await assert.rejects(readFile(join(consumer, "dist/favicon.ico")), { code: "ENOENT" })
   assert.match(article, /property="og:image" content="https:\/\/example\.com\/my-blog\/favicon\.svg"/u)
+  assert.doesNotMatch(article, /property="og:image:width"/u)
   assert.equal(await output("favicon.svg"), svg)
+  const about = await output("about/index.html")
+  assert.match(about, /关于本站/u)
+  assert.match(about, /property="og:image" content="https:\/\/example\.com\/my-blog\/og\/site\.png"/u)
+  assert.match(await output("robots.txt"), /Sitemap: https:\/\/example\.com\/my-blog\/sitemap\.xml/u)
+  assert.match(await output("llms.txt"), /\/my-blog\/posts\/nested\/mine\/index\.md\)/u)
+  const subManifest = JSON.parse(await output("site.webmanifest")) as Record<string, unknown>
+  assert.equal(subManifest.start_url, "/my-blog/")
+  assert.match(await output("rss.xsl"), /<xsl:stylesheet/u)
+  for (const ogFile of ["og/site.png", "og/notes/2026-01/001.png"]) {
+    const png = await readFile(join(consumer, "dist", ogFile))
+    assert.deepEqual(png.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ogFile)
+    assert.equal(png.readUInt32BE(16), 1200, ogFile)
+    assert.equal(png.readUInt32BE(20), 630, ogFile)
+  }
   assert.match(article, /我的文章/u)
   assert.match(article, /class="katex"/u)
   const contents = [...article.matchAll(/<ol class="toc-links"[^>]*>([\s\S]*?)<\/ol>/gu)]

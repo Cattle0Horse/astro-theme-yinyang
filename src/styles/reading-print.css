@@ -1,0 +1,62 @@
+@media print {
+  .toc-desktop,
+  .reading-scroll-root,
+  .code-actions,
+  .code-fold,
+  .table-actions,
+  .heading-permalink,
+  [data-sidenote-dialog],
+  [data-reading-action],
+  .loading-failed {
+    display: none !important;
+  }
+
+  :root[data-js] .reading [data-code-block] > .scroll-fade > pre[data-collapsed] {
+    max-height: none;
+    overflow: visible;
+    mask-image: none;
+  }
+
+  .reading [data-code-block] {
+    overflow: visible;
+  }
+
+  .reading pre {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .reading :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+
+  .reading :is(figure, img, tr, blockquote, .katex-display, [data-sidenote]) {
+    break-inside: avoid;
+  }
+
+  .reading a {
+    background-image: none;
+    text-decoration: underline;
+  }
+
+  .reading [data-sidenote-panel] {
+    position: static;
+    width: auto;
+    margin-top: 1.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .reading [data-sidenote-panel] > section {
+    position: static;
+    top: auto !important;
+    width: auto;
+    margin-bottom: 0.75rem;
+  }
+
+  details[data-sidenote]::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+}

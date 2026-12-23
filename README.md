@@ -38,6 +38,20 @@ yinyang({
 - `colorScheme.available` 按顺序选择 `indigo`、`violet`、`teal`、`amber`、`rose` 和 `graphite` 中的配色。空数组使用全部配色。`colorScheme.default` 指定默认配色，缺省为靛蓝。默认配色不在可用列表时使用列表的第一项。
 - `colorScheme.allowUserChoice` 默认为 `true`。设为 `false` 后隐藏配色选择并固定为站点默认配色。
 
+### 站点能力与自定义页面
+
+以下能力默认开启，均可在 `yinyang()` 中关闭或自定义，关闭后不会注入对应路由，便于改用 `public/` 或 `src/pages/` 下的自定义文件：
+
+- `robots`：`true | false | { disallow?: string[]; extra?: string }`。默认生成 `/robots.txt`，禁止抓取 `*/body.md` 和 `404-articles.json`，并声明 `sitemap.xml`。
+- `sitemap`：默认为 `true`，生成带 `<lastmod>` 的 `/sitemap.xml`。
+- `llms`：默认为 `true`，生成 `/llms.txt`，列出 Blog 条目（启用 `originalMarkdown` 时指向 `index.md`）以及 `/notes/`、RSS 与 Sitemap 入口。
+- `manifest`：`true | false | { name?: string; shortName?: string; display?: "standalone" | "minimal-ui" | "browser" }`。默认生成 `/site.webmanifest`，并在 `<head>` 输出 `theme-color` 与 `apple-touch-icon`。
+- `appleTouchIcon`：指定苹果主屏幕图标路径，设为 `false` 可禁用。未自定义 `favicon` 时默认生成 `/favicon.ico`。
+- `rss.stylesheet`：默认为 `true`，生成 `/rss.xsl` 并在 RSS XML 中引用；同时输出 `<atom:link rel="self">`。
+- `seo`：`{ jsonLd?: boolean; homeSchemaType?: "WebSite" | "Blog" | "WebPage" | "CollectionPage"; ogImage?: boolean | string }`。默认输出完整 Open Graph、Twitter Card、JSON-LD（404 页不输出），并为无 `cover` 的页面自动生成 1200×630 PNG 分享卡片；传入字符串可指定静态默认图，设为 `false` 则禁用自动生成。
+
+需要添加独立静态页或自定义首页时，可从 `astro-theme-yinyang/layout` 导入 `SiteLayout` 复用页头、外观偏好、字体与 SEO 配置（可传入 `schemaType` 等属性）。
+
 ## 主题仓库开发
 
 使用 Node 24 和 pnpm。

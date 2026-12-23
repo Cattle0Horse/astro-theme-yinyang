@@ -6,6 +6,7 @@
 @import "./entries.css";
 @import "./navigation.css";
 @import "./scroll-fade.css";
+@import "./print.css";
 
 @source "../components";
 @source "../layouts";

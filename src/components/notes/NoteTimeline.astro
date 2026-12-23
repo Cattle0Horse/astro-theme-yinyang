@@ -23,7 +23,7 @@ const ticks = intervals > 0 ? Array.from({ length: intervals + 1 }, (_, i) => po
 const adjacent = (offset: number) => (months[current + offset] ? root + months[current + offset] + "/" : undefined)
 ---
 
-<ReadingEntries entries={entries} title="Notes" embedded>
+<ReadingEntries entries={entries} title="Notes" schemaType="CollectionPage" embedded>
   <fragment slot="source">{(Content: MarkdownContent) => <Content />}</fragment>
   {(notes: RenderedNote[]) => (
     <section class="shell">

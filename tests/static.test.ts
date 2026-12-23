@@ -186,8 +186,80 @@ test("publishes a sitemap with content, taxonomy, and feed routes", async () => 
   assert.match(sitemap, /\/posts\/math-demo\//u)
   assert.match(sitemap, /\/notes\//u)
   assert.match(sitemap, /\/tags\/math\//u)
+  assert.match(sitemap, /<lastmod>[^<]+<\/lastmod>/u)
   assert.doesNotMatch(sitemap, /unpublished/u)
   assert.equal((sitemap.match(/<url>/gu) ?? []).length, new Set(sitemap.match(/<loc>([^<]+)/gu)).size)
+})
+
+function assertPngSize(buffer: Buffer, width: number, height: number, label: string) {
+  assert.deepEqual(buffer.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), `${label} should be a PNG`)
+  assert.equal(buffer.readUInt32BE(16), width, `${label} width`)
+  assert.equal(buffer.readUInt32BE(20), height, `${label} height`)
+}
+
+test("publishes robots.txt, llms.txt, manifest, favicon.ico, and RSS XSL metadata", async () => {
+  const robots = await file("robots.txt")
+  assert.match(robots, /User-agent: \*/u)
+  assert.match(robots, /Allow: \//u)
+  assert.match(robots, /Disallow: .*\/\*\/body\.md/u)
+  assert.match(robots, /Disallow: .*\/404-articles\.json/u)
+  assert.match(robots, /Sitemap: https:\/\/[^/\s]+.*\/sitemap\.xml/u)
+
+  const llms = await file("llms.txt")
+  assert.match(llms, /^# /u)
+  assert.match(llms, /\/posts\/math-demo\/index\.md\)/u)
+  assert.match(llms, /\/notes\/\)/u)
+  assert.match(llms, /\/index\.xml\)/u)
+  assert.match(llms, /\/notes\/index\.xml\)/u)
+  assert.doesNotMatch(llms, /unpublished/u)
+
+  const manifest = JSON.parse(await file("site.webmanifest")) as Record<string, unknown>
+  assert.equal(manifest.start_url, base + "/")
+  assert.equal(manifest.theme_color, "#fcf8f0")
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0)
+
+  const ico = await readFile(dist + "/favicon.ico")
+  assert.deepEqual(ico.subarray(0, 6), Buffer.from([0, 0, 1, 0, 1, 0]))
+  assert.equal(ico.subarray(22 + 1, 22 + 4).toString(), "PNG")
+
+  const xsl = await file("rss.xsl")
+  assert.match(xsl, /<xsl:stylesheet/u)
+  for (const feedPath of ["index.xml", "notes/index.xml"]) {
+    const xml = await file(feedPath)
+    assert.match(xml, /<\?xml-stylesheet[^>]+rss\.xsl/u)
+    assert.match(xml, /<atom:link[^>]+rel="self"/u)
+    assert.doesNotMatch(xml, /<content:encoded>/u)
+  }
+})
+
+test("generates 1200x630 PNG OG cards and complete SEO/JSON-LD metadata", async () => {
+  assertPngSize(await readFile(dist + "/og/site.png"), 1200, 630, "og/site.png")
+  assertPngSize(await readFile(dist + "/og/posts/math-demo.png"), 1200, 630, "og/posts/math-demo.png")
+  assertPngSize(await readFile(dist + "/og/notes/2026-11/001.png"), 1200, 630, "og/notes/2026-11/001.png")
+
+  const home = await file("index.html")
+  assert.match(home, /property="og:site_name"/u)
+  assert.match(home, /property="og:locale" content="zh_CN"/u)
+  assert.match(home, /name="twitter:card" content="summary_large_image"/u)
+  assert.match(home, /name="theme-color" content="#fcf8f0" media="\(prefers-color-scheme: light\)"/u)
+  assert.match(home, /name="theme-color" content="#1b1a1d" media="\(prefers-color-scheme: dark\)"/u)
+  assert.match(home, /rel="apple-touch-icon"/u)
+  assert.match(home, /rel="manifest" href="[^"]*site\.webmanifest"/u)
+  const homeLd = JSON.parse(home.match(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/u)?.[1] ?? "{}") as Record<string, unknown>
+  assert.equal(homeLd["@type"], "Blog")
+
+  const post = await file("posts/math-demo/index.html")
+  assert.match(post, /property="og:image" content="https:\/\/[^"]+\/og\/posts\/math-demo\.png"/u)
+  assert.match(post, /property="og:image:width" content="1200"/u)
+  assert.match(post, /property="article:published_time"/u)
+  const postLd = JSON.parse(post.match(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/u)?.[1] ?? "{}") as Record<string, unknown>
+  assert.equal(postLd["@type"], "BlogPosting")
+  assert.ok(postLd.datePublished)
+  assert.ok(postLd.mainEntityOfPage)
+  assert.ok(postLd.inLanguage)
+
+  const notFound = await file("404.html")
+  assert.doesNotMatch(notFound, /application\/ld\+json/u)
 })
 
 test("renders Hugo display math and chemistry without swallowing later sections", async () => {

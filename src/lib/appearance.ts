@@ -8,6 +8,11 @@ export interface Appearance {
   size: FontSize
 }
 
+export interface ThemeColors {
+  light: string
+  dark: string
+}
+
 export interface AppearanceStore {
   read: () => Appearance
   subscribe: (listener: () => void) => () => void
@@ -28,6 +33,10 @@ export function startAppearance(palettes: readonly string[], initial: Appearance
   if (window.yinyangAppearance) return
   const key = "yinyang:appearance"
   const media = matchMedia("(prefers-color-scheme: dark)")
+  const themeColors: ThemeColors = {
+    light: document.querySelector<HTMLMetaElement>('meta[name="theme-color"][media*="light"]')?.content || "#fcf8f0",
+    dark: document.querySelector<HTMLMetaElement>('meta[name="theme-color"][media*="dark"]')?.content || "#1b1a1d"
+  }
   const listeners = new Set<() => void>()
   const modes = ["system", "light", "dark"]
   const sizes = [14, 15, 16, 17, 18]
@@ -47,11 +56,17 @@ export function startAppearance(palettes: readonly string[], initial: Appearance
   })
   let current = normalize(stored())
   const apply = (root: HTMLElement) => {
-    const scheme = root.ownerDocument.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+    const doc = root.ownerDocument
+    const scheme = doc.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+    const resolved = current.mode === "system" ? (media.matches ? "dark" : "light") : current.mode
     if (scheme) scheme.content = current.mode === "system" ? "light dark" : current.mode
+    const lightTheme = doc.querySelector<HTMLMetaElement>('meta[name="theme-color"][media*="light"]')
+    const darkTheme = doc.querySelector<HTMLMetaElement>('meta[name="theme-color"][media*="dark"]')
+    if (lightTheme) lightTheme.content = current.mode === "system" ? themeColors.light : themeColors[resolved]
+    if (darkTheme) darkTheme.content = current.mode === "system" ? themeColors.dark : themeColors[resolved]
     root.dataset.js = ""
     root.dataset.themeMode = current.mode
-    root.dataset.theme = current.mode === "system" ? (media.matches ? "dark" : "light") : current.mode
+    root.dataset.theme = resolved
     root.dataset.palette = current.palette
     root.dataset.fontSize = String(current.size)
   }

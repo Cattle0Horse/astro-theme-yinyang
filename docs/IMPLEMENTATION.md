@@ -20,7 +20,10 @@
 ## 内容与发布
 
 - 内容入口和字段见 [写作说明](../README.md#写作)以及 `src/collections.ts`。纯日期保留原始日历日期，带时区的时间戳按站点时区显示和分组。
-- Posts 和 Notes 的详情分别使用 `/posts/<slug>/` 和 `/notes/YYYY-MM/NNN/`。Blog 和 Notes 分别在 `/index.xml` 和 `/notes/index.xml` 提供 RSS。
+- Posts 和 Notes 的详情分别使用 `/posts/<slug>/` 和 `/notes/YYYY-MM/NNN/`。Blog 和 Notes 分别在 `/index.xml` 和 `/notes/index.xml` 提供仅摘要 RSS，包含 `<atom:link rel="self">`，默认关联 `/rss.xsl` 样式表以改善浏览器直接访问体验。
+- 默认通过条件注入生成 `/robots.txt`（默认屏蔽 `*/body.md` 和 `404-articles.json` 并指向 `sitemap.xml`）、带 `<lastmod>` 的 `/sitemap.xml`、`/llms.txt`（列出 Blog 与 `/notes/`、订阅入口，不含草稿）、`/site.webmanifest` 以及未自定义 `favicon` 时的 `/favicon.ico`。对应选项关闭时不注入路由，避免与站点自定义文件冲突。
+- 社交分享元数据输出完整的 Open Graph、Twitter Card 与可扩展 JSON-LD（404 页省略 JSON-LD 与默认分享图）。启用 `seo.ogImage`（默认 `true`）时，构建期通过 `satori` 和 `@resvg/resvg-js` 使用裁剪为 `sfnt` 的 OPPO Sans 生成 1200×630 PNG 分享卡片（`/og/site.png`、`/og/posts/...png`、`/og/notes/...png`），显式 `cover` 始终优先。
+- 打印样式（`src/styles/print.css`、`src/styles/reading-print.css`）在打印时强制白底黑字、隐藏页头导航与交互控件、展开折叠代码块与旁注，并将暗色 Shiki 覆盖限定在 `@media not print`。
 - 附件发布限于已发表条目引用、且位于条目目录内的非 Markdown 文件。每条内容的附件清单由静态端点和图片预览共用。附件以详情 URL 为基准发布，嵌入列表的 Note 也以其详情 URL 解析相对资源。正文和分享封面使用同一套站点路径前缀规则。生产构建中发布的 PNG/JPEG 附件经 `sharp` 无损/高质压缩，仅在体积更小时替换原字节。
 - Markdown 在构建期通过 remark 和 rehype 转换，Shiki 负责代码高亮，KaTeX 负责公式渲染。一个页面嵌入多条 Note 时，正文 ID 和同页引用按条目限定。
 - Markdown 保留作者输入的引号、连字符和省略点。Unified 处理器关闭 SmartyPants 的自动标点转换。
@@ -68,7 +71,7 @@
 
 ## 主题包与站点模板
 
-`astro-theme-yinyang` 提供 integration 和集合定义。主题仓库的演示站和 `starter/` 共用这两处入口。创建站点和安装主题依赖都使用 GitHub 的 `main` 分支。运行 `pnpm update astro-theme-yinyang` 时，pnpm 将锁文件更新到分支的最新提交。`package.json` 的 `files` 声明主题包所需源码。分发验证覆盖从无标签的 `main` 安装、子路径构建以及更新主题后的用户文件完整性。
+`astro-theme-yinyang` 提供 integration、集合定义和 `SiteLayout` 布局（`./layout`）。主题仓库的演示站和 `starter/` 共用这些入口。创建站点和安装主题依赖都使用 GitHub 的 `main` 分支。运行 `pnpm update astro-theme-yinyang` 时，pnpm 将锁文件更新到分支的最新提交。`package.json` 的 `files` 声明主题包所需源码。分发验证覆盖从无标签的 `main` 安装、子路径构建以及更新主题后的用户文件完整性。
 
 标签页图标按 URL 加载，自定义文件由 `public/` 原样发布。导航 SVG 属于构建输入，默认从站点的 `src/assets/icons/` 读取，也支持 Hugo 的 `assets/icons/`，构建时内联到页头。
 

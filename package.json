@@ -7,7 +7,8 @@
   "type": "module",
   "exports": {
     ".": "./src/integration.ts",
-    "./collections": "./src/collections.ts"
+    "./collections": "./src/collections.ts",
+    "./layout": "./src/layouts/SiteLayout.astro"
   },
   "files": [
     "src/assets",
@@ -48,6 +49,7 @@
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/rss": "^4.0.20",
     "@prettier/parse-srcset": "^3.1.0",
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
     "@zf-web-font/opposans": "0.2.0",
     "budoux": "^0.10.5",
@@ -69,6 +71,7 @@
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
     "rolldown": "^1.5.0",
+    "satori": "^0.67.1",
     "subset-font": "2.10.0",
     "tailwindcss": "^4.3.5",
     "unist-util-visit": "^5.2.0",

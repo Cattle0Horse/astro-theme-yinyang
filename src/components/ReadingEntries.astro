@@ -7,6 +7,7 @@ import { cachedRenderedEntry } from "../lib/entry-render"
 import { publishedAttachments } from "../lib/attachments"
 import SiteLayout from "../layouts/SiteLayout.astro"
 import ReadingScripts from "./ReadingScripts.astro"
+import type { SchemaType } from "../site.config"
 
 interface Props {
   entries: Entry[]
@@ -14,6 +15,11 @@ interface Props {
   title: string
   description?: string
   image?: string
+  imageAuto?: boolean
+  schemaType?: SchemaType
+  publishedTime?: string
+  tags?: readonly string[]
+  lang?: string
 }
 
 const { entries, embedded = false, ...metadata } = Astro.props

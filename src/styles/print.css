@@ -1,0 +1,55 @@
+@page {
+  margin: 1.6cm 1.5cm;
+}
+
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --paper: #fff;
+    --paper-light: #fff;
+    --paper-dark: #fff;
+    --ink: #111;
+    --prose-ink: #1a1a1a;
+    --muted: #555;
+    --secondary-ink: #444;
+    --rule: #d4d4d8;
+    --rule-light: #e4e4e7;
+    --code-bg: #f6f6f7;
+    --code-rule: #d4d4d8;
+    --table-head: #f2f2f4;
+    --table-stripe: #fafafa;
+  }
+
+  .skip-link,
+  .site-header .site-description,
+  .site-header .header-row,
+  .navigation-loading,
+  .article-toolbar,
+  .article-edit,
+  .notes-pagination,
+  .month-rail,
+  .month-view,
+  .month-messages,
+  [role="tooltip"] {
+    display: none !important;
+  }
+
+  .site-header {
+    padding-block: 0 0.75rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .shell {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  .scroll-fade,
+  .scroll-fade > * {
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
+  }
+}

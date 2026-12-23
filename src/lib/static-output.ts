@@ -21,13 +21,18 @@ const types: Record<string, string> = {
   ".md": "text/markdown; charset=utf-8"
 }
 
+const escapeXml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;")
+
 export async function feed(section: Section, origin: URL) {
   const entries = await published(section)
+  const selfUrl = new URL(basePath(section === "notes" ? "notes/index.xml" : "index.xml"), origin).href
   return rss({
     site: new URL(basePath(section === "notes" ? "notes/" : ""), origin),
     title: section === "notes" ? site.title + " · Notes" : site.title,
     description: site.description,
-    customData: "<language>" + site.language + "</language>",
+    xmlns: { atom: "http://www.w3.org/2005/Atom" },
+    stylesheet: site.rss.stylesheet ? basePath("rss.xsl") : undefined,
+    customData: `<language>${escapeXml(site.language)}</language><atom:link href="${escapeXml(selfUrl)}" rel="self" type="application/rss+xml"/>`,
     items: entries.map((entry) => {
       const title = entryTitle(entry)
       return {

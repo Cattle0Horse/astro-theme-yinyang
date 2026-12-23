@@ -12,7 +12,7 @@ const { section, tags } = Astro.props
 const title = section === "notes" ? "Notes 标签" : "Blog 标签"
 ---
 
-<SiteLayout title={title}>
+<SiteLayout title={title} schemaType="CollectionPage">
   <section class="shell">
     <h1 class="section-title">{title}</h1>
     {tags.length ? (

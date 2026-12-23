@@ -10,7 +10,7 @@ export async function getStaticPaths() {
 const { label, entries } = Astro.props
 ---
 
-<SiteLayout title={label}>
+<SiteLayout title={label} schemaType="CollectionPage">
   <section class="shell">
     <h1 class="section-title">
       <span data-entry-tag-heading>#{label}</span>

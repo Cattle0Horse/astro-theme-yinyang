@@ -8,6 +8,8 @@ import { entryPath, entryTitle } from "../lib/content"
 import { dateParts } from "../lib/content-format"
 import { articleEditUrl } from "../lib/edit-page"
 import { resolveResourceUrl } from "../lib/markdown/resources"
+import { basePath } from "../lib/content-format"
+import { ogPathForEntry } from "../lib/og-image"
 import type { MarkdownContent, RenderedEntry } from "../lib/entry-render"
 import type { Entry } from "../lib/content"
 import { site } from "../site.config"
@@ -23,7 +25,13 @@ const { entry } = Astro.props
 const title = entryTitle(entry)
 const href = entryPath(entry)
 const description = entry.data.description || title
-const image = entry.data.cover ? resolveResourceUrl(entry.data.cover, new URL(href, Astro.site), import.meta.env.BASE_URL).href : undefined
+const origin = Astro.site ?? new URL("https://example.com")
+const image = entry.data.cover
+  ? resolveResourceUrl(entry.data.cover, new URL(href, origin), import.meta.env.BASE_URL).href
+  : site.seo.ogImage === true
+    ? new URL(basePath(ogPathForEntry(entry)), origin).href
+    : undefined
+const imageAuto = !entry.data.cover && site.seo.ogImage === true
 const ai = entry.data.ai
 const editUrl = articleEditUrl(entry)
 const { date } = entry.data
@@ -31,7 +39,7 @@ const { year, month, day, time } = dateParts(date)
 const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
 ---
 
-<ReadingEntries entries={[entry]} title={title} description={description} image={image}>
+<ReadingEntries entries={[entry]} title={title} description={description} image={image} imageAuto={imageAuto} publishedTime={date} tags={entry.data.tags} lang={entry.data.lang}>
   <fragment slot="source">{(Content: MarkdownContent) => <Content />}</fragment>
   {([{ rendered }]: { rendered: RenderedEntry }[]) => (
     <article class="article shell" data-entry-detail={href}>

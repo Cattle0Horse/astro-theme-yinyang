@@ -2,11 +2,12 @@
 import SiteLayout from "../layouts/SiteLayout.astro"
 import PostTimeline from "../components/PostTimeline.astro"
 import { published } from "../lib/content"
+import { site } from "../site.config"
 
 const posts = await published("posts")
 ---
 
-<SiteLayout>
+<SiteLayout schemaType={site.seo.homeSchemaType}>
   <div class="shell">
     <h1 class="sr-only">Blog</h1>
     <PostTimeline entries={posts} />

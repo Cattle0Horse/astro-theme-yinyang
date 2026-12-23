@@ -1,5 +1,6 @@
 import type { AstroIntegration } from "astro"
 import { readFile } from "node:fs/promises"
+import { fileURLToPath } from "node:url"
 import { unified } from "@astrojs/markdown-remark"
 import react from "@astrojs/react"
 import tailwind from "@tailwindcss/vite"
@@ -15,14 +16,13 @@ import { inlineReading } from "./lib/inline-reading.ts"
 import { morphIconsPlugin } from "./lib/morph-icons-plugin.ts"
 import type { ThemeOptions } from "./site.config.ts"
 
-export type { NavigationItem, ThemeOptions } from "./site.config.ts"
+export type { ManifestOptions, NavigationItem, RobotsOptions, RssOptions, SchemaType, SeoOptions, ThemeOptions } from "./site.config.ts"
 
 const routes = {
   "/": "index.astro",
   "/404": "404.astro",
   "/404-articles.json": "404-articles.json.ts",
   "/index.xml": "index.xml.ts",
-  "/sitemap.xml": "sitemap.xml.ts",
   "/posts/[...id]": "posts/[...id]/index.astro",
   "/tags": "tags/index.astro",
   "/tags/[tag]": "tags/[tag].astro",
@@ -44,7 +44,16 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
       hooks: {
         "astro:build:done": buildFonts,
         "astro:config:setup": ({ command, injectRoute, updateConfig }) => {
-          if (!options.favicon) injectRoute({ pattern: "/logo.png", entrypoint: new URL("./routes/logo.png.ts", import.meta.url) })
+          if (!options.favicon) {
+            injectRoute({ pattern: "/logo.png", entrypoint: new URL("./routes/logo.png.ts", import.meta.url) })
+            injectRoute({ pattern: "/favicon.ico", entrypoint: new URL("./routes/favicon.ico.ts", import.meta.url) })
+          }
+          if (options.robots !== false) injectRoute({ pattern: "/robots.txt", entrypoint: new URL("./routes/robots.txt.ts", import.meta.url) })
+          if (options.sitemap !== false) injectRoute({ pattern: "/sitemap.xml", entrypoint: new URL("./routes/sitemap.xml.ts", import.meta.url) })
+          if (options.llms !== false) injectRoute({ pattern: "/llms.txt", entrypoint: new URL("./routes/llms.txt.ts", import.meta.url) })
+          if (options.manifest !== false) injectRoute({ pattern: "/site.webmanifest", entrypoint: new URL("./routes/site.webmanifest.ts", import.meta.url) })
+          if (options.rss?.stylesheet !== false) injectRoute({ pattern: "/rss.xsl", entrypoint: new URL("./routes/rss.xsl.ts", import.meta.url) })
+          if ((options.seo?.ogImage ?? true) === true) injectRoute({ pattern: "/og/[...slug].png", entrypoint: new URL("./routes/og/[...slug].png.ts", import.meta.url) })
           for (const [pattern, file] of Object.entries(routes)) {
             injectRoute({ pattern, entrypoint: new URL("./routes/" + file, import.meta.url) })
           }
@@ -85,7 +94,16 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
                 },
                 tailwind()
               ],
-              define: { __YINYANG_OPTIONS__: JSON.stringify(options) }
+              define: {
+                __YINYANG_OPTIONS__: JSON.stringify(options),
+                __YINYANG_OG_DEPS__: JSON.stringify({
+                  satori: import.meta.resolve("satori"),
+                  subsetFont: import.meta.resolve("subset-font"),
+                  resvg: fileURLToPath(import.meta.resolve("@resvg/resvg-js")),
+                  fontRegular: fileURLToPath(import.meta.resolve("@zf-web-font/opposans/OPPOSans-Regular.woff2")),
+                  fontMedium: fileURLToPath(import.meta.resolve("@zf-web-font/opposans/OPPOSans-Medium.woff2"))
+                })
+              }
             },
             markdown: {
               syntaxHighlight: { type: "shiki", excludeLangs: ["math", "plaintext"] },
