@@ -6,7 +6,7 @@ import { prepareReading, preloadReadingActions } from "./reading-resources"
 import "./image-zoom-trigger"
 import { beginNavigationLoading } from "./navigation-loading"
 import { returnToPageStart } from "./reading-history"
-import { prepareNoteReturn } from "../components/notes/note-place"
+import { prepareNoteNavigation } from "../components/notes/note-place"
 
 void prepareReading(document)
 
@@ -65,7 +65,7 @@ document.addEventListener("astro:before-preparation", (event) => {
       if (reading) {
         // Slow optional modules must not hold the article behind the loading indicator.
         const budget = AbortSignal.timeout(150)
-        const restore = preparation.navigationType === "traverse" && prepareNoteReturn(preparation.newDocument, signal, budget)
+        const restore = prepareNoteNavigation(preparation.newDocument, preparation.navigationType === "traverse", signal, budget)
         const ready = restore ? Promise.allSettled([reading, restore]) : reading
         await Promise.race([ready, new Promise<Event>((resolve) => budget.addEventListener("abort", resolve, { once: true }))])
       }

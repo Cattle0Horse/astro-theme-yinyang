@@ -1,9 +1,10 @@
 import type { TransitionBeforePreparationEvent } from "astro:transitions/client"
+import { beginNavigationLoading } from "../../lib/navigation-loading"
 import { installReadingFeature, refreshReadingFeatures } from "../../lib/reading-features"
 import { scrollToReadingPosition } from "../../lib/reading-scroll"
 import { mountMonthRail } from "./month-rail"
 import { loadNotePlace, restoreNoteFocus, saveNotePlace, selectMonth, type ViewState } from "./note-place"
-import { adoptMonth, createMonthSource } from "./month-source"
+import { adoptMonth, createMonthSource, prepareMonth } from "./month-source"
 import { prepareMonthLayout, stickyHeaderHeight } from "./month-layout"
 import { leaveMonth, revealMonth } from "./note-motion"
 import { mountNoteMonth } from "./note-views"
@@ -32,7 +33,9 @@ function mountStream(stream: HTMLElement) {
   let header = 0
   let frame = 0
   let generation = 0
-  let destination: { index: number; replace: boolean } | undefined
+  let destination: { index: number; replace: boolean; endLoading?: () => void } | undefined
+  const extending = new Map<number, { version: number; endLoading?: () => void }>()
+  let touchOrigin: { x: number; y: number } | undefined
   let cancelMove: (() => void) | undefined
   let exitMotion: Animation | undefined
   let idle = 0
@@ -100,12 +103,25 @@ function mountStream(stream: HTMLElement) {
     group.remove()
   }
 
+  function setLoading(slot: { endLoading?: () => void }, active: boolean) {
+    if (active) slot.endLoading ??= beginNavigationLoading()
+    else {
+      slot.endLoading?.()
+      slot.endLoading = undefined
+    }
+  }
+
+  function clearExtendingLoading() {
+    for (const slot of extending.values()) setLoading(slot, false)
+  }
+
   function interrupt() {
     if (!destination) return
     generation++
+    destination.endLoading?.()
     destination = undefined
     exitMotion?.cancel()
-    source.discardExcept()
+    exitMotion = undefined
     messages.replaceChildren()
     rail?.select(active)
     schedule()
@@ -149,17 +165,31 @@ function mountStream(stream: HTMLElement) {
     if (!months[i] || failed.has(i)) return
     const margin = above ? header - top(edge) : bottom(edge) - innerHeight
     const waiting = margin < -1
-    if (source.updatePending(i, waiting) || margin > innerHeight * 0.75) return
+    const existing = extending.get(i)
+    if (existing && existing.version === generation) {
+      setLoading(existing, waiting)
+      return
+    }
+    if (margin > innerHeight * 0.75) return
     const version = generation
+    const slot: { version: number; endLoading?: () => void } = { version }
+    setLoading(slot, waiting)
+    extending.set(i, slot)
+    const stale = () => signal.aborted || version !== generation || destination || cancelMove || edge !== (above ? first() : last())
     try {
-      const result = await source.request(i, waiting)
-      if (signal.aborted || version !== generation || destination || cancelMove || edge !== (above ? first() : last())) return
-      const group = adoptMonth(result, document)
+      const snapshot = await source.load(i)
+      if (stale()) return
+      const month = await prepareMonth(snapshot)
+      if (stale()) return
+      const group = adoptMonth(month, document)
       insert(group, above)
       if (top(group) < innerHeight && bottom(group) > header) revealMonth(group, above ? -1 : 1)
       schedule()
     } catch {
       if (generation === version) failure(i, () => void extend(direction))
+    } finally {
+      setLoading(slot, false)
+      if (extending.get(i) === slot) extending.delete(i)
     }
   }
 
@@ -188,6 +218,8 @@ function mountStream(stream: HTMLElement) {
 
   function onTouch(event: TouchEvent) {
     touching = event.touches.length > 0
+    const touch = event.type === "touchstart" && event.touches.length === 1 ? event.touches[0] : undefined
+    touchOrigin = touch ? { x: touch.clientX, y: touch.clientY } : undefined
     updateStart()
   }
 
@@ -220,20 +252,36 @@ function mountStream(stream: HTMLElement) {
     failed.clear()
     const version = ++generation
     exitMotion?.cancel()
+    exitMotion = undefined
+    const previous = destination
+    const existing = mounted.get(i)
+    // Start the new loading token before releasing the previous ones so the
+    // global indicator transitions seamlessly across consecutive jumps.
+    const endLoading = existing ? undefined : beginNavigationLoading()
+    previous?.endLoading?.()
+    clearExtendingLoading()
     // A previous move may settle while the new month is loading. All further
     // steps in that chain still replace the same history entry.
-    const replace = !!cancelMove || !!destination?.replace
-    destination = { index: i, replace }
+    const replace = !!cancelMove || !!previous?.replace
+    destination = { index: i, replace, endLoading }
     // Step from the requested month even while its response is still pending.
     rail?.select(i)
-    source.discardExcept(i)
-    const existing = mounted.get(i)
+    const distant = !existing && (i < index(first()) - 1 || i > index(last()) + 1)
+    if (!existing) {
+      const keep = new Set([i - 1, i, i + 1])
+      if (!distant) {
+        keep.add(index(first()) - 1)
+        keep.add(index(last()) + 1)
+      }
+      source.discardExcept(keep)
+    }
     try {
       // Let the current scroll continue until the next target can take over.
-      const result = existing ? undefined : await source.request(i, true)
+      const snapshot = existing ? undefined : await source.load(i)
+      if (signal.aborted || version !== generation) return
+      const incoming = snapshot ? await prepareMonth(snapshot) : undefined
       if (signal.aborted || version !== generation) return
       const direction = i > active ? 1 : -1
-      const distant = !existing && (i < index(first()) - 1 || i > index(last()) + 1)
       const skipScroll = existing ? Math.abs(top(existing.group) - header) > innerHeight * 3 : distant
       if (skipScroll) {
         const leaving = mounted.get(active)?.group
@@ -245,9 +293,9 @@ function mountStream(stream: HTMLElement) {
         }
       }
       if (!replace) save()
-      if (result) {
+      if (incoming) {
         if (distant) for (const month of mounted.values()) remove(month.group)
-        insert(adoptMonth(result, document), !distant && i < index(first()))
+        insert(adoptMonth(incoming, document), !distant && i < index(first()))
       }
       const month = mounted.get(i)!
       month.open()
@@ -268,6 +316,7 @@ function mountStream(stream: HTMLElement) {
         failure(i, () => void jump(i))
       }
     } finally {
+      endLoading?.()
       if (generation === version) {
         destination = undefined
         schedule()
@@ -280,6 +329,7 @@ function mountStream(stream: HTMLElement) {
   }
 
   function beforeNavigation(event: Event) {
+    if (event.defaultPrevented) return
     interrupt()
     const navigation = event as TransitionBeforePreparationEvent
     if (navigation.navigationType !== "traverse") return save()
@@ -320,30 +370,46 @@ function mountStream(stream: HTMLElement) {
   )
   document.addEventListener("scrollend", settled, { signal })
   document.addEventListener("yinyang:reading-scroll-end", endMove, { signal })
-  window.addEventListener("wheel", interrupt, { passive: true, signal })
+  window.addEventListener(
+    "wheel",
+    (event) => {
+      if (event.ctrlKey || Math.abs(event.deltaY) < 1 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+      interrupt()
+    },
+    { passive: true, signal }
+  )
   window.addEventListener(
     "touchmove",
     (event) => {
-      if (!control?.contains(event.target as Node)) interrupt()
+      if (event.touches.length !== 1 || !touchOrigin || control?.contains(event.target as Node)) return
+      const touch = event.touches[0]!
+      const dx = Math.abs(touch.clientX - touchOrigin.x)
+      const dy = Math.abs(touch.clientY - touchOrigin.y)
+      if (dy >= 6 && dy >= dx) interrupt()
     },
     { passive: true, signal }
   )
   document.addEventListener(
     "pointerdown",
     (event) => {
-      if (!(event.target instanceof Element && event.target.closest(".month-rail a"))) interrupt()
+      if (event.button !== 0 || !event.isPrimary || !(event.target instanceof Node)) return
+      if (list.contains(event.target)) interrupt()
     },
     { signal }
   )
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.key === "Escape") interrupt()
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      if (list.querySelector("[data-peeking]") || document.querySelector("dialog[open]")) return
+      interrupt()
     },
     { signal }
   )
   document.addEventListener("astro:before-preparation", beforeNavigation, { signal })
   return () => {
+    destination?.endLoading?.()
+    clearExtendingLoading()
     controller.abort()
     exitMotion?.cancel()
     clearTimeout(idle)

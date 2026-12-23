@@ -438,6 +438,10 @@ test("going forward to a settled month keeps brief choices in the neighboring mo
 })
 
 test("repeated month steps supersede a pending request and keep the last destination", async ({ page }) => {
+  let requests = 0
+  page.on("request", (request) => {
+    if (request.url().endsWith("/notes/2026-08/")) requests++
+  })
   const release = await holdMonth(page, "2026-08")
   await page.goto("/notes/2026-10/")
   const older = page.getByRole("link", { name: /更早的月份/u })
@@ -452,9 +456,14 @@ test("repeated month steps supersede a pending request and keep the last destina
   await expect(page.locator('[data-month="2026-07"] .one-month')).toBeInViewport()
   await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 07 月")
   await expect(page.getByRole("button", { name: "重试" })).toHaveCount(0)
+  expect(requests).toBe(1)
 })
 
 test("reversing a pending month step goes to the month heading even from mid-month", async ({ page }) => {
+  let requests = 0
+  page.on("request", (request) => {
+    if (request.url().endsWith("/notes/2026-08/")) requests++
+  })
   const release = await holdMonth(page, "2026-08")
   await page.goto("/notes/2026-10/")
   const october = page.locator('[data-month="2026-10"]')
@@ -473,6 +482,138 @@ test("reversing a pending month step goes to the month heading even from mid-mon
   await expect(page.locator('[data-month="2026-08"]')).toHaveCount(1)
   await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 10 月")
   await expect(page).toHaveURL(/\/notes\/2026-10\/$/u)
+  expect(requests).toBe(1)
+})
+
+test("interrupting an adjacent jump cancels the jump and loading state without aborting or duplicating the request", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  let requests = 0
+  let aborted = 0
+  page.on("request", (request) => {
+    if (request.url().endsWith("/notes/2026-08/")) requests++
+  })
+  page.on("requestfailed", (request) => {
+    if (request.url().endsWith("/notes/2026-08/")) aborted++
+  })
+  const release = await holdMonth(page, "2026-08")
+  const notice = page.getByRole("status", { includeHidden: true }).filter({ hasText: "正在加载" })
+  try {
+    await page.goto("/notes/2026-10/")
+    await waitForPageEntrance(page)
+    await page.getByRole("link", { name: /更早的月份/u }).click()
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 08 月")
+    await expect(notice).toBeVisible()
+    await page.mouse.wheel(0, 40)
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 10 月")
+    await expect(notice).toBeHidden()
+  } finally {
+    release()
+  }
+  await expect(page.locator('[data-month="2026-08"]')).toHaveCount(1)
+  await expect(page).toHaveURL(/\/notes\/2026-10\/$/u)
+  expect(aborted).toBe(0)
+  expect(requests).toBe(1)
+})
+
+test("non-interrupting inputs during a pending jump keep it active", async ({ page }) => {
+  const release = await holdMonth(page, "2026-07")
+  const slider = page.getByRole("slider")
+  try {
+    await page.goto("/notes/2026-08/")
+    const note = page.locator('[data-month="2026-08"] .note-entry').first()
+    await note.locator(".entry-toggle").click()
+    await page.mouse.move(0, 0)
+    await expect(note.locator(".reading")).toBeHidden()
+    await waitForPageEntrance(page)
+    await page.getByRole("link", { name: /更早的月份/u }).click()
+    await expect(slider).toHaveAttribute("aria-valuetext", "2026 年 07 月")
+
+    await note.click({ button: "right" })
+    await page.mouse.wheel(80, 0)
+    await page.evaluate(() => window.dispatchEvent(new WheelEvent("wheel", { ctrlKey: true, deltaY: 60, bubbles: true, cancelable: true })))
+    await page.locator(".section-title").click()
+
+    const grip = (await page.locator(".month-grip").boundingBox())!
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.keyboard.press("Escape")
+    await page.mouse.up()
+
+    await note.locator(".entry-toggle").hover()
+    await expect(note.locator(".reading")).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(note.locator(".reading")).toBeHidden()
+
+    await expect(slider).toHaveAttribute("aria-valuetext", "2026 年 07 月")
+    await expect(page).toHaveURL(/\/notes\/2026-08\/$/u)
+  } finally {
+    release()
+  }
+  await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+})
+
+test("superseding a distant jump with another unmounted target aborts the skipped distant request", async ({ page }) => {
+  const releaseNovember = await holdMonth(page, "2026-11")
+  const releaseAugust = await holdMonth(page, "2026-08")
+  const novemberRequested = page.waitForRequest("**/notes/2026-11/")
+  const novemberAborted = new Promise<string | undefined>((resolve) => {
+    page.on("requestfailed", (request) => {
+      if (request.url().endsWith("/notes/2026-11/")) resolve(request.failure()?.errorText)
+    })
+  })
+  try {
+    await page.goto("/notes/2026-07/")
+    const slider = page.getByRole("slider")
+    await expect(slider).toBeEnabled()
+    await slider.evaluate((input: HTMLInputElement) => {
+      input.value = "0"
+      input.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    await novemberRequested
+    await expect(slider).toHaveAttribute("aria-valuetext", "2026 年 11 月")
+    await slider.evaluate((input: HTMLInputElement) => {
+      input.value = "2"
+      input.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    await expect(slider).toHaveAttribute("aria-valuetext", "2026 年 08 月")
+    expect(await novemberAborted).toBe("net::ERR_ABORTED")
+  } finally {
+    releaseNovember()
+    releaseAugust()
+  }
+  await expect(page).toHaveURL(/\/notes\/2026-08\/$/u)
+  await expect(page.locator('[data-month="2026-08"] .one-month')).toBeInViewport()
+})
+
+test("jumping back to a previously viewed or initial month reuses cached HTML without refetching", async ({ page }) => {
+  const requests = { "2026-11": 0, "2026-07": 0 }
+  page.on("request", (request) => {
+    if (request.url().endsWith("/notes/2026-11/")) requests["2026-11"]++
+    if (request.url().endsWith("/notes/2026-07/")) requests["2026-07"]++
+  })
+  await page.goto("/notes/")
+  const slider = page.getByRole("slider")
+  await expect(slider).toBeEnabled()
+  const jump = (value: string) =>
+    slider.evaluate((input: HTMLInputElement, next: string) => {
+      input.value = next
+      input.dispatchEvent(new Event("change", { bubbles: true }))
+    }, value)
+
+  await jump("3")
+  await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+  await expect(page.locator('[data-month="2026-11"]')).toHaveCount(0)
+  expect(requests["2026-07"]).toBe(1)
+
+  await jump("0")
+  await expect(page).toHaveURL(/\/notes\/2026-11\/$/u)
+  await expect(page.locator('[data-month="2026-11"] .one-month')).toBeInViewport()
+  await expect(page.locator('[data-month="2026-11"] [data-has-sidenotes][data-enhanced]')).toHaveCount(1)
+  expect(requests["2026-11"]).toBe(0)
+
+  await jump("3")
+  await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+  expect(requests["2026-07"]).toBe(1)
 })
 
 for (const input of ["pointer", "keyboard"]) {

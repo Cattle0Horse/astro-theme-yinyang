@@ -1,4 +1,5 @@
 import { pushReadingEntry } from "../../lib/reading-history"
+import { saveMonthSnapshot } from "./month-snapshot"
 
 export interface ViewState {
   brief: Set<string>
@@ -50,12 +51,14 @@ export function selectMonth(path: string, replace: boolean) {
   else pushReadingEntry(path, reset)
 }
 
-// Brief and collapsed months can put several months in the same viewport.
-// Only restore a contiguous sequence that still matches the current archive.
-export function prepareNoteReturn(page: Document, navigation: AbortSignal, budget: AbortSignal) {
+// Snapshot the incoming month before swap, and on history returns also
+// restore a contiguous sequence that still matches the current archive.
+export function prepareNoteNavigation(page: Document, traverse: boolean, navigation: AbortSignal, budget: AbortSignal) {
   const stream = page.querySelector<HTMLElement>(".note-stream")
   const first = stream?.querySelector<HTMLElement>(".note-month")
   if (!stream || !first) return
+  saveMonthSnapshot(first)
+  if (!traverse) return
   const place = loadNotePlace(first)
   if (!Array.isArray(place?.following) || !place.following.length) return
   const months = stream.dataset.months!.split(",")

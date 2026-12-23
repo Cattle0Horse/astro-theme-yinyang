@@ -87,8 +87,9 @@ function hoverPreview(panel: HTMLElement, items: Map<HTMLElement, NoteItem>, sta
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== "Escape") return
-      if (active?.body.contains(document.activeElement)) active.button.focus({ preventScroll: true })
+      if (event.key !== "Escape" || !active) return
+      event.preventDefault()
+      if (active.body.contains(document.activeElement)) active.button.focus({ preventScroll: true })
       dismiss(true)
     },
     { signal }

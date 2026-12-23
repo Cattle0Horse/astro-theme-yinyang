@@ -155,6 +155,7 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
     "keydown",
     (e) => {
       if (e.key === "Escape") {
+        if (press || rail.hasAttribute("data-hint")) e.preventDefault()
         cancelled = !!press
         finish(true)
         hideHint()

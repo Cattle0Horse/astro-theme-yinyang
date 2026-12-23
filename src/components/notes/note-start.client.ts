@@ -1,10 +1,12 @@
 import { measureNoteLines, prepareMonthLayout, stickyHeaderHeight } from "./month-layout"
+import { saveMonthSnapshot } from "./month-snapshot"
 
 // The parser runs this before deferred modules on a direct visit. Client
 // navigations restore the destination during Astro's swap instead.
 const stream = document.currentScript?.closest<HTMLElement>(".note-stream")
 if (stream && document.readyState === "loading") {
   const initial = stream.querySelector<HTMLElement>(".note-month")!
+  saveMonthSnapshot(initial)
   const list = initial.parentElement!
   // Hold only the start of the existing fade, never the page or the rail.
   // A streamed document may already be on screen by the time this script runs.
