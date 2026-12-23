@@ -84,6 +84,8 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
   display: none;
 }
 .month-heading-row {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 2px;

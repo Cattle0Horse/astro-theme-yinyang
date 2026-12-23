@@ -323,6 +323,60 @@ test("an empty Note shares only its time and unrelated pages use the regular tra
   await expect(page.locator("body")).toHaveAttribute("data-shared-snapshots", "")
 })
 
+test("Notes list entrance matches other pages on client navigation and keeps direct visit immediate", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/notes/")
+  const directDelays = await page.evaluate(() => {
+    const rail = document.querySelector<HTMLElement>(".month-rail")!
+    const arrow = rail.querySelector<HTMLElement>("a[data-step]")!
+    const delayOf = (el: HTMLElement) => parseFloat(getComputedStyle(el).animationDelay) * 1000
+    return { rail: delayOf(rail), arrow: delayOf(arrow) }
+  })
+  expect(directDelays).toEqual({ rail: 0, arrow: 100 })
+
+  await page.goto("/")
+  await waitForPageEntrance(page)
+  const nav = page.evaluate(async () => {
+    const until = performance.now() + 2000
+    let entrance: Animation[] = []
+    let rail: HTMLElement | null = null
+    while (performance.now() < until) {
+      rail = document.querySelector<HTMLElement>("#main .month-rail")
+      entrance = Array.from(document.querySelectorAll("#main .section-title, #main .month-heading-row, #main .day-mark, #main .note-entry")).flatMap((node) =>
+        node.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).getKeyframes().some((frame) => frame.translate === "0px 24px"))
+      )
+      if (rail && entrance.length >= 4) break
+      await new Promise(requestAnimationFrame)
+    }
+    const delays = entrance.slice(0, 4).map((animation) => animation.effect!.getTiming().delay)
+    const durations = entrance.slice(0, 4).map((animation) => animation.effect!.getTiming().duration)
+    const railAnim = rail?.getAnimations().find((animation) => animation instanceof CSSAnimation)
+    const arrowAnim = rail
+      ?.querySelector("a[data-step]")
+      ?.getAnimations()
+      .find((animation) => animation instanceof CSSAnimation)
+    const railDelay = railAnim?.effect?.getTiming().delay
+    const arrowDelay = arrowAnim?.effect?.getTiming().delay
+    document.dispatchEvent(new WheelEvent("wheel"))
+    return {
+      delays,
+      durations,
+      railDelay,
+      arrowDelay,
+      interrupted: entrance.every((animation) => animation.playState === "idle"),
+      railOpacity: rail ? getComputedStyle(rail).opacity : ""
+    }
+  })
+  await page.locator('.header-desktop a[href="/notes/"]').click()
+  const result = await nav
+  expect(result.delays).toEqual([80, 125, 170, 215])
+  expect(result.durations).toEqual([420, 420, 420, 420])
+  expect(result.railDelay).toBe(215)
+  expect(result.arrowDelay).toBe(315)
+  expect(result.interrupted).toBe(true)
+  expect(result.railOpacity).toBe("1")
+})
+
 test("short and long navigation underlines sweep at the same speed", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/")

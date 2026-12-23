@@ -230,7 +230,6 @@ function prepareEntryTransition({ newDocument, signal, navigationType }: Transit
 }
 
 function animateEntrance() {
-  const timeline = !!document.querySelector("#main .note-stream")
   const candidates = document.querySelectorAll<HTMLElement>(
     "#main .article-heading, #main .article > .reading > *, #main .article-edit, #main .timeline-group > .timeline-heading, #main .month-heading-row, #main .day-mark, #main .timeline-item, #main .section-title, #main .notes-pagination, #main .tag-list > li"
   )
@@ -239,15 +238,14 @@ function animateEntrance() {
     if (element.closest("[hidden]") || !visibleBounds(element)) continue
     if (element.matches(sharedPart)) continue
     if (!element.matches(".article-heading") && [...element.querySelectorAll<HTMLElement>(sharedPart)].some((part) => part.style.viewTransitionName)) continue
-    const delay = timeline ? Math.min(animations.length * 24, 96) : 80 + Math.min(animations.length * 45, 240)
-    const translate = timeline ? "0 0" : "0 24px"
+    const delay = 80 + Math.min(animations.length * 45, 240)
     animations.push(
       element.animate(
         [
-          { opacity: 0, translate },
+          { opacity: 0, translate: "0 24px" },
           { opacity: 1, translate: "0 0" }
         ],
-        { delay, duration: timeline ? 300 : 420, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }
+        { delay, duration: 420, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }
       )
     )
   }
@@ -309,11 +307,17 @@ export function interruptEntryEntrance() {
   stopEntrance?.()
 }
 
+function monthRailAnimations() {
+  const rail = document.querySelector<HTMLElement>("#main .month-rail")
+  return rail ? rail.getAnimations({ subtree: true }).filter((animation) => animation instanceof CSSAnimation) : []
+}
+
 document.addEventListener("astro:before-swap", (event) => {
   const { viewTransition, signal, to, navigationType, newDocument } = event as TransitionBeforeSwapEvent
   if (signal.aborted) return
   const restoring = navigationType === "traverse"
   if (restoring) newDocument.body.dataset.restored = ""
+  else if (!to.hash) newDocument.body.dataset.entering = ""
   interruptEntryEntrance()
   let animations: Animation[] = []
   let swapped = false
@@ -328,6 +332,7 @@ document.addEventListener("astro:before-swap", (event) => {
   }
   const stop = () => {
     animations.forEach((animation) => animation.cancel())
+    if (swapped) for (const animation of monthRailAnimations()) animation.finish()
     viewTransition.skipTransition()
     cleanup()
   }
@@ -364,6 +369,7 @@ document.addEventListener("astro:before-swap", (event) => {
       // Let the other swap handlers mark the shared elements before choosing what slides in.
       queueMicrotask(() => {
         if (listeners.signal.aborted) return
+        const waiting: Promise<unknown>[] = [viewTransition.finished]
         if (restoring) {
           // Fade the live content beneath the sticky header. Astro simulates
           // the transition when a browser swipe already supplied the motion.
@@ -371,8 +377,12 @@ document.addEventListener("astro:before-swap", (event) => {
           if (content && typeof ViewTransition !== "undefined" && viewTransition instanceof ViewTransition) {
             animations.push(content.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, delay: 30, easing: "ease-in-out", fill: "backwards" }))
           }
-        } else if (!to.hash) animations = animateEntrance()
-        void Promise.allSettled([viewTransition.finished, ...animations.map((animation) => animation.finished)]).then(cleanup)
+        } else if (!to.hash) {
+          animations = animateEntrance()
+          waiting.push(...monthRailAnimations().map((animation) => animation.finished))
+        }
+        waiting.push(...animations.map((animation) => animation.finished))
+        void Promise.allSettled(waiting).then(cleanup)
       })
     },
     { once: true, signal: listeners.signal }
