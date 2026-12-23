@@ -14,7 +14,7 @@ export function enhanceSidenotes(article: HTMLElement) {
   const rail = createSidenoteRail(article)
   const dialog = createSidenoteDialog(article, clearSelection)
   const searchableHidden = "onbeforematch" in article
-  const useModal = () => dialog.supported && !wide.matches
+  const usePopover = () => dialog.supported && !wide.matches
   article.dataset.enhanced = ""
   let selection = notes.flatMap((note) => (note.open && note.dataset.sidenote ? [note.dataset.sidenote] : []))
   let anchor = controls.find((control) => idsFor(control).some((id) => selection.includes(id)))
@@ -65,18 +65,18 @@ export function enhanceSidenotes(article: HTMLElement) {
     }
     rail.select(active)
     for (const control of controls) {
-      const expanded = wide.matches || useModal() ? control === anchor : idsFor(control).some((id) => selection.includes(id))
+      const expanded = wide.matches || usePopover() ? control === anchor : idsFor(control).some((id) => selection.includes(id))
       control.setAttribute(wide.matches ? "aria-pressed" : "aria-expanded", String(expanded))
     }
   }
 
   const paint = () => {
     const wasOpen = dialog.showing
-    dialog.close(false)
+    dialog.close()
     rail.restore()
     for (const control of controls) {
       control.removeAttribute(wide.matches ? "aria-expanded" : "aria-pressed")
-      if (useModal()) {
+      if (usePopover()) {
         control.setAttribute("aria-haspopup", "dialog")
         control.setAttribute("aria-controls", dialog.id)
       } else {
@@ -89,13 +89,13 @@ export function enhanceSidenotes(article: HTMLElement) {
     } else {
       for (const note of notes) {
         const id = note.dataset.sidenote ?? ""
-        note.hidden = mapped.has(id) && (useModal() || !selection.includes(id))
-        if (note.hidden && useModal() && searchableHidden) note.setAttribute("hidden", "until-found")
+        note.hidden = mapped.has(id) && (usePopover() || !selection.includes(id))
+        if (note.hidden && usePopover() && searchableHidden) note.setAttribute("hidden", "until-found")
         if (mapped.has(id)) note.open = !note.hidden || note.getAttribute("hidden") === "until-found"
         note.tabIndex = note.open && !note.hidden ? 0 : -1
       }
     }
-    if (useModal() && !wasOpen && anchor) {
+    if (usePopover() && !wasOpen && anchor) {
       const first = notes.find((note) => note.dataset.sidenote === idsFor(anchor)[0])
       if (first) openNote(first, anchor)
     }
@@ -103,7 +103,11 @@ export function enhanceSidenotes(article: HTMLElement) {
   }
 
   const selectNotes = (source: HTMLElement) => {
-    if (useModal()) {
+    if (usePopover()) {
+      if (dialog.showing && anchor === source) {
+        dialog.dismiss()
+        return
+      }
       const note = notes.find((candidate) => candidate.dataset.sidenote === idsFor(source)[0])
       if (note) {
         outline("blocks", [])
@@ -134,10 +138,10 @@ export function enhanceSidenotes(article: HTMLElement) {
     const note = event.target
     if (wide.matches || !(note instanceof HTMLDetailsElement) || !notes.includes(note) || !note.dataset.sidenote) return
     const id = note.dataset.sidenote
-    if (useModal()) {
+    if (usePopover()) {
       const request = (event as CustomEvent<SidenoteReveal>).detail
       dialog.prepareReveal(request, (source) => {
-        if (!useModal() || !note.isConnected) return false
+        if (!usePopover() || !note.isConnected) return false
         openNote(note, source ?? controls.find((control) => idsFor(control).includes(id)))
         return true
       })
@@ -173,7 +177,7 @@ export function enhanceSidenotes(article: HTMLElement) {
 
   const toggle = (event: Event) => {
     const note = event.target
-    if (wide.matches || useModal() || !(note instanceof HTMLDetailsElement) || !note.hasAttribute("data-sidenote")) return
+    if (wide.matches || usePopover() || !(note instanceof HTMLDetailsElement) || !note.hasAttribute("data-sidenote")) return
     note.tabIndex = note.open ? 0 : -1
     if (selection.includes(note.dataset.sidenote ?? "") && !note.open) {
       selection = selection.filter((id) => id !== note.dataset.sidenote)
@@ -209,7 +213,6 @@ export function enhanceSidenotes(article: HTMLElement) {
     highlight()
   }
 
-  const closeBeforeSwap = () => dialog.close(false)
   const readingPosition = window.scrollY
   paint()
   // Replacing the native disclosures can trigger scroll anchoring after Astro restores history.
@@ -225,7 +228,7 @@ export function enhanceSidenotes(article: HTMLElement) {
   article.addEventListener("beforematch", revealSearchMatch, { signal })
   article.addEventListener("sidenote:reveal", revealNote, { signal })
   article.addEventListener("sidenote:suspend", suspendNote, { signal })
-  document.addEventListener("astro:before-swap", closeBeforeSwap, { signal })
+  document.addEventListener("astro:before-swap", dialog.close, { signal })
   window.addEventListener("hashchange", dialog.closeOnFragmentChange, { signal })
   for (const event of ["pointerover", "pointerout", "focusin", "focusout"] as const) article.addEventListener(event, track, { signal })
   return () => {

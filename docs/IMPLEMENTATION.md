@@ -64,7 +64,7 @@
 
 正文和旁注共享条目末尾的脚注列表和编号。每个 `[^id]` 在所属条目中定义一次，正文和任一旁注都可引用。写法见 [阅读示例](../src/content/posts/reading/markdown/index.md)，交互见 [旁注与脚注定位](../DESIGN_SYSTEM.md#旁注与脚注定位)。
 
-`sidenotes-reader.ts` 管理选区和呈现模式。`sidenote-rail.ts` 排列宽屏侧栏，`sidenote-dialog.ts` 管理窄屏弹窗、焦点和脚注回跳时的滚动位置。侧栏和弹窗接管原生折叠元素中的正文节点，并在退出时归还。
+`sidenotes-reader.ts` 管理选区和呈现模式。`sidenote-rail.ts` 排列宽屏侧栏，`sidenote-dialog.ts` 管理窄屏锚定避让浮卡（基于 `popover="manual"` 的顶层 `<dialog>`）、滚动跟随与方向翻转、焦点和脚注回跳时的滚动位置。侧栏和浮卡接管原生折叠元素中的正文节点，并在退出时归还。
 
 ## 主题包与站点模板
 

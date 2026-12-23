@@ -56,7 +56,7 @@ function highlight(target: HTMLElement) {
   if (current !== target || !target.isConnected) return
   const range = textRange(target)
   if (range) {
-    playAnnotationOutline([{ target, rects: annotationTextRects(range) }], "text", target.closest<HTMLDialogElement>("dialog[data-sidenote-dialog][open]"))
+    playAnnotationOutline([{ target, rects: annotationTextRects(range) }], "text", target.closest<HTMLDialogElement>("dialog[data-sidenote-dialog]:popover-open"))
   }
 }
 

@@ -149,8 +149,17 @@ function createOutlineLayer(host: HTMLElement, dialog?: HTMLDialogElement | null
   }
 
   window.addEventListener("resize", stop, { signal: controller.signal })
-  dialog?.addEventListener("close", stop, { signal: controller.signal })
-  if (dialog) dialog.addEventListener("scroll", stop, { capture: true, signal: controller.signal })
+  if (dialog) {
+    dialog.addEventListener(
+      "toggle",
+      (event) => {
+        if ((event as ToggleEvent).newState === "closed") stop()
+      },
+      { signal: controller.signal }
+    )
+    dialog.addEventListener("scroll", stop, { capture: true, signal: controller.signal })
+    window.addEventListener("scroll", stop, { passive: true, signal: controller.signal })
+  }
   const layer = { paths, stop }
   layers.set(host, layer)
   return layer
@@ -180,7 +189,7 @@ document.addEventListener("sidenote:outline", (event) => {
     pendingSidenotes.delete(frame)
     if (!fresh.every((target) => target.isConnected)) return
     const first = fresh[0]
-    const dialog = first.closest<HTMLDialogElement>("dialog[data-sidenote-dialog][open]")
+    const dialog = first.closest<HTMLDialogElement>("dialog[data-sidenote-dialog]:popover-open")
     const draw = () => {
       if (kind === "blocks") {
         const sharesRail = first.hasAttribute("data-sidenote-card")

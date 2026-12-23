@@ -815,7 +815,7 @@ test("mobile appearance controls and sidenotes work with keyboard or pointer", a
   expect(horizontalOverflow).toBe(false)
 })
 
-test("long mobile sidenotes scroll inside a centered window without moving the article", async ({ page }) => {
+test("mobile sidenotes appear as compact anchored cards that track scroll, flip, and dismiss cleanly", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 })
   await page.goto("/posts/sidenote-demo/")
   const trigger = page.getByRole("button", { name: "多字节整数的", exact: true })
@@ -831,28 +831,72 @@ test("long mobile sidenotes scroll inside a centered window without moving the a
   await trigger.click()
   const dialog = page.getByRole("dialog", { name: "旁注 1" })
   await expect(dialog).toBeVisible()
-  expect(
-    await dialog.evaluate(async (element) => {
-      await Promise.allSettled(element.getAnimations().map((animation) => animation.finished))
-      return getComputedStyle(element).backgroundColor === getComputedStyle(document.body).backgroundColor
-    })
-  ).toBe(true)
+  await expect(dialog.locator("h2")).toHaveCount(0)
+  await expect(dialog.locator("button")).toHaveCount(0)
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   await expect(page.locator("canvas[data-annotation-outline]")).toHaveCount(0)
-  const bounds = (await dialog.boundingBox())!
-  const viewportCenter = await page.evaluate(() => document.documentElement.clientWidth / 2)
-  expect(bounds.x + bounds.width / 2).toBeCloseTo(viewportCenter, 0)
-  expect(bounds.y + bounds.height / 2).toBeCloseTo(320, 0)
-  expect(bounds.height).toBeLessThanOrEqual(384)
+
+  const initialBounds = (await dialog.boundingBox())!
+  const initialTrigger = (await trigger.boundingBox())!
+  expect(initialBounds.width).toBeLessThanOrEqual(352)
+  expect(initialBounds.height).toBeLessThanOrEqual(272)
+  expect(initialBounds.height).toBeLessThanOrEqual(640 * 0.38 + 2)
+  expect(initialBounds.y).toBeGreaterThanOrEqual(initialTrigger.y + initialTrigger.height)
+
   const scroll = dialog.locator(".sidenote-dialog-body")
   await scroll.hover()
   await page.mouse.wheel(0, 500)
   await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
   expect(await page.evaluate(() => scrollY)).toBe(position)
+
+  await page.evaluate(() => {
+    const topSpacer = document.createElement("div")
+    topSpacer.style.height = "1200px"
+    document.body.prepend(topSpacer)
+    const bottomSpacer = document.createElement("div")
+    bottomSpacer.style.height = "1200px"
+    document.body.append(bottomSpacer)
+    const button = document.querySelector('[data-sidenote-refs="1"]')!
+    const rect = button.getBoundingClientRect()
+    // Keep the trigger in the upper half first to verify scroll tracking.
+    window.scrollTo({ top: window.scrollY + rect.top - 180, behavior: "instant" })
+  })
+  await expect.poll(() => dialog.getAttribute("data-placement")).toBe("below")
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  const trackedTopBefore = (await dialog.boundingBox())!.y
+  await page.evaluate(() => window.scrollBy({ top: 60, behavior: "instant" }))
+  await expect.poll(async () => (await dialog.boundingBox())?.y ?? 0).toBeLessThan(trackedTopBefore)
+
+  // Move the trigger close to the bottom edge so the card flips above it.
+  await page.evaluate(() => {
+    const button = document.querySelector('[data-sidenote-refs="1"]')!
+    const rect = button.getBoundingClientRect()
+    window.scrollTo({ top: window.scrollY + rect.bottom - (window.innerHeight - 40), behavior: "instant" })
+  })
+  await expect.poll(() => dialog.getAttribute("data-placement")).toBe("above")
+  const flippedBounds = (await dialog.boundingBox())!
+  const flippedTrigger = (await trigger.boundingBox())!
+  expect(flippedBounds.y + flippedBounds.height).toBeLessThanOrEqual(flippedTrigger.y)
+
+  // Scrolling the trigger out of the viewport auto-dismisses the card without jumping scrollY.
+  const awayScroll = await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: "instant" })
+    return window.scrollY
+  })
+  await expect(dialog).toBeHidden()
+  expect(await page.evaluate(() => window.scrollY)).toBe(awayScroll)
+
+  // Toggle open -> Escape dismisses with closing transition and focus return.
+  await trigger.scrollIntoViewIfNeeded()
+  await trigger.click()
+  await expect(dialog).toBeVisible()
+  await dialog.evaluate(async (element) => {
+    await Promise.allSettled(element.getAnimations().map((animation) => animation.finished))
+  })
   const exit = await dialog.evaluate((element) => {
-    element.querySelector("button")!.click()
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true, bubbles: true }))
     return {
-      open: element.hasAttribute("open"),
+      open: element.matches(":popover-open"),
       closing: element.hasAttribute("data-closing"),
       content: Boolean(element.querySelector(".sidenote-dialog-body")?.textContent?.trim()),
       fading: element.getAnimations().some((animation) => animation instanceof CSSTransition && animation.transitionProperty === "opacity")
@@ -861,6 +905,14 @@ test("long mobile sidenotes scroll inside a centered window without moving the a
   expect(exit).toEqual({ open: true, closing: true, content: true, fading: true })
   await expect(dialog).toBeHidden()
   await expect(trigger).toBeFocused()
+
+  // Clicking the same trigger closes it, while clicking another trigger switches directly.
+  await trigger.click()
+  await expect(dialog).toBeVisible()
+  await page.locator('[data-sidenote-refs="2"]').first().click()
+  await expect(page.getByRole("dialog", { name: "旁注 2" })).toBeVisible()
+  await page.locator('[data-sidenote-refs="2"]').first().click()
+  await expect(page.getByRole("dialog", { name: "旁注 2" })).toBeHidden()
 })
 
 test("KaTeX renders inline powers, chemistry arrows, fractions, and root indices", async ({ page }) => {

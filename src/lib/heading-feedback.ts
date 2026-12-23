@@ -42,7 +42,7 @@ export function followHeading(event: MouseEvent, link: HTMLAnchorElement, before
   if (!link.hash || link.hasAttribute("download") || (link.target && link.target.toLowerCase() !== "_self")) return
   if (link.origin !== location.origin || link.pathname !== location.pathname || link.search !== location.search) return
   const heading = headingFor(link.hash)
-  if (!heading || heading.closest("dialog[data-sidenote-dialog][open]")) return
+  if (!heading || heading.closest("dialog[data-sidenote-dialog]:popover-open")) return
   beforeScroll?.()
   clearHeadingFeedback()
   scrollToReadingTarget(event, link, heading, "start", () => {
