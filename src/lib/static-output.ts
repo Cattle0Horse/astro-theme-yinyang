@@ -31,7 +31,7 @@ export async function feed(section: Section, origin: URL) {
     title: section === "notes" ? site.title + " · Notes" : site.title,
     description: site.description,
     xmlns: { atom: "http://www.w3.org/2005/Atom" },
-    stylesheet: site.rss.stylesheet ? basePath("rss.xsl") : undefined,
+    stylesheet: basePath("rss.xsl"),
     customData: `<language>${escapeXml(site.language)}</language><atom:link href="${escapeXml(selfUrl)}" rel="self" type="application/rss+xml"/>`,
     items: entries.map((entry) => {
       const title = entryTitle(entry)

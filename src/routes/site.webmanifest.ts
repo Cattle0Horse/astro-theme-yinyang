@@ -11,7 +11,6 @@ const iconTypes: Record<string, string> = {
 }
 
 export const GET: APIRoute = () => {
-  const config = site.manifest === false ? {} : site.manifest
   const ext = extname(site.favicon).toLowerCase()
   const type = iconTypes[ext]
   const sizes = !site.customFavicon ? "200x200" : ext === ".svg" ? "any" : undefined
@@ -19,13 +18,13 @@ export const GET: APIRoute = () => {
   if (type) icon.type = type
   if (sizes) icon.sizes = sizes
   const manifest = {
-    name: config.name || site.title,
-    short_name: config.shortName || site.title,
+    name: site.title,
+    short_name: site.title,
     description: site.description,
     lang: site.language,
     start_url: basePath(""),
     scope: basePath(""),
-    display: config.display || "standalone",
+    display: "standalone",
     background_color: site.themeColor.light,
     theme_color: site.themeColor.light,
     icons: [icon]

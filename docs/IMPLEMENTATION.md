@@ -20,7 +20,7 @@
 ## 内容与发布
 
 - 内容入口和字段见 [写作说明](../README.md#写作)以及 `src/collections.ts`。纯日期保留原始日历日期，带时区的时间戳按站点时区显示和分组。
-- Posts 和 Notes 的详情分别使用 `/posts/<slug>/` 和 `/notes/YYYY-MM/NNN/`。Blog 和 Notes 分别在 `/index.xml` 和 `/notes/index.xml` 提供仅摘要 RSS，包含 `<atom:link rel="self">`，默认关联 `/rss.xsl` 样式表以改善浏览器直接访问体验。
+- Posts 和 Notes 的详情分别使用 `/posts/<slug>/` 和 `/notes/YYYY-MM/NNN/`。Blog 和 Notes 分别在 `/index.xml` 和 `/notes/index.xml` 提供仅摘要 RSS，包含 `<atom:link rel="self">`，并固定关联内置 `/rss.xsl` 样式表以改善浏览器直接访问体验。
 - 默认通过条件注入生成 `/robots.txt`（默认屏蔽 `*/body.md` 和 `404-articles.json` 并指向 `sitemap.xml`）、带 `<lastmod>` 的 `/sitemap.xml`、`/llms.txt`（列出 Blog 与 `/notes/`、订阅入口，不含草稿）、`/site.webmanifest` 以及未自定义 `favicon` 时的 `/favicon.ico`。对应选项关闭时不注入路由，避免与站点自定义文件冲突。
 - 社交分享元数据输出完整的 Open Graph、Twitter Card 与可扩展 JSON-LD（404 页省略 JSON-LD 与默认分享图）。启用 `seo.ogImage`（默认 `true`）时，构建期通过 `satori` 和 `@resvg/resvg-js` 使用裁剪为 `sfnt` 的 OPPO Sans 生成 1200×630 PNG 分享卡片（`/og/site.png`、`/og/posts/...png`、`/og/notes/...png`），显式 `cover` 始终优先。
 - 打印样式（`src/styles/print.css`、`src/styles/reading-print.css`）在打印时强制白底黑字、隐藏页头导航与交互控件、展开折叠代码块与旁注，并将暗色 Shiki 覆盖限定在 `@media not print`。

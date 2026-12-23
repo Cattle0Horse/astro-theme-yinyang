@@ -16,13 +16,14 @@ import { inlineReading } from "./lib/inline-reading.ts"
 import { morphIconsPlugin } from "./lib/morph-icons-plugin.ts"
 import type { ThemeOptions } from "./site.config.ts"
 
-export type { ManifestOptions, NavigationItem, RobotsOptions, RssOptions, SchemaType, SeoOptions, ThemeOptions } from "./site.config.ts"
+export type { NavigationItem, RobotsOptions, SchemaType, SeoOptions, ThemeOptions } from "./site.config.ts"
 
 const routes = {
   "/": "index.astro",
   "/404": "404.astro",
   "/404-articles.json": "404-articles.json.ts",
   "/index.xml": "index.xml.ts",
+  "/rss.xsl": "rss.xsl.ts",
   "/posts/[...id]": "posts/[...id]/index.astro",
   "/tags": "tags/index.astro",
   "/tags/[tag]": "tags/[tag].astro",
@@ -52,7 +53,6 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
           if (options.sitemap !== false) injectRoute({ pattern: "/sitemap.xml", entrypoint: new URL("./routes/sitemap.xml.ts", import.meta.url) })
           if (options.llms !== false) injectRoute({ pattern: "/llms.txt", entrypoint: new URL("./routes/llms.txt.ts", import.meta.url) })
           if (options.manifest !== false) injectRoute({ pattern: "/site.webmanifest", entrypoint: new URL("./routes/site.webmanifest.ts", import.meta.url) })
-          if (options.rss?.stylesheet !== false) injectRoute({ pattern: "/rss.xsl", entrypoint: new URL("./routes/rss.xsl.ts", import.meta.url) })
           if ((options.seo?.ogImage ?? true) === true) injectRoute({ pattern: "/og/[...slug].png", entrypoint: new URL("./routes/og/[...slug].png.ts", import.meta.url) })
           for (const [pattern, file] of Object.entries(routes)) {
             injectRoute({ pattern, entrypoint: new URL("./routes/" + file, import.meta.url) })

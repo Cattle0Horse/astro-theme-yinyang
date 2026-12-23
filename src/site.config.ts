@@ -12,18 +12,7 @@ export interface RobotsOptions {
   extra?: string
 }
 
-export interface ManifestOptions {
-  name?: string
-  shortName?: string
-  display?: "standalone" | "minimal-ui" | "browser"
-}
-
-export interface RssOptions {
-  stylesheet?: boolean
-}
-
 export interface SeoOptions {
-  jsonLd?: boolean
   homeSchemaType?: Exclude<SchemaType, "BlogPosting">
   ogImage?: boolean | string
 }
@@ -68,7 +57,7 @@ export interface ThemeOptions {
   language?: string
   timeZone?: string
   favicon?: string
-  appleTouchIcon?: string | false
+  appleTouchIcon?: string
   postsPerPage?: number
   originalMarkdown?: boolean
   navigation?: readonly NavigationItem[]
@@ -83,8 +72,7 @@ export interface ThemeOptions {
   robots?: boolean | RobotsOptions
   sitemap?: boolean
   llms?: boolean
-  manifest?: boolean | ManifestOptions
-  rss?: RssOptions
+  manifest?: boolean
   seo?: SeoOptions
 }
 
@@ -108,9 +96,8 @@ const palettes = selectedPalettes.length ? selectedPalettes : defaults.palettes
 const preferredPalette = options.colorScheme?.default ?? options.defaultPalette ?? defaults.defaultPalette
 const defaultPalette = palettes.find(({ id }) => id === preferredPalette)?.id ?? palettes[0].id
 const favicon = options.favicon ?? defaults.favicon
-const appleTouchIcon = options.appleTouchIcon === false ? undefined : (options.appleTouchIcon ?? (favicon.toLowerCase().endsWith(".png") ? favicon : undefined))
+const appleTouchIcon = options.appleTouchIcon ?? (favicon.toLowerCase().endsWith(".png") ? favicon : undefined)
 const robots: RobotsOptions | false = options.robots === false ? false : typeof options.robots === "object" ? options.robots : {}
-const manifest: ManifestOptions | false = options.manifest === false ? false : typeof options.manifest === "object" ? options.manifest : {}
 
 export const site = {
   ...defaults,
@@ -129,10 +116,8 @@ export const site = {
   robots,
   sitemap: options.sitemap !== false,
   llms: options.llms !== false,
-  manifest,
-  rss: { stylesheet: options.rss?.stylesheet !== false },
+  manifest: options.manifest !== false,
   seo: {
-    jsonLd: options.seo?.jsonLd !== false,
     homeSchemaType: options.seo?.homeSchemaType ?? "Blog",
     ogImage: options.seo?.ogImage ?? true
   }

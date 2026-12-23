@@ -45,10 +45,11 @@ yinyang({
 - `robots`：`true | false | { disallow?: string[]; extra?: string }`。默认生成 `/robots.txt`，禁止抓取 `*/body.md` 和 `404-articles.json`，并声明 `sitemap.xml`。
 - `sitemap`：默认为 `true`，生成带 `<lastmod>` 的 `/sitemap.xml`。
 - `llms`：默认为 `true`，生成 `/llms.txt`，列出 Blog 条目（启用 `originalMarkdown` 时指向 `index.md`）以及 `/notes/`、RSS 与 Sitemap 入口。
-- `manifest`：`true | false | { name?: string; shortName?: string; display?: "standalone" | "minimal-ui" | "browser" }`。默认生成 `/site.webmanifest`，并在 `<head>` 输出 `theme-color` 与 `apple-touch-icon`。
-- `appleTouchIcon`：指定苹果主屏幕图标路径，设为 `false` 可禁用。未自定义 `favicon` 时默认生成 `/favicon.ico`。
-- `rss.stylesheet`：默认为 `true`，生成 `/rss.xsl` 并在 RSS XML 中引用；同时输出 `<atom:link rel="self">`。
-- `seo`：`{ jsonLd?: boolean; homeSchemaType?: "WebSite" | "Blog" | "WebPage" | "CollectionPage"; ogImage?: boolean | string }`。默认输出完整 Open Graph、Twitter Card、JSON-LD（404 页不输出），并为无 `cover` 的页面自动生成 1200×630 PNG 分享卡片；传入字符串可指定静态默认图，设为 `false` 则禁用自动生成。
+- `manifest`：默认为 `true`，生成 `/site.webmanifest`，并在 `<head>` 输出 `theme-color` 与 `apple-touch-icon`。
+- `appleTouchIcon`：可选，用于自定义苹果主屏幕图标路径（默认在 `favicon` 为 PNG 时自动复用）。未自定义 `favicon` 时默认生成 `/favicon.ico`。
+- `seo`：`{ homeSchemaType?: "WebSite" | "Blog" | "WebPage" | "CollectionPage"; ogImage?: boolean | string }`。默认输出完整 Open Graph、Twitter Card、JSON-LD（404 页不输出），并为无 `cover` 的页面自动生成 1200×630 PNG 分享卡片；传入字符串可指定静态默认图，设为 `false` 则禁用自动生成。
+
+RSS（`/index.xml` 和 `/notes/index.xml`）固定内置 `<atom:link rel="self">` 并关联 `/rss.xsl` 样式表以改善浏览器直接访问体验。
 
 需要添加独立静态页或自定义首页时，可从 `astro-theme-yinyang/layout` 导入 `SiteLayout` 复用页头、外观偏好、字体与 SEO 配置（可传入 `schemaType` 等属性）。
 

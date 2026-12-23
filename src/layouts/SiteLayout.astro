@@ -161,7 +161,7 @@ const contentMotion = {
     <link rel="alternate" type="application/rss+xml" title="Blog" href={basePath("index.xml")} />
     <link rel="alternate" type="application/rss+xml" title="Notes" href={basePath("notes/index.xml")} />
     {site.sitemap && <link rel="sitemap" type="application/xml" href={basePath("sitemap.xml")} />}
-    {site.seo.jsonLd && !notFound && <script is:inline type="application/ld+json" set:html={jsonLd}></script>}
+    {!notFound && <script is:inline type="application/ld+json" set:html={jsonLd}></script>}
     <ClientRouter />
     <noscript>
       {hasReading && !notes && <link rel="stylesheet" href={proseFont} />}

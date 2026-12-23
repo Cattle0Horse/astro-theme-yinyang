@@ -87,7 +87,8 @@ try {
   const filesToKeep = {
     "astro.config.ts": config
       .replace("我的博客", "我的独立博客")
-      .replace('author: "作者"', 'author: "作者", postsPerPage: 0, favicon: "favicon.svg"')
+      .replace('author: "作者"', 'author: "作者", favicon: "favicon.svg"')
+      .replace("postsPerPage: 30", "postsPerPage: 0")
       .replace(/navigation: \[[\s\S]*?\n      \],/u, "navigation: " + JSON.stringify(navigation) + ","),
     "src/assets/icons/custom-notebook.svg": navigationIcon,
     "assets/icons/legacy-feed.svg": legacyIcon,
