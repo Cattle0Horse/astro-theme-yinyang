@@ -89,6 +89,9 @@
 .icon-button[data-morph-icon] > [data-mode-icon] {
   display: none;
 }
+.icon-button > .appearance-morph-icon {
+  grid-area: 1 / 1;
+}
 :where(.math-actions) .copy-feedback > svg {
   transition-property: opacity, filter, transform;
 }

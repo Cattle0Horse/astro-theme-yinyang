@@ -8,7 +8,38 @@ import { beginNavigationLoading } from "./navigation-loading"
 import { returnToPageStart } from "./reading-history"
 import { prepareNoteNavigation } from "../components/notes/note-place"
 
+const versionedAssetPattern = /^(.+)\.[A-Za-z0-9_-]{6,}\.(js|css)$/u
+const loadedAssets = new Map<string, string>()
+
+function collectVersionedAssets(doc: Document): [string, string][] {
+  const assets: [string, string][] = []
+  const urls = [
+    ...[...doc.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')].map((script) => script.getAttribute("src")),
+    ...[...doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href]')].map((link) => link.getAttribute("href"))
+  ]
+  for (const value of urls) {
+    if (!value) continue
+    const url = new URL(value, location.href)
+    if (url.origin !== location.origin) continue
+    const match = versionedAssetPattern.exec(url.pathname)
+    if (match) assets.push([match[1] + "." + match[2], url.pathname])
+  }
+  return assets
+}
+
+function recordVersionedAssets(doc: Document) {
+  for (const [key, pathname] of collectVersionedAssets(doc)) {
+    loadedAssets.set(key, pathname)
+  }
+}
+
+function hasStaleAssets(doc: Document) {
+  return collectVersionedAssets(doc).some(([key, pathname]) => loadedAssets.has(key) && loadedAssets.get(key) !== pathname)
+}
+
 void prepareReading(document)
+recordVersionedAssets(document)
+document.addEventListener("astro:after-swap", () => recordVersionedAssets(document))
 
 let pendingNavigation: { href: string } | undefined
 
@@ -61,6 +92,10 @@ document.addEventListener("astro:before-preparation", (event) => {
       }
       await load()
       if (signal.aborted || preparation.defaultPrevented) return
+      if (hasStaleAssets(preparation.newDocument)) {
+        preparation.preventDefault()
+        return
+      }
       const reading = prepareReading(preparation.newDocument)
       if (reading) {
         // Slow optional modules must not hold the article behind the loading indicator.

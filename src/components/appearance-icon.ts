@@ -16,6 +16,7 @@ export function mountAppearanceIcon(button: HTMLButtonElement, initialMode: Colo
   const path = document.createElementNS(ns, "path")
   svg.append(path)
   const animation = createMorph(path, appearanceIcons[initialMode], { reducedMotion: "never" })
+  for (const stale of button.querySelectorAll(".appearance-morph-icon")) stale.remove()
   button.append(svg)
   button.dataset.morphIcon = ""
   return {

@@ -11,7 +11,7 @@ interface Props {
 const { initial, palettes } = Astro.props
 ---
 
-<div class="appearance" data-enhancement>
+<div class="appearance" data-enhancement transition:persist="appearance">
   <IconButton label="明暗模式：跟随系统" disabled data-appearance-mode aria-describedby="appearance-mode-description">
     <Sun data-mode-icon="light" aria-hidden="true" />
     <Moon data-mode-icon="dark" aria-hidden="true" />

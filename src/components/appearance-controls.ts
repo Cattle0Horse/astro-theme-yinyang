@@ -1,3 +1,4 @@
+import type { TransitionBeforeSwapEvent } from "astro:transitions/client"
 import type { FontSize } from "../lib/appearance"
 import { createFontPreviewLayout } from "./font-preview-layout"
 
@@ -17,6 +18,12 @@ const modes = [
   { id: "dark", label: "深色" },
   { id: "system", label: "跟随系统" }
 ] as const
+
+const controllerKey = Symbol.for("yinyang.appearance-controls")
+
+interface AppearanceController {
+  dispose: () => void
+}
 
 function placeMenu(trigger: HTMLButtonElement) {
   const menu = document.getElementById(trigger.getAttribute("popovertarget") ?? "")
@@ -235,25 +242,72 @@ function mountAppearance(appearance: HTMLElement) {
   const unsubscribe = preferences.subscribe(sync)
   sync()
   for (const button of [modeButton, ...triggers]) button.disabled = false
-  return () => {
+
+  const beforeSwap = () => {
+    waitingForReveal = false
+    clearSizeDrag()
+    previewLayout?.clear()
+    for (const menu of appearance.querySelectorAll<HTMLElement>("[popover]")) {
+      if (menu.matches(":popover-open")) menu.hidePopover()
+    }
+  }
+
+  const cleanup = () => {
     controller.abort()
     morph?.destroy()
     unsubscribe()
     clearSizeDrag()
     previewLayout?.clear()
   }
+
+  return { element: appearance, beforeSwap, cleanup }
 }
 
-let cleanup: (() => void) | undefined
+function installAppearanceControls() {
+  ;(Reflect.get(document, controllerKey) as AppearanceController | undefined)?.dispose()
+  let mounted: ReturnType<typeof mountAppearance>
+  const listeners = new AbortController()
 
-function initialize() {
-  const appearance = document.querySelector<HTMLElement>(".appearance")
-  if (appearance) cleanup = mountAppearance(appearance)
+  const unmount = () => {
+    mounted?.cleanup()
+    mounted = undefined
+  }
+
+  const syncMount = () => {
+    const appearance = document.querySelector<HTMLElement>(".appearance")
+    if (!appearance) {
+      unmount()
+      return
+    }
+    if (mounted?.element === appearance) return
+    unmount()
+    mounted = mountAppearance(appearance)
+  }
+
+  document.addEventListener(
+    "astro:before-swap",
+    (event) => {
+      if (!mounted) return
+      const { newDocument } = event as TransitionBeforeSwapEvent
+      const persistId = mounted.element.getAttribute("data-astro-transition-persist")
+      const persisted = Boolean(persistId && newDocument.querySelector(`[data-astro-transition-persist="${CSS.escape(persistId)}"]`))
+      if (persisted) mounted.beforeSwap()
+      else unmount()
+    },
+    { signal: listeners.signal }
+  )
+  document.addEventListener("astro:after-swap", syncMount, { signal: listeners.signal })
+
+  const dispose = () => {
+    listeners.abort()
+    unmount()
+    if (Reflect.get(document, controllerKey) === controller) Reflect.deleteProperty(document, controllerKey)
+  }
+
+  const controller: AppearanceController = { dispose }
+  Reflect.set(document, controllerKey, controller)
+  import.meta.hot?.dispose(dispose)
+  syncMount()
 }
 
-document.addEventListener("astro:before-swap", () => {
-  cleanup?.()
-  cleanup = undefined
-})
-document.addEventListener("astro:after-swap", initialize)
-initialize()
+installAppearanceControls()

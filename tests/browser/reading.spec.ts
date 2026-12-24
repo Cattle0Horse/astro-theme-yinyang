@@ -535,6 +535,60 @@ test("the theme icon morphs between color modes", async ({ page }) => {
   await expect(icon).not.toHaveAttribute("d", lightPath!)
 })
 
+test("persists appearance controls across navigation and keeps a single theme icon", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" })
+  await page.goto("/")
+  const theme = page.getByRole("button", { name: /^明暗模式/u })
+  await theme.click()
+  await expect(theme).toHaveAccessibleName("明暗模式：浅色")
+  await expect(theme.locator(".appearance-morph-icon")).toBeVisible()
+  await page.getByRole("button", { name: "选择主题色" }).click()
+  await expect(page.locator("#palette-menu")).toBeVisible()
+
+  await page.getByRole("link", { name: "Notes", exact: true }).first().click()
+  await expect(page).toHaveURL(/\/notes\/$/u)
+  await expect(page.locator("#palette-menu")).toBeHidden()
+  await expect(theme.locator(".appearance-morph-icon")).toHaveCount(1)
+  await expect(theme.locator("svg:visible")).toHaveCount(1)
+
+  await theme.click()
+  await expect(theme).toHaveAccessibleName("明暗模式：深色")
+  await expect(theme.locator(".appearance-morph-icon")).toHaveCount(1)
+  await expect(theme.locator("svg:visible")).toHaveCount(1)
+
+  await page.evaluate(() => document.dispatchEvent(new Event("astro:after-swap")))
+  await theme.click()
+  await expect(theme).toHaveAccessibleName("明暗模式：跟随系统")
+  await expect(theme.locator(".appearance-morph-icon")).toHaveCount(1)
+  await expect(theme.locator("svg:visible")).toHaveCount(1)
+})
+
+test("falls back to full navigation when a redeploy changes script hashes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" })
+  await page.goto("/")
+  const theme = page.getByRole("button", { name: /^明暗模式/u })
+  await theme.click()
+  await expect(theme).toHaveAccessibleName("明暗模式：浅色")
+  await page.evaluate(() => {
+    Reflect.set(window, "__staleSession", true)
+  })
+  await page.route("**/notes/", async (route) => {
+    if (route.request().resourceType() !== "fetch") return route.continue()
+    const response = await route.fetch()
+    const body = (await response.text()).replace(/Appearance\.astro_astro_type_script_index_0_lang\.[A-Za-z0-9_-]+\.js/gu, "Appearance.astro_astro_type_script_index_0_lang.REDEPLOY1.js")
+    await route.fulfill({ response, body })
+  })
+
+  await page.getByRole("link", { name: "Notes", exact: true }).first().click()
+  await expect(page).toHaveURL(/\/notes\/$/u)
+  expect(await page.evaluate(() => "__staleSession" in window)).toBe(false)
+
+  await theme.click()
+  await expect(theme).toHaveAccessibleName("明暗模式：深色")
+  await expect(theme.locator(".appearance-morph-icon")).toHaveCount(1)
+  await expect(theme.locator("svg:visible")).toHaveCount(1)
+})
+
 test("a stalled lightbox download leaves the article and its copy controls usable", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/")
