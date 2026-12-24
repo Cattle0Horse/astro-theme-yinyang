@@ -1,5 +1,5 @@
-import { Component, useEffect, useState, type ComponentType, type ReactNode } from "react"
-import { scenes, selectScene, type SceneName } from "./catalog"
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react"
+import { FALLBACK_TIMEOUT_MS, isSceneName, scenes, selectScene, type SceneName } from "./catalog"
 import type { ArticleLink, SceneProps } from "./Scene"
 
 interface Props {
@@ -13,16 +13,39 @@ interface LoadedScene {
   articles: ArticleLink[]
 }
 
-class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+const sceneLoaders: Record<SceneName, () => Promise<{ default: ComponentType<SceneProps> }>> = {
+  sleep: () => import("./scenes/sleep"),
+  "black-hole": () => import("./scenes/black-hole"),
+  flashlight: () => import("./scenes/flashlight"),
+  receipt: () => import("./scenes/receipt"),
+  constellation: () => import("./scenes/constellation"),
+  puzzle: () => import("./scenes/puzzle"),
+  terminal: () => import("./scenes/terminal"),
+  channel: () => import("./scenes/channel"),
+  cat: () => import("./scenes/cat"),
+  "draw-home": () => import("./scenes/draw-home")
+}
+
+class SceneBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
   state = { failed: false }
 
   static getDerivedStateFromError() {
     return { failed: true }
   }
 
+  componentDidCatch() {
+    this.props.onError()
+  }
+
   render() {
     return this.state.failed ? null : this.props.children
   }
+}
+
+function enterFallback(section: HTMLElement | null) {
+  if (!section) return
+  section.dataset.nfState = "fallback"
+  section.dispatchEvent(new Event("nf:settled"))
 }
 
 async function loadArticles(url: string, signal: AbortSignal): Promise<ArticleLink[]> {
@@ -40,33 +63,63 @@ async function loadArticles(url: string, signal: AbortSignal): Promise<ArticleLi
 }
 
 export default function NotFound({ home, articles, enabled }: Props) {
+  const hostRef = useRef<HTMLSpanElement>(null)
+  const sectionRef = useRef<HTMLElement | null>(null)
   const [scene, setScene] = useState<LoadedScene>()
 
+  useLayoutEffect(() => {
+    if (!scene) return
+    const section = sectionRef.current
+    if (!section) return
+    section.dataset.nfState = "ready"
+    section.dispatchEvent(new Event("nf:settled"))
+  }, [scene])
+
   useEffect(() => {
-    const name = selectScene(enabled, matchMedia("(max-width: 600px)").matches, new URL(location.href).searchParams.get("scene"))
-    if (!name) return
+    const section = sectionRef.current ?? hostRef.current?.closest<HTMLElement>(".not-found") ?? null
+    sectionRef.current = section
+    if (section?.dataset.nfState === "fallback") return
+    const preselected = section?.dataset.nfSelected
+    const bootManaged = isSceneName(preselected) && enabled.includes(preselected)
+    const name = bootManaged ? preselected : selectScene(enabled, matchMedia("(max-width: 600px)").matches, new URL(location.href).searchParams.get("scene"))
+    if (!name) {
+      enterFallback(section)
+      return
+    }
+    if (section && !bootManaged) section.dataset.nfSelected = name
     const controller = new AbortController()
-    const leave = () => controller.abort()
-    document.addEventListener("astro:before-swap", leave, { once: true, signal: controller.signal })
-    const timeout = window.setTimeout(leave, 8000)
-    const config = scenes[name]
-    void Promise.all([config.load(), "articles" in config ? loadArticles(articles, controller.signal) : []])
+    const cancel = () => controller.abort()
+    document.addEventListener("astro:before-swap", cancel, { once: true, signal: controller.signal })
+    section?.addEventListener("nf:timeout", cancel, { once: true, signal: controller.signal })
+    const timeout = bootManaged
+      ? undefined
+      : window.setTimeout(() => {
+          cancel()
+          enterFallback(section)
+        }, FALLBACK_TIMEOUT_MS)
+    void Promise.all([sceneLoaders[name](), "articles" in scenes[name] ? loadArticles(articles, controller.signal) : []])
       .then(([module, links]) => {
-        if (!controller.signal.aborted) setScene({ View: module.default, articles: links })
+        if (controller.signal.aborted || section?.dataset.nfState === "fallback") return
+        section?.dispatchEvent(new Event("nf:settled"))
+        setScene({ View: module.default, articles: links })
       })
       .catch(() => {
+        if (controller.signal.aborted) return
         controller.abort()
+        enterFallback(section)
       })
-      .finally(() => window.clearTimeout(timeout))
+      .finally(() => {
+        if (timeout !== undefined) window.clearTimeout(timeout)
+      })
     return () => {
       controller.abort()
-      window.clearTimeout(timeout)
+      if (timeout !== undefined) window.clearTimeout(timeout)
     }
   }, [articles, enabled])
 
-  if (!scene) return null
+  if (!scene) return <span ref={hostRef} hidden />
   return (
-    <SceneBoundary>
+    <SceneBoundary onError={() => enterFallback(sectionRef.current)}>
       <scene.View home={home} articles={scene.articles} />
     </SceneBoundary>
   )

@@ -11,6 +11,9 @@
 .not-found [hidden] {
   display: none !important;
 }
+:root[data-js] .not-found[data-nf-state="pending"]:not(:has(.nf-scene)) > .nf-fallback {
+  display: none;
+}
 .not-found:has(.nf-scene) > .nf-fallback h1 {
   display: none;
 }
@@ -24,6 +27,20 @@
 }
 .nf-scene {
   margin: 12px auto 0;
+  transition: opacity 220ms var(--ease-soft);
+}
+@starting-style {
+  .nf-scene {
+    opacity: 0;
+  }
+}
+:root[data-js] .not-found[data-nf-state="fallback"] > .nf-fallback {
+  transition: opacity 180ms var(--ease-soft);
+}
+@starting-style {
+  :root[data-js] .not-found[data-nf-state="fallback"] > .nf-fallback {
+    opacity: 0;
+  }
 }
 .nf-art {
   position: relative;

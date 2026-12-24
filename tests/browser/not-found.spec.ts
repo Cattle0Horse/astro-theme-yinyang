@@ -84,13 +84,67 @@ test("a slow 404 scene cannot mount after leaving the page", async ({ page }) =>
   try {
     await page.goto("/404.html?scene=receipt", { waitUntil: "domcontentloaded" })
     await requestStarted
-    await expect(page.getByRole("link", { name: "返回首页" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "404 · 页面未找到" })).toBeHidden()
     await page.getByRole("link", { name: "YinYang" }).click()
     await expect(page.getByRole("heading", { name: "Blog" })).toBeVisible()
   } finally {
     release()
   }
   await expect(page.getByRole("button", { name: /重新打印/u })).toHaveCount(0)
+})
+
+test("404 hides the static fallback while loading and times out without jumping back", async ({ page }) => {
+  let requested!: () => void
+  const requestStarted = new Promise<void>((resolve) => {
+    requested = resolve
+  })
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(/\/_astro\/receipt\.[^/]+\.js$/u, async (route) => {
+    requested()
+    await pending
+    await route.continue()
+  })
+  const fallbackHeading = page.getByRole("heading", { name: "404 · 页面未找到" })
+  const fallbackHome = page.getByRole("link", { name: "返回首页" })
+  try {
+    await page.goto("/404.html?scene=receipt", { waitUntil: "domcontentloaded" })
+    await requestStarted
+    await expect(fallbackHeading).toBeHidden()
+    await expect(fallbackHome).toBeHidden()
+  } finally {
+    release()
+  }
+  await expect(page.locator(".nf-scene")).toHaveAttribute("data-nf-scene", "receipt")
+  await expect(fallbackHeading).toBeHidden()
+
+  let timeoutStarted!: () => void
+  const catStarted = new Promise<void>((resolve) => {
+    timeoutStarted = resolve
+  })
+  let releaseCat!: () => void
+  const catPending = new Promise<void>((resolve) => {
+    releaseCat = resolve
+  })
+  await page.route(/\/_astro\/cat\.[^/]+\.js$/u, async (route) => {
+    timeoutStarted()
+    await catPending
+    await route.continue()
+  })
+  try {
+    await page.goto("/404.html?scene=cat", { waitUntil: "domcontentloaded" })
+    await catStarted
+    await expect(fallbackHeading).toBeHidden()
+    await expect(fallbackHeading).toBeVisible({ timeout: 3000 })
+    await expect(fallbackHome).toBeVisible()
+  } finally {
+    releaseCat()
+  }
+  await page.waitForTimeout(300)
+  await expect(page.locator(".nf-scene")).toHaveCount(0)
+  await expect(fallbackHeading).toBeVisible()
 })
 
 test("draw-home ignores header controls and allows resetting an active drag", async ({ page }) => {
