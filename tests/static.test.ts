@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { readdir, readFile } from "node:fs/promises"
+import { extname, join, relative } from "node:path"
 import { test } from "node:test"
 import { createMarkdownProcessor } from "@astrojs/markdown-remark"
 import type { Element } from "hast"
@@ -310,10 +311,54 @@ test("ships WOFF2-only KaTeX fonts, subsetted code font, lean sidenote bootstrap
 
 test("excludes non-entry documents, drafts, and draft-only attachments", async () => {
   await assert.rejects(file("posts/reading/markdown/workspace/index.html"), { code: "ENOENT" })
-  for (const path of ["index.html", "index.md", "draft-only.txt"]) {
-    await assert.rejects(file("posts/unpublished/" + path), { code: "ENOENT" })
+  const forbiddenPaths = [
+    "posts/unpublished/index.html",
+    "posts/unpublished/index.md",
+    "posts/unpublished/body.md",
+    "posts/unpublished/draft-only.txt",
+    "posts/unpublished/draft-only-image.png",
+    "og/posts/unpublished.png",
+    "tags/草稿独有文章标签/index.html",
+    "notes/2026-12/index.html",
+    "notes/2026-12/001/index.html",
+    "notes/2026-12/001/index.md",
+    "notes/2026-12/001/body.md",
+    "notes/2026-12/001/draft-note-only.txt",
+    "notes/2026-12/001/draft-note-image.png",
+    "og/notes/2026-12/001.png",
+    "notes/tags/草稿独有短记标签/index.html"
+  ]
+  for (const path of forbiddenPaths) {
+    await assert.rejects(file(path), { code: "ENOENT" }, `Expected draft artifact not to exist: ${path}`)
   }
-  assert.doesNotMatch(await file("index.xml"), /unpublished/u)
+
+  const draftImages = await Promise.all([readFile("src/content/posts/unpublished/draft-only-image.png"), readFile("src/content/notes/2026-12/draft-note-image.png")])
+  const pathLeakPattern = /unpublished|draft-only|draft-note|2026-12|草稿独有/iu
+  const textLeakPattern = /unpublished|草稿示例|草稿独有文章标签|draft-post-secret-sentinel|draft-only|草稿短记示例|草稿独有短记标签|draft-note-secret-sentinel|draft-note|2026-12/iu
+  const textExtensions = new Set([".html", ".xml", ".json", ".txt", ".md", ".css", ".js", ".webmanifest"])
+
+  const entries = await readdir(dist, { recursive: true, withFileTypes: true })
+  for (const entry of entries) {
+    if (!entry.isFile()) continue
+    const fullPath = join(entry.parentPath, entry.name)
+    const relPath = relative(dist, fullPath).replaceAll("\\", "/")
+    let decodedPath = relPath
+    try {
+      decodedPath = decodeURIComponent(relPath)
+    } catch {}
+    assert.doesNotMatch(decodedPath, pathLeakPattern, `Draft path leaked into build output: ${relPath}`)
+    const ext = extname(entry.name).toLowerCase()
+    if (relPath.startsWith("_astro/") && ext === ".png") {
+      const bytes = await readFile(fullPath)
+      for (const draftImage of draftImages) {
+        assert.ok(!bytes.equals(draftImage), `Draft image bytes leaked into build output: ${relPath}`)
+      }
+    }
+    if (textExtensions.has(ext)) {
+      const content = await readFile(fullPath, "utf8")
+      assert.doesNotMatch(content, textLeakPattern, `Draft content leaked into ${relPath}`)
+    }
+  }
 })
 
 test("keeps text and later formulas after an unclosed legacy display", async () => {
