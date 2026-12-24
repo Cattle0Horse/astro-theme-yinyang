@@ -34,7 +34,18 @@ const { initial, palettes } = Astro.props
     <ALargeSmall aria-hidden="true" />
   </IconButton>
   <div id="font-menu" class="appearance-menu font-menu" role="group" aria-label="字号" popover="auto">
-    <input type="range" min="14" max="18" step="1" aria-label="全站字号" value={initial.size} />
+    <div class="font-slider" style={`--font-ratio:${(initial.size - 14) / 4}`}>
+      <div class="font-track" aria-hidden="true">
+        <div class="font-fill"></div>
+        <i style="left: 0%"></i>
+        <i style="left: 25%"></i>
+        <i style="left: 50%"></i>
+        <i style="left: 75%"></i>
+        <i style="left: 100%"></i>
+      </div>
+      <input type="range" min="14" max="18" step="1" aria-label="全站字号" value={initial.size} />
+      <div class="font-thumb" aria-hidden="true"></div>
+    </div>
   </div>
 </div>
 

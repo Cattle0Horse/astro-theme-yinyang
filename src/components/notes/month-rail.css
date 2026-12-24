@@ -14,6 +14,15 @@
   gap: 4px;
   border-radius: 6px;
 }
+.month-rail a[href] {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    scale 200ms var(--ease-soft);
+}
+.month-rail a[href]:active {
+  scale: var(--control-press-scale);
+}
 .month-rail a[aria-disabled="true"] {
   opacity: 0.3;
 }
@@ -204,16 +213,32 @@
   justify-content: center;
   gap: 6px;
   border-radius: 6px;
-  background: var(--control-selected-fill);
   color: var(--accent);
   font-weight: var(--ui-weight-medium);
-  box-shadow: 0 0 0 4px var(--paper);
   pointer-events: none;
   z-index: 2;
   transition:
-    background-color 150ms ease,
     color 150ms ease,
-    top 180ms ease;
+    top 180ms var(--ease-soft);
+}
+.month-grip::before {
+  content: "";
+  position: absolute;
+  top: var(--drag-start, 0px);
+  bottom: var(--drag-end, 0px);
+  left: 0;
+  right: 0;
+  border-radius: var(--drag-radius, 6px);
+  background: var(--control-selected-fill);
+  box-shadow: 0 0 0 4px var(--paper);
+  transform: scaleX(var(--drag-cross, 1));
+  transition:
+    background-color 150ms ease,
+    scale 200ms var(--ease-soft);
+}
+.month-grip :is(span, svg) {
+  position: relative;
+  z-index: 1;
 }
 .month-grip span {
   inline-size: calc(2ch + 1em);
@@ -227,19 +252,29 @@
   flex: none;
 }
 .month-rail[data-drag] .month-grip {
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
+  transition: color 150ms ease;
 }
 .month-rail[data-drag] .month-grip,
 .month-track input:focus-visible + .month-grip {
-  background: var(--accent);
   color: var(--paper);
+}
+.month-rail[data-drag] .month-grip::before,
+.month-track input:focus-visible + .month-grip::before {
+  background: var(--accent);
+}
+.month-rail[data-drag] .month-grip::before {
+  scale: 1;
+}
+.month-rail[data-press]:not([data-drag]) .month-grip::before {
+  scale: var(--control-press-scale);
 }
 @media (hover: hover) {
   .month-track input:hover + .month-grip {
-    background: var(--accent);
     color: var(--paper);
+  }
+  .month-track input:hover + .month-grip::before {
+    background: var(--accent);
+    scale: 1.03;
   }
 }
 .month-track output {

@@ -69,6 +69,9 @@
   --control-hover-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 3px 10px #0003;
   --control-selected-fill: var(--accent-soft);
   --control-hover-fill: color-mix(in srgb, var(--accent) 12%, transparent);
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --control-press-scale: 1.025 0.94;
+  --control-press-scale-wide: 1.01 0.96;
 }
 
 @media (prefers-contrast: more) {

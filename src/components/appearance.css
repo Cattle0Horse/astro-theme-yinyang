@@ -27,9 +27,10 @@
   color: var(--ink);
   box-shadow: 0 6px 20px #0002;
   font-size: var(--fs-ui);
+  transform-origin: var(--menu-origin-x, 50%) var(--menu-origin-y, top);
 }
 .appearance-menu:popover-open {
-  animation: menu-open 140ms ease;
+  animation: menu-open 180ms var(--ease-soft);
 }
 .palette-menu {
   --menu-width: 214px;
@@ -49,7 +50,8 @@
   cursor: pointer;
   transition:
     box-shadow 160ms ease,
-    translate 160ms ease;
+    translate 160ms ease,
+    scale 200ms var(--ease-soft);
 }
 .palette-option::before {
   content: "";
@@ -58,6 +60,12 @@
   border-radius: 58% 42% 54% 46% / 46% 55% 45% 54%;
   background: var(--palette-color);
   rotate: -8deg;
+  transition: scale 200ms var(--ease-soft);
+}
+@media (hover: hover) {
+  .palette-option:hover::before {
+    scale: 1.08;
+  }
 }
 .palette-option:nth-child(2n)::before {
   border-radius: 43% 57% 47% 53% / 55% 44% 56% 45%;
@@ -78,17 +86,134 @@
   --menu-width: 188px;
   padding: 8px 10px;
 }
+:root:not([data-js]) .font-slider :is(.font-track, .font-thumb) {
+  display: none;
+}
 .font-menu input {
   display: block;
   width: 100%;
   accent-color: var(--accent);
   touch-action: none;
 }
+:root[data-js] .font-slider {
+  position: relative;
+  height: 24px;
+  --font-thumb: 18px;
+}
+:root[data-js] .font-slider input {
+  position: relative;
+  z-index: 2;
+  appearance: none;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+:root[data-js] .font-slider input::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+:root[data-js] .font-slider input::-moz-range-track {
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+:root[data-js] .font-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--font-thumb);
+  height: var(--font-thumb);
+  background: transparent;
+  border: 0;
+  cursor: grab;
+}
+:root[data-js] .font-slider input::-moz-range-thumb {
+  width: var(--font-thumb);
+  height: var(--font-thumb);
+  background: transparent;
+  border: 0;
+  cursor: grab;
+}
+:root[data-js] .font-slider input:active::-webkit-slider-thumb {
+  cursor: grabbing;
+}
+:root[data-js] .font-slider input:active::-moz-range-thumb {
+  cursor: grabbing;
+}
+:root[data-js] .font-slider input:focus-visible {
+  outline: none;
+}
+:root[data-js] .font-track {
+  position: absolute;
+  inset-inline: calc(var(--font-thumb) / 2);
+  top: 50%;
+  height: 3px;
+  translate: 0 -50%;
+  border-radius: 999px;
+  background: var(--rule);
+  pointer-events: none;
+}
+:root[data-js] .font-fill {
+  height: 100%;
+  width: calc(var(--font-ratio, 0.25) * 100%);
+  border-radius: inherit;
+  background: var(--accent-muted);
+}
+:root[data-js] .font-track i {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  background: var(--panel);
+}
+:root[data-js] .font-thumb {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--font-thumb) / 2 + (100% - var(--font-thumb)) * var(--font-ratio, 0.25));
+  width: var(--font-thumb);
+  height: var(--font-thumb);
+  translate: -50% -50%;
+  pointer-events: none;
+  z-index: 1;
+}
+:root[data-js] .font-thumb::before {
+  content: "";
+  position: absolute;
+  left: var(--drag-start, 0px);
+  right: var(--drag-end, 0px);
+  top: 0;
+  bottom: 0;
+  border-radius: var(--drag-radius, 9px);
+  background: var(--accent);
+  box-shadow: 0 1px 4px #0003;
+  transform: scaleY(var(--drag-cross, 1));
+  transition: scale 200ms var(--ease-soft);
+}
+@media (hover: hover) {
+  :root[data-js] .font-slider input:hover + .font-thumb::before {
+    scale: 1.08;
+  }
+}
+:root[data-js] .font-slider[data-drag] .font-thumb::before {
+  scale: 1;
+}
+:root[data-js] .font-slider[data-press]:not([data-drag]) .font-thumb::before {
+  scale: 1.04 0.92;
+}
+:root[data-js] .font-slider input:focus-visible + .font-thumb::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .palette-option:hover {
   box-shadow: var(--control-hover-shadow);
 }
 .palette-option:active {
-  scale: 0.91;
+  scale: var(--control-press-scale);
 }
 .icon-button:has(+ .appearance-menu:popover-open) {
   background: var(--control-selected-fill);
@@ -109,5 +234,19 @@
   }
   .palette-option[aria-pressed="true"] {
     border: 3px double ButtonText;
+  }
+  :root[data-js] .font-track {
+    background: CanvasText;
+  }
+  :root[data-js] .font-fill {
+    background: Highlight;
+  }
+  :root[data-js] .font-track i {
+    border-color: ButtonText;
+    background: Canvas;
+  }
+  :root[data-js] .font-thumb::before {
+    background: Highlight;
+    border: 1px solid ButtonText;
   }
 }

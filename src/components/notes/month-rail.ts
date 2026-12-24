@@ -1,13 +1,17 @@
+import { createSoftDrag } from "../../lib/soft-drag"
+
 export function mountMonthRail(rail: HTMLElement, months: string[], path: (index: number) => string, jump: (index: number) => void, signal: AbortSignal) {
   const track = rail.querySelector<HTMLElement>(".month-track")!
   const slider = track.querySelector("input")!
-  const label = track.querySelector(".month-grip span")!
+  const grip = track.querySelector<HTMLElement>(".month-grip")!
+  const label = grip.querySelector("span")!
   const hint = track.querySelector("output")!
   const links = [...rail.querySelectorAll<HTMLAnchorElement>("a[data-step]")]
+  const softDrag = createSoftDrag(grip, { restSize: 32, baseRadius: 6 })
   const max = months.length - 1
   const percent = (value: number) => (100 * value) / max + "%"
   let selected = slider.valueAsNumber
-  let press: { id: number; y: number; dragging: boolean } | undefined
+  let press: { id: number; y: number; dragging: boolean; trackTop: number; trackHeight: number; overscroll: number } | undefined
   let hoverTimer = 0
   let cancelled = false
   slider.disabled = false
@@ -70,13 +74,17 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
 
   function finish(cancel = false) {
     if (!press) return
+    const { trackHeight } = press
     const i = cancel ? selected : Math.round(slider.valueAsNumber)
     press = undefined
+    delete rail.dataset.press
     delete rail.dataset.drag
     hideHint()
     slider.step = "1"
     slider.value = String(i)
     paint(i)
+    if (cancel) softDrag.reset()
+    else softDrag.release((i / max) * trackHeight)
     if (i !== selected) jump(i)
   }
 
@@ -97,7 +105,10 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
       if (e.button !== 0 || !e.isPrimary) return
       hideHint()
       cancelled = false
-      press = { id: e.pointerId, y: e.clientY, dragging: false }
+      const rect = track.getBoundingClientRect()
+      press = { id: e.pointerId, y: e.clientY, dragging: false, trackTop: rect.top, trackHeight: rect.height, overscroll: 0 }
+      rail.dataset.press = ""
+      softDrag.start((slider.valueAsNumber / max) * rect.height, grip.offsetHeight)
       slider.setPointerCapture(e.pointerId)
       slider.step = "any"
     },
@@ -111,6 +122,7 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
         return
       }
       if (!press || press.dragging) paint(slider.valueAsNumber)
+      if (press?.dragging) softDrag.move((slider.valueAsNumber / max) * press.trackHeight, press.overscroll)
     },
     { signal }
   )
@@ -129,6 +141,11 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
           press.dragging = true
           rail.dataset.drag = ""
           paint(slider.valueAsNumber)
+        }
+        if (press.id === e.pointerId && press.dragging) {
+          const bottom = press.trackTop + press.trackHeight
+          press.overscroll = e.clientY < press.trackTop ? e.clientY - press.trackTop : e.clientY > bottom ? e.clientY - bottom : 0
+          softDrag.move((slider.valueAsNumber / max) * press.trackHeight, press.overscroll)
         }
         return
       }
@@ -186,6 +203,13 @@ export function mountMonthRail(rail: HTMLElement, months: string[], path: (index
     },
     { signal }
   )
-  signal.addEventListener("abort", hideHint, { once: true })
+  signal.addEventListener(
+    "abort",
+    () => {
+      hideHint()
+      softDrag.destroy()
+    },
+    { once: true }
+  )
   return { select }
 }

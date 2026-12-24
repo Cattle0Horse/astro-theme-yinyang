@@ -35,7 +35,7 @@
   list-style: none;
   transition:
     box-shadow 160ms ease,
-    scale 160ms ease;
+    scale 200ms var(--ease-soft);
 }
 .header-menu-toggle span {
   flex: 1;
@@ -73,9 +73,10 @@
   border: 1px solid var(--rule-light);
   border-radius: 16px;
   box-shadow: 0 6px 20px #0002;
+  transform-origin: top right;
 }
 .header-menu[open] nav {
-  animation: menu-open 140ms ease;
+  animation: menu-open 180ms var(--ease-soft);
 }
 .header-menu .header-link {
   gap: 8px;
@@ -142,7 +143,7 @@
   box-shadow: var(--control-hover-shadow);
 }
 .header-menu-toggle:active {
-  scale: 0.91;
+  scale: var(--control-press-scale);
 }
 @media (min-width: 84rem) {
   .site-name {

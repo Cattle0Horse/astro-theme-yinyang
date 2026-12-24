@@ -145,11 +145,14 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
 .note-stream :is(.one-month, .month-view, .day-mark, .entry-toggle) {
   transition:
     opacity 140ms ease,
-    scale 150ms ease,
+    scale 200ms var(--ease-soft),
     color 140ms ease;
 }
-.note-stream button:enabled:active {
-  scale: 0.96;
+.note-stream :is(.month-view, .entry-toggle):enabled:active {
+  scale: var(--control-press-scale);
+}
+.note-stream :is(.one-month, .day-mark):enabled:active {
+  scale: var(--control-press-scale-wide);
 }
 .month-view svg {
   width: 16px;
@@ -295,7 +298,14 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
   width: 26px;
   height: 26px;
   border-radius: inherit;
-  transition: background-color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    scale 200ms var(--ease-soft);
+}
+@media (hover: hover) {
+  .entry-toggle:enabled:hover::before {
+    scale: 1.06;
+  }
 }
 .entry-toggle svg {
   width: 18px;

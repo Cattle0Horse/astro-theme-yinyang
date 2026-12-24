@@ -334,7 +334,7 @@
   rotate: 180deg;
 }
 .code-fold .code-fold-button:active {
-  scale: 0.98;
+  scale: var(--control-press-scale-wide);
 }
 .code-fold-button:focus-visible {
   outline-offset: -2px;

@@ -2112,10 +2112,12 @@ test("positions appearance menus and tooltips within the viewport", async ({ pag
   const tooltip = page.locator(".ui-tooltip")
   await expect(tooltip).toBeVisible()
   const anchor = (await button.boundingBox())!
-  const tip = (await tooltip.boundingBox())!
-  expect(Math.abs(tip.y - (anchor.y + anchor.height) - 4)).toBeLessThan(1)
-  expect(tip.x).toBeGreaterThanOrEqual(8)
-  expect(tip.x + tip.width).toBeLessThanOrEqual(312)
+  await expect(async () => {
+    const tip = (await tooltip.boundingBox())!
+    expect(Math.abs(tip.y - (anchor.y + anchor.height) - 4)).toBeLessThan(1)
+    expect(tip.x).toBeGreaterThanOrEqual(8)
+    expect(tip.x + tip.width).toBeLessThanOrEqual(312)
+  }).toPass({ timeout: 2000 })
   await button.click()
   const menu = page.getByRole("group", { name: "主题色" })
   await expect(menu).toBeVisible()
