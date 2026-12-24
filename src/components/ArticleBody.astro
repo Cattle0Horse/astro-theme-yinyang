@@ -1,8 +1,9 @@
 ---
-import { ImageOff } from "lucide-react"
+import { ImageOff } from "lucide"
 import type { Entry } from "../lib/server/content"
 import type { RenderedEntry } from "../lib/server/entry-render"
 import ArticleToc from "./ArticleToc.astro"
+import LucideIcon from "./LucideIcon.astro"
 
 interface Props {
   entry: Entry
@@ -27,7 +28,7 @@ const { features, scope, toc } = article
   {features.has("images") && (
     <template data-image-retry>
       <button class="loading-failed" type="button" hidden>
-        <ImageOff aria-hidden="true" focusable="false" />
+        <LucideIcon icon={ImageOff} aria-hidden="true" focusable="false" />
         <span>点击重试</span>
       </button>
     </template>

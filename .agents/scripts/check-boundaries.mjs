@@ -22,13 +22,14 @@ const NODE_AND_HOST_PACKAGES = new Set([
   "rolldown",
   "astro:content",
   "astro/loaders",
-  "@astrojs/rss",
-  "react-dom/server"
+  "@astrojs/rss"
 ])
 const BROWSER_FORBIDDEN_PACKAGES = new Set([...NODE_AND_HOST_PACKAGES, "@astrojs/markdown-remark"])
+const FORBIDDEN_THEME_PACKAGES = new Set(["react", "react-dom", "react-dom/server", "@astrojs/react", "lucide-react"])
 const FORBIDDEN_PACKAGE_FILES = new Set([".agents", "justfile", "prek.toml", ".rumdl.toml", "tests", "starter", "src/content", "src/content.config.ts"])
-const SSR_COMPONENT_TS = new Set(["src/components/header-navigation.ts", "src/components/ui/CopyFeedback.ts", "src/components/ui/IconButton.ts"])
+const SSR_COMPONENT_TS = new Set(["src/components/header/navigation.ts"])
 const ALLOWED_ROOT_SRC_FILES = new Set(["src/integration.ts", "src/collections.ts", "src/content.config.ts", "src/site.config.ts", "src/inline-reading.d.ts"])
+const PROTOCOL_MODULE = "src/lib/client/runtime/protocol.ts"
 
 function toPosix(path) {
   return path.replaceAll("\\", "/")
@@ -55,14 +56,16 @@ function extractImportsFromScript(filePath, scriptText, lineOffset = 0) {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       imports.push({
         specifier: node.moduleSpecifier.text,
-        line: lineOffset + sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+        line: lineOffset + sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1,
+        sideEffectOnly: ts.isImportDeclaration(node) && !node.importClause
       })
       return
     }
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0])) {
       imports.push({
         specifier: node.arguments[0].text,
-        line: lineOffset + sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+        line: lineOffset + sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1,
+        sideEffectOnly: false
       })
     }
     ts.forEachChild(node, visit)
@@ -138,7 +141,9 @@ function classifyLayer(rel) {
   if (rel.startsWith("src/components/")) return "components"
   if (rel.startsWith("src/lib/server/")) return "lib-server"
   if (rel.startsWith("src/lib/markdown/")) return "lib-markdown"
-  if (rel.startsWith("src/lib/client/")) return "lib-client"
+  if (rel.startsWith("src/lib/client/")) {
+    return rel.slice("src/lib/client/".length).includes("/") ? "lib-client" : "lib-client-root-invalid"
+  }
   if (rel.startsWith("src/lib/")) return "lib-root-invalid"
   if (rel.startsWith("src/styles/")) return "styles"
   if (rel.startsWith("src/assets/")) return "assets"
@@ -252,7 +257,7 @@ export async function checkBoundaries(rootDir) {
     const layer = classifyLayer(rel)
 
     const stem = basename(rel, extname(rel))
-      .replace(/\.client$/u, "")
+      .replace(/\.inline$/u, "")
       .toLowerCase()
     if (BANNED_NAMES.has(stem)) {
       errors.push(`${rel}: 禁止使用空泛模块名 "${stem}"`)
@@ -260,16 +265,30 @@ export async function checkBoundaries(rootDir) {
 
     if (layer === "lib-root-invalid") {
       errors.push(`${rel}: src/lib/ 根目录禁止散落模块，请归入 src/lib/server/、src/lib/markdown/ 或 src/lib/client/`)
+    } else if (layer === "lib-client-root-invalid") {
+      errors.push(`${rel}: src/lib/client/ 根目录禁止散落模块，请归入领域子目录（如 runtime/、appearance/、reading/、sidenotes/、images/、annotations/）`)
     } else if (layer === "src-root-invalid" && !ALLOWED_ROOT_SRC_FILES.has(rel)) {
       errors.push(`${rel}: src/ 根目录仅允许保留主题入口文件`)
     }
 
     const content = await readFile(file, "utf8")
+    if (isBrowserScript(rel) && rel !== PROTOCOL_MODULE) {
+      if (/\bnew\s+CustomEvent\b/u.test(content)) {
+        errors.push(`${rel}: 禁止直接构造 CustomEvent，请通过 ${PROTOCOL_MODULE} 的 emitAppEvent 派发强类型事件`)
+      }
+      if (/\bSymbol\.for\s*\(/u.test(content)) {
+        errors.push(`${rel}: 禁止直接使用 Symbol.for，请通过 ${PROTOCOL_MODULE} 的注册表 API 管理跨模块状态`)
+      }
+    }
     const imports = extractImports(file, content)
     const edges = new Set()
 
-    for (const { specifier, line } of imports) {
+    for (const { specifier, line, sideEffectOnly } of imports) {
       if (!specifier.startsWith(".")) {
+        const pkgBase = specifier.split("?", 1)[0]
+        if (FORBIDDEN_THEME_PACKAGES.has(pkgBase)) {
+          errors.push(`${rel}:${line}: 主题源码禁止引入 React 运行时或绑定依赖 "${specifier}"`)
+        }
         if (isBrowserScript(rel) && isForbiddenPackage(specifier, BROWSER_FORBIDDEN_PACKAGES)) {
           errors.push(`${rel}:${line}: 浏览器端模块禁止导入 Node 或构建专用依赖 "${specifier}"`)
         }
@@ -283,6 +302,14 @@ export async function checkBoundaries(rootDir) {
       if (!target.startsWith("src/")) {
         errors.push(`${rel}:${line}: src/ 模块禁止导入 src/ 之外的本地路径 (${target})`)
         continue
+      }
+
+      if (specifier.endsWith("?inline-reading") && !target.endsWith(".inline.ts")) {
+        errors.push(`${rel}:${line}: ?inline-reading 内联脚本必须以 .inline.ts 结尾 (${target})`)
+      }
+
+      if (sideEffectOnly && !target.endsWith(".css")) {
+        errors.push(`${rel}:${line}: 禁止无绑定本地副作用导入，请显式调用导出的 install*() 函数 (${target})`)
       }
 
       if (codeFileSet.has(target)) {

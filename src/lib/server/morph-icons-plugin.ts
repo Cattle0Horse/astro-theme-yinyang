@@ -1,14 +1,13 @@
-import { createElement } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
-import { ArrowDown, ArrowUp, Check, CircleAlert, Copy, LoaderCircle, Monitor, Moon, Sun } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, CircleAlert, Copy, LoaderCircle, Monitor, Moon, Sun, type IconNode } from "lucide"
 import { svgToIcon } from "morphicons/adapters"
 import type { Plugin } from "rolldown"
+import { renderLucideSvg } from "./icons.ts"
 
 const VIRTUAL_ID = "virtual:yinyang-morph-icons"
 const RESOLVED_ID = "\0" + VIRTUAL_ID
 
-function compileIcon(icon: typeof Copy) {
-  return svgToIcon(renderToStaticMarkup(createElement(icon)))
+function compileIcon(icon: IconNode) {
+  return svgToIcon(renderLucideSvg(icon))
 }
 
 function buildModule() {

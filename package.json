@@ -40,14 +40,12 @@
     "test:distribution": "node tests/distribution.ts"
   },
   "peerDependencies": {
-    "@astrojs/react": "^7.1.10",
-    "astro": "^7.5.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "astro": "^7.5.1"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/rss": "^4.0.20",
+    "@preact/signals-core": "^1.15.0",
     "@prettier/parse-srcset": "^3.1.0",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
@@ -58,7 +56,7 @@
     "hast-util-from-html": "^2.1.0",
     "hast-util-to-html": "^9.0.7",
     "katex": "^0.16.47",
-    "lucide-react": "^1.91.0",
+    "lucide": "^1.96.0",
     "lxgw-wenkai-gb-web": "1.530.0",
     "mdast-util-directive": "^3.2.1",
     "mdast-util-gfm": "^3.1.0",
@@ -79,14 +77,11 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@astrojs/react": "^7.1.10",
     "@playwright/test": "^1.66.0",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
     "@types/subset-font": "2.3.0",
     "astro": "7.5.1",
     "mdast-util-from-markdown": "^2.1.0",
@@ -94,8 +89,6 @@
     "micromark-util-types": "^2.0.3",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "rollup-plugin-visualizer": "^7.3.0",
     "typescript": "6.0.3",
     "unified": "^11.0.5"

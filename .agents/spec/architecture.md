@@ -39,11 +39,13 @@ src/
     NoteTagPage.astro     Notes 标签分页模板
     entry-transition.ts   Astro 换页时序、跨部署资源检测与加载状态编排
     entry-motion.ts       共享元素 View Transition 快照、入场动效与输入打断
-  components/             可复用 Astro/React 视图组件与独立功能岛（不反向依赖 layouts/ 或 routes/）
-    ui/                   共享按钮与复制图标静态骨架（CopyFeedback.ts、IconButton.ts、controls.css）
-    notes/                Notes 单条视图与时间线客户端模块（NoteEntry.astro、note-stream.ts 等）
-    not-found/            互动 404 场景编排与各独立场景组件
-    *.astro / *.tsx / *.ts / *.css  页头、外观控件、正文壳、目录壳、标签与时间线视图
+  components/             可复用 Astro 视图组件与按特性共置的功能目录（不反向依赖 layouts/ 或 routes/）
+    appearance/           外观控件模板、样式与交互（Appearance.astro、appearance.css、controls.ts、icon.ts、font-preview-layout.ts）
+    header/               页头模板、样式与导航解析（SiteHeader.astro、site-header.css、HeaderNavigationLinks.astro、navigation.ts、menu.ts）
+    notes/                Notes 单条视图、来源与时间线引擎（NoteEntry.astro、NoteSources.astro、stream.ts、views.ts、boot.inline.ts 等）
+    not-found/            互动 404 场景编排与 10 个独立纯 TS 场景模块（not-found.ts、boot.inline.ts、scene.ts、scenes/*.ts）
+    ui/                   共享按钮骨架与控件样式（IconButton.astro、controls.css）
+    *.astro / *.css       跨页阅读与条目展示壳（ArticleBody、ArticleToc、CopyText、EntryTags、EntryTitle、LucideIcon、PostTimeline、ReadingScripts、ReadingScrollControls、ReadingSprite）
   lib/
     server/               构建期 / Node / Astro Content / HAST 后处理层（不依赖 client/、components/、layouts/、routes/）
       attachments.ts      附件收集与路径映射
@@ -54,6 +56,7 @@ src/
       edit-page.ts        详情页编辑与 PR 纠错链接生成
       entry-render.ts     正文渲染结果生产缓存与 Notes 分组/速览判定
       footnote-markup.ts  脚注引用与回跳分句标记
+      icons.ts            Lucide 纯 SVG 节点构建期序列化
       image-markup.ts     正文图片响应尺寸与预览链接封装
       inline-reading.ts   Rolldown IIFE 内联脚本插件（?inline-reading）
       markup.ts           正文 HAST 统一后处理管道
@@ -69,16 +72,13 @@ src/
       resources.ts        相对资源与 srcset URL 解析
       sidenotes.ts        正文旁注选区配对与 :::sidenote 块转换
       tables.ts           表格源文保留（用于复制 Markdown 表格）
-    client/               纯浏览器 / DOM 运行时层（零 node:*、零构建专用包、零 lib/server/、零 components/）
-      appearance.ts / appearance-boot.client.ts   外观状态管理与首绘初始化
-      article-toc.ts / reading-scroll-controls.ts / reading-scroll-icon.ts  目录与进度环控制器
-      code-block.ts / copy-state.ts / copy-icon.ts / reading-actions.ts     代码块展开与复制反馈
-      annotation-contour.ts / annotation-outline.ts / footnote-feedback.ts / heading-feedback.ts  圈选与跳转反馈
-      sidenote-rail.ts / sidenote-dialog.ts / sidenotes-reader.ts           宽屏侧栏与窄屏锚定浮卡
-      image-reader.ts / image-zoom.ts / image-zoom-trigger.ts               图片加载重试与 PhotoSwipe 预览
-      math-selection.ts / scroll-fade.ts / link-underline.ts / soft-drag.ts 选区、渐隐、下划线与微滞拖拽
-      reading-features.ts / reading-resources.ts / reading-history.ts / reading-scroll.ts / navigation-loading.ts
-      reading-code.client.ts / reading-images.client.ts / reading-sidenotes.client.ts / reading-sidenotes-rail.client.ts
+    client/               纯浏览器 / DOM 运行时层，按领域子目录分组（零 node:*、零构建专用包、零 lib/server/、零 components/）
+      runtime/            强类型事件/历史/注册表协议（protocol.ts）、生命周期作用域（scope.ts）、响应式信号出口（signals.ts）、按需挂载与加载（feature-registry.ts、feature-loader.ts）、历史/滚动/加载提示（history.ts、scroll.ts、loading.ts）
+      appearance/         跨页外观状态 Store 与首绘内联启动（store.ts、boot.inline.ts）
+      reading/            正文阅读控件与全局提示（code-block.ts、code-fold.inline.ts、actions.ts、copy-state.ts、copy-icon.ts、article-toc.ts、scroll-controls.ts、scroll-icon.ts、math-selection.ts、scroll-fade.ts、link-underline.ts、soft-drag.ts、tooltip.ts）
+      sidenotes/          宽屏侧栏、窄屏锚定浮卡与内联回退（reader.ts、rail.ts、dialog.ts、rail.inline.ts）
+      images/             图片加载重试与 PhotoSwipe 预览（reader.ts、zoom.ts、zoom-trigger.ts、retry.inline.ts）
+      annotations/        脚注/标题跳转反馈与顺时针贴字圈选（contour.ts、outline.ts、footnote-feedback.ts、heading-feedback.ts）
   styles/                 全局、阅读、打印、字体与画布 CSS
   assets/                 内置静态资源（logo.png）
 ```
@@ -95,29 +95,33 @@ src/
   - `lib/markdown/` → 仅同级 `lib/markdown/` 与纯 Markdown/URL 依赖（禁止导入 `lib/server/`、`lib/client/`、`components/`、`layouts/`、`routes/`）；
   - `lib/client/` → 仅同级 `lib/client/` 与浏览器安全依赖（禁止导入 `lib/server/`、`lib/markdown/`、`components/`、`layouts/`、`routes/`）；
   - `integration.ts` → `lib/server/`、`lib/markdown/`、`site.config.ts`；`collections.ts` 与 `site.config.ts` 不反向导入业务目录。
-- **构建/浏览器运行时隔离**：
-  - `src/lib/client/` 及所有浏览器端组件脚本严禁导入 `node:*` 模块或构建专用包（`sharp`、`satori`、`@resvg/resvg-js`、`subset-font`、`budoux`、`rolldown`、`astro:content`、`@astrojs/rss`、`@astrojs/markdown-remark`、`react-dom/server`）；
-  - `src/lib/markdown/` 严禁导入 `node:*` 或 `astro:content`。
+- **构建/浏览器运行时隔离与零 React 约束**：
+  - `src/lib/client/` 及所有浏览器端组件脚本严禁导入 `node:*` 模块或构建专用包（`sharp`、`satori`、`@resvg/resvg-js`、`subset-font`、`budoux`、`rolldown`、`astro:content`、`@astrojs/rss`、`@astrojs/markdown-remark`）；
+  - `src/` 严禁引入 `react`、`react-dom`、`@astrojs/react` 或 `lucide-react`；
+  - `src/lib/markdown/` 严禁导入 `node:*` 或 `astro:content`；
+  - 浏览器端跨模块事件（`CustomEvent`）与全局/文档注册表（`Symbol.for`）统一收口于 `src/lib/client/runtime/protocol.ts`，禁止在其他浏览器脚本中散写原始字符串事件或符号键；
+  - 经 `?inline-reading` 内联打包的启动脚本固定以 `.inline.ts` 结尾，其余本地 JS/TS 模块禁止无绑定副作用导入，统一通过显式 `install*()` 函数装配。
 - **无环约束**：`src/` 内全部 `.ts`/`.tsx`/`.astro` 模块依赖（含类型导入与动态导入）严禁成环。
-- **仓库面隔离**：`src/` 严禁导入 `.agents/` 或 `src/` 之外的本地文件；`src/lib/` 根目录下不散落未归入 `server/`、`markdown/`、`client/` 的源码文件。
+- **仓库面隔离**：`src/` 严禁导入 `.agents/` 或 `src/` 之外的本地文件；`src/lib/` 根目录与 `src/lib/client/` 根目录均不散落模块，须归入对应领域子目录。
 - **命名禁区**：`src/` 内禁止创建 `util`、`utils`、`helper`、`helpers`、`common`、`shared`、`manager` 目录或文件。
 
 ## 核心依赖归属
 
 | 依赖 | 用途与归属边界 |
 | --- | --- |
-| `astro` + `@astrojs/react` + `@tailwindcss/vite` | 静态站点生成、按需 React island 与 Tailwind v4 编译，入口归 `src/integration.ts` |
+| `astro` + `@tailwindcss/vite` | 静态站点生成与 Tailwind v4 编译，入口归 `src/integration.ts` |
 | `@astrojs/markdown-remark` + `remark-math` + `rehype-katex` + `mdast-*` + `hast-*` | 构建期 Markdown/数学/旁注/表格 AST 处理，归 `src/lib/markdown/` 与 `src/lib/server/` |
 | `rolldown` | 构建期打包 `?inline-reading` 内联启动脚本与 `virtual:yinyang-morph-icons` 预编译模块，归 `src/lib/server/` |
+| `lucide` | 纯数据 SVG 图标定义，在构建期由 `src/lib/server/icons.ts` 与 `LucideIcon.astro` 序列化为静态 SVG |
 | `subset-font` + `@zf-web-font/opposans` + `firacode` + `lxgw-wenkai-gb-web` | 生产构建期按全站实际用字裁剪字体子集，归 `src/lib/server/build-fonts.ts` 与 `og-image.ts` |
 | `satori` + `@resvg/resvg-js` + `sharp` | 构建期 1200×630 OG PNG 卡片生成与附件图片压缩，归 `src/lib/server/og-image.ts` 与 `static-output.ts` |
 | `budoux` | 构建期中文标题可换行切分，归 `src/lib/server/budoux.ts` |
-| `morphicons` + `photoswipe` | 浏览器端图标形变动画与独立图片放大预览，归 `src/lib/client/` 与 `src/components/` |
+| `@preact/signals-core` + `morphicons` + `photoswipe` | 浏览器端细粒度响应式状态同步（归 `src/lib/client/runtime/signals.ts`）、图标形变动画与独立图片放大预览，归 `src/lib/client/` 与 `src/components/` |
 
 ## 刻意不做清单
 
 - **固定纯静态输出**：不引入服务端运行时、SSR 适配器或需要独立后端接口的动态路由；Notes 时间线直接复用静态月份 HTML，不另建 JSON 数据接口。
 - **统一动效口径，不做 `prefers-reduced-motion` 分支**：全站 CSS、客户端脚本与构建产物保持统一动效体验，不提供按系统偏好降级动效的分支逻辑。
 - **不做第三方运行期外部服务依赖**：字体、图标、公式样式、搜索/404 索引与分享卡片全部自托管于静态产物，不在页面运行期请求第三方 CDN。
-- **不引入重型客户端状态框架**：除互动 404 场景外，交互优先采用原生 DOM/事件委托与按需加载的轻量 TypeScript 模块，不引入全局客户端路由或状态管理框架。
+- **不引入重型客户端 UI/状态框架**：主题本身零 React/Vue 等虚拟 DOM 框架依赖；交互采用原生 DOM、生命周期作用域（`createScope`）、`@preact/signals-core` 细粒度响应式原语与按需加载的轻量 TypeScript 模块。
 - **不维护历史 URL 兼容层**：Notes 主列表只输出 `/notes/` 与有内容的 `/notes/YYYY-MM/`，不保留旧页码列表路径。

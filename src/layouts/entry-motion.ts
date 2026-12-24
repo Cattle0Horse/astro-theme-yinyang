@@ -1,5 +1,5 @@
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from "astro:transitions/client"
-import { matchNoteText } from "../components/notes/note-preview"
+import { matchNoteText } from "../components/notes/preview"
 
 const root = document.documentElement
 const sharedPart = "[data-entry-part], [data-entry-tag-heading], [data-entry-lead]"

@@ -19,9 +19,9 @@
 - **语言划分**：代码标识符、代码注释与内部诊断信息使用英文；仓库文档、Commit Message、界面可读标签（`aria-label`、tooltip、状态文本）与演示站文案使用中文。
 - **格式基线**：2 空格缩进、LF、`printWidth: 188`、无分号、无尾逗号，保留 `package.json` 键顺序；声明前后与类方法之间保持空行。
 - **模块与文件命名**：
-  - Astro 页面、布局与静态视图组件使用 `PascalCase.astro`，React 组件使用 `PascalCase.tsx`；
-  - TypeScript 模块与样式表使用 `kebab-case.ts` / `kebab-case.css`（React Hook 允许 `useCamelCase.ts`）；
-  - 经 `inlineReading()` 打包为构建期内联 IIFE 的启动脚本固定以 `.client.ts` 结尾；
+  - Astro 页面、布局与静态视图组件使用 `PascalCase.astro`；
+  - TypeScript 模块与样式表使用 `kebab-case.ts` / `kebab-case.css`；
+  - 经 `inlineReading()` 打包为构建期内联 IIFE 的启动脚本固定以 `.inline.ts` 结尾，非内联客户端模块禁止无绑定顶层副作用导入，须显式导出幂等的 `install*()`；
   - `src/` 下禁止创建 `util`、`utils`、`helper`、`helpers`、`common`、`shared`、`manager` 等空泛命名的目录或文件；
   - 私有护栏与变更路由脚本归 `.agents/scripts/*.mjs`，对应单测归 `.agents/scripts/*.test.mjs`。
 - **注释写 Why，不写 What 或 History**：

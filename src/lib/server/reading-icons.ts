@@ -1,6 +1,5 @@
-import { createElement } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
-import { Check, ChevronDown, CircleAlert, Copy, ListOrdered, LoaderCircle, WrapText } from "lucide-react"
+import { Check, ChevronDown, CircleAlert, Copy, ListOrdered, LoaderCircle, WrapText } from "lucide"
+import { renderLucideInner } from "./icons.ts"
 
 export const readingIconIds = {
   copy: "yi-copy",
@@ -26,12 +25,6 @@ let cachedSymbols: string | undefined
 
 export function readingSpriteSymbols() {
   if (cachedSymbols !== undefined) return cachedSymbols
-  cachedSymbols = spriteIcons
-    .map(([id, Icon]) => {
-      const markup = renderToStaticMarkup(createElement(Icon))
-      const inner = markup.replace(/^<svg[^>]*>/u, "").replace(/<\/svg>$/u, "")
-      return `<symbol id="${id}" viewBox="0 0 24 24">${inner}</symbol>`
-    })
-    .join("")
+  cachedSymbols = spriteIcons.map(([id, icon]) => `<symbol id="${id}" viewBox="0 0 24 24">${renderLucideInner(icon)}</symbol>`).join("")
   return cachedSymbols
 }

@@ -1,5 +1,6 @@
 ---
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide"
+import LucideIcon from "../components/LucideIcon.astro"
 import { groupNotes, type MarkdownContent, type RenderedNote } from "../lib/server/entry-render"
 import ReadingEntries from "./ReadingEntries.astro"
 import NoteEntry from "../components/notes/NoteEntry.astro"
@@ -38,11 +39,11 @@ const numbered = (page: number) => (page === 1 ? root : root + "page/" + page + 
         <nav class="notes-pagination" aria-label="分页">
           {current > 1 ? (
             <a class="notes-page-link" href={numbered(current - 1)} rel="prev" aria-label="上一页">
-              <ChevronLeft aria-hidden="true" />
+              <LucideIcon icon={ChevronLeft} aria-hidden="true" />
             </a>
           ) : (
             <span class="notes-page-link" aria-hidden="true">
-              <ChevronLeft />
+              <LucideIcon icon={ChevronLeft} />
             </span>
           )}
           <span class="notes-page-count">
@@ -50,11 +51,11 @@ const numbered = (page: number) => (page === 1 ? root : root + "page/" + page + 
           </span>
           {current < total ? (
             <a class="notes-page-link" href={numbered(current + 1)} rel="next" aria-label="下一页" data-astro-prefetch="viewport">
-              <ChevronRight aria-hidden="true" />
+              <LucideIcon icon={ChevronRight} aria-hidden="true" />
             </a>
           ) : (
             <span class="notes-page-link" aria-hidden="true">
-              <ChevronRight />
+              <LucideIcon icon={ChevronRight} />
             </span>
           )}
         </nav>

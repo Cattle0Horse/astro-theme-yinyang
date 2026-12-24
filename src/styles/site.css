@@ -1,8 +1,8 @@
 @import "tailwindcss";
 @import "./base.css";
 @import "../components/ui/controls.css";
-@import "../components/appearance.css";
-@import "../components/site-header.css";
+@import "../components/appearance/appearance.css";
+@import "../components/header/site-header.css";
 @import "./entries.css";
 @import "./navigation.css";
 @import "./scroll-fade.css";

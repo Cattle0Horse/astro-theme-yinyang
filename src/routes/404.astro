@@ -1,8 +1,7 @@
 ---
 import SiteLayout from "../layouts/SiteLayout.astro"
-import NotFound from "../components/not-found/NotFound"
 import { resolveScenes } from "../components/not-found/catalog"
-import notFoundBoot from "../components/not-found/not-found-boot.client.ts?inline-reading"
+import notFoundBoot from "../components/not-found/boot.inline.ts?inline-reading"
 import sceneStyles from "../components/not-found/scene.css?inline"
 import { basePath } from "../lib/server/content-format"
 import { site } from "../site.config"
@@ -12,7 +11,13 @@ const enabled = resolveScenes(site.notFound?.available)
 
 <SiteLayout title="页面未找到" notFound>
   <style is:inline set:html={sceneStyles}></style>
-  <section class="shell not-found" data-nf-state={enabled.length > 0 ? "pending" : undefined} data-nf-enabled={enabled.length > 0 ? enabled.join(",") : undefined}>
+  <section
+    class="shell not-found"
+    data-nf-state={enabled.length > 0 ? "pending" : undefined}
+    data-nf-enabled={enabled.length > 0 ? enabled.join(",") : undefined}
+    data-nf-home={enabled.length > 0 ? basePath("") : undefined}
+    data-nf-articles={enabled.length > 0 ? basePath("404-articles.json") : undefined}
+  >
     <div class="nf-fallback">
       <h1>404 · 页面未找到</h1>
       <div class="article-toolbar">
@@ -27,8 +32,14 @@ const enabled = resolveScenes(site.notFound?.available)
     {enabled.length > 0 && (
       <>
         <script is:inline set:html={notFoundBoot}></script>
-        <NotFound home={basePath("")} articles={basePath("404-articles.json")} {enabled} client:load />
+        <div data-nf-host></div>
       </>
     )}
   </section>
 </SiteLayout>
+
+<script>
+  import { installNotFound } from "../components/not-found/not-found"
+
+  installNotFound()
+</script>

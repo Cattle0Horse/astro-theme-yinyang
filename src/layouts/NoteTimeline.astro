@@ -1,11 +1,12 @@
 ---
-import { ChevronDown, ChevronUp, GripVertical } from "lucide-react"
+import { ChevronDown, ChevronUp, GripVertical } from "lucide"
+import LucideIcon from "../components/LucideIcon.astro"
 import { basePath } from "../lib/server/content-format"
 import { groupNotes, notePreview, type MarkdownContent, type RenderedNote } from "../lib/server/entry-render"
 import ReadingEntries from "./ReadingEntries.astro"
 import NoteEntry from "../components/notes/NoteEntry.astro"
 import { viewPaths } from "../components/notes/view-icons"
-import start from "../components/notes/note-start.client.ts?inline-reading"
+import start from "../components/notes/boot.inline.ts?inline-reading"
 import "../components/notes/notes.css"
 
 interface Props {
@@ -40,7 +41,7 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
                 <div class="month-heading-row">
                   <h2 class="timeline-heading">
                     <button class="one-month" type="button" disabled aria-expanded="true" aria-controls={"items-" + month}>
-                      <ChevronDown aria-hidden="true" />
+                      <LucideIcon icon={ChevronDown} aria-hidden="true" />
                       <span>{month.replace("-", " / ")}</span>
                     </button>
                   </h2>
@@ -86,7 +87,7 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
           {months.length > 1 && (
             <nav class="month-rail" aria-label="按月份浏览" style={`--count:${months.length};--origin:${position(current)};--point:var(--origin)`}>
               <a href={adjacent(-1)} aria-label={months[current - 1] ? "较新的月份 " + months[current - 1] : "较新的月份"} aria-disabled={!adjacent(-1)} data-step="-1" data-astro-reload>
-                <ChevronUp aria-hidden="true" />
+                <LucideIcon icon={ChevronUp} aria-hidden="true" />
                 <span>{months[current - 1]}</span>
               </a>
               <div class="month-track">
@@ -107,13 +108,13 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
                   aria-label="拖动切换月份"
                 />
                 <div class="month-grip" aria-hidden="true">
-                  <GripVertical />
+                  <LucideIcon icon={GripVertical} />
                   <span>{Number(month.slice(-2))}月</span>
                 </div>
                 <output aria-hidden="true"></output>
               </div>
               <a href={adjacent(1)} aria-label={months[current + 1] ? "更早的月份 " + months[current + 1] : "更早的月份"} aria-disabled={!adjacent(1)} data-step="1" data-astro-reload>
-                <ChevronDown aria-hidden="true" />
+                <LucideIcon icon={ChevronDown} aria-hidden="true" />
                 <span>{months[current + 1]}</span>
               </a>
             </nav>
@@ -125,5 +126,7 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
   )}
 </ReadingEntries>
 <script>
-  import "../components/notes/note-stream"
+  import { installNoteStream } from "../components/notes/stream"
+
+  installNoteStream()
 </script>

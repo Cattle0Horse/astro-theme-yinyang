@@ -25,7 +25,7 @@ description: 对本仓库或指定提交范围执行只读一致性审计，核�
    - [.agents/development.md](../../development.md) 的工程规范与命令表 ↔ `package.json` scripts、`justfile`、`prek.toml`、`.github/workflows/links.yml`；
    - 发现不一致时先判定权威来源，不直接把实现漂移抄回规范来掩盖问题。
 2. **共享概念与跨端边界一致**
-   - 核查发布筛选与路径生成（`src/collections.ts`、`src/lib/server/content.ts`、`content-format.ts`）、设计变量定义与使用（`src/styles/`、`src/components/`）、客户端换页与模块挂载（`src/layouts/entry-transition.ts`、`src/lib/client/reading-resources.ts`、`src/components/notes/month-source.ts`）是否存在分叉口径；
+   - 核查发布筛选与路径生成（`src/collections.ts`、`src/lib/server/content.ts`、`content-format.ts`）、设计变量定义与使用（`src/styles/`、`src/components/`）、客户端换页与模块挂载（`src/layouts/entry-transition.ts`、`src/lib/client/runtime/feature-loader.ts`、`src/components/notes/month-source.ts`）是否存在分叉口径；
    - 区分“必须收敛的重复策略”与“刻意隔离的边界代码”，不为表面相似强行抽象。
 3. **无效与可删代码核验（先证伪再下结论）**
    - 标记任何文件、导出、CSS 变量、配置开关或依赖为“可删除”前，必须交叉检索：静态与动态导入、`?inline-reading` / `virtual:*` 虚拟模块、`package.json` `exports`/`files`、`starter/`、`tests/` 与 `.github/workflows/`；

@@ -3,7 +3,7 @@ import EntryTags from "../components/EntryTags.astro"
 import EntryTitle from "../components/EntryTitle.astro"
 import ArticleBody from "../components/ArticleBody.astro"
 import ReadingEntries from "./ReadingEntries.astro"
-import CopyText from "../components/CopyText"
+import CopyText from "../components/CopyText.astro"
 import { entryPath, entryTitle } from "../lib/server/content"
 import { dateParts } from "../lib/server/content-format"
 import { articleEditUrl } from "../lib/server/edit-page"
@@ -13,8 +13,9 @@ import { ogPathForEntry } from "../lib/server/og-image"
 import type { MarkdownContent, RenderedEntry } from "../lib/server/entry-render"
 import type { Entry } from "../lib/server/content"
 import { site } from "../site.config"
-import { FileCode, Pencil, Sparkles } from "lucide-react"
-import NoteSources from "../components/NoteSources.astro"
+import { FileCode, Pencil, Sparkles } from "lucide"
+import LucideIcon from "../components/LucideIcon.astro"
+import NoteSources from "../components/notes/NoteSources.astro"
 import ReadingScrollControls from "../components/ReadingScrollControls.astro"
 
 interface Props {
@@ -58,12 +59,12 @@ const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
           <div class="article-toolbar" role="group" aria-label="原文操作">
             {editUrl && (
               <a class="icon-button" href={editUrl} data-tooltip="编辑原文" aria-label="编辑原文">
-                <Pencil aria-hidden="true" />
+                <LucideIcon icon={Pencil} aria-hidden="true" />
               </a>
             )}
             {site.originalMarkdown && (
               <a class="icon-button article-source" href={href + "index.md"} data-tooltip="查看原始 Markdown" aria-label="查看原始 Markdown" data-astro-reload>
-                <FileCode aria-hidden="true" />
+                <LucideIcon icon={FileCode} aria-hidden="true" />
               </a>
             )}
             {entry.body && <CopyText source={href + "body.md"} />}
@@ -71,7 +72,7 @@ const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
         </div>
         {ai && ai !== "none" && (
           <div class="ai-label">
-            <Sparkles aria-hidden="true" />
+            <LucideIcon icon={Sparkles} aria-hidden="true" />
             {ai === "assisted" ? "AI 辅助创作" : "AI 生成 · 经人工编辑"}
           </div>
         )}

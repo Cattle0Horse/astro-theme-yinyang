@@ -1,11 +1,10 @@
-const snapshotKey = Symbol.for("yinyang.note-month-html")
+import { takeRegistry, writeRegistry } from "../../lib/client/runtime/protocol"
 
 export function saveMonthSnapshot(group: HTMLElement, html = group.outerHTML) {
-  Reflect.set(group, snapshotKey, html)
+  writeRegistry(group, "note-month-html", html)
 }
 
 export function takeMonthSnapshot(group: HTMLElement) {
-  const html = Reflect.get(group, snapshotKey)
-  Reflect.deleteProperty(group, snapshotKey)
+  const html = takeRegistry<string>(group, "note-month-html")
   return typeof html === "string" ? html : undefined
 }

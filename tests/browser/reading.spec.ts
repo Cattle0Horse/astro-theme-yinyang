@@ -593,7 +593,7 @@ test("a stalled lightbox download leaves the article and its copy controls usabl
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto("/")
   const { promise, resolve } = Promise.withResolvers<void>()
-  const zoom = /\/image-zoom\.[^/]+\.js$/u
+  const zoom = /\/zoom\.[^/]+\.js$/u
   await page.route(zoom, async (route) => {
     await promise
     await route.continue()
@@ -633,7 +633,7 @@ test("clicking a loading thumbnail stays on the article until preview is availab
 
 test("image zoom shows the loaded thumbnail while waiting for the original and returns focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const zoom = page.waitForResponse(/\/image-zoom\.[^/]+\.js$/u)
+  const zoom = page.waitForResponse(/\/zoom\.[^/]+\.js$/u)
   await page.goto(article)
   await zoom
   const link = page.getByRole("link", { name: "查看原图（YinYang 示例站的页面背景）" })

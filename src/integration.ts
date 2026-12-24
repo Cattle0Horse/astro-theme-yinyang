@@ -2,7 +2,6 @@ import type { AstroIntegration } from "astro"
 import { readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { unified } from "@astrojs/markdown-remark"
-import react from "@astrojs/react"
 import tailwind from "@tailwindcss/vite"
 import remarkMath from "remark-math"
 import rehypeKatex from "rehype-katex"
@@ -39,7 +38,6 @@ const routes = {
 
 export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] {
   return [
-    react(),
     {
       name: "astro-theme-yinyang",
       hooks: {

@@ -6,22 +6,23 @@
 
 - **基础路由能力**：采用 Astro 静态路由与 `ClientRouter`；普通链接、章节锚点与基础阅读在关闭 JavaScript 时保持可用。
 - **换页编排（`src/layouts/entry-transition.ts`、`src/layouts/entry-motion.ts`）**：
-  - `entry-transition.ts` 管理换页准备时限、加载提示（`navigation-loading.ts`）与跨部署资产检测：记录已加载的版本化静态资源，若目标页同路径资源哈希变化则中止客户端换页并回退整页导航；
+  - `entry-transition.ts` 管理换页准备时限、加载提示（`runtime/loading.ts`）与跨部署资产检测：记录已加载的版本化静态资源，若目标页同路径资源哈希变化则中止客户端换页并回退整页导航；
   - 直达时按页面标记并行加载阅读模块；站内导航在目标样式就绪后、换页前准备对应交互，额外等待上限 `150ms`，超时后不阻塞换页并在后台继续加载；从列表进入详情时，复制操作与图标动画随目标 HTML 并行预载；
   - `entry-motion.ts` 管理共享元素 View Transition 快照、入场动效与输入打断；入场动画播放期间链接仍可点击，点击文章或短记标签时立即加载标签页，仍在移动的标题与日期延续当前位置和速度转向标签列表中的同一条目，所点标签过渡为标签页标题；滚轮、触屏滚动与非目标键盘操作可提前结束入场动画；
   - 再次点击当前页导航链接原地回到页首并收起窄屏菜单，站内换页延续桌面导航悬停与下划线状态并更新当前栏目。
-- **阅读历史与滚动（`reading-history.ts`、`reading-scroll.ts`）**：
-  - `reading-history.ts` 负责重选当前页、同步阅读锚点与历史记录标识；`reading-scroll.ts` 负责随距离调时的缓起加速减速滚动；
+- **阅读历史与滚动（`runtime/history.ts`、`runtime/scroll.ts`）**：
+  - `runtime/history.ts` 通过 `runtime/protocol.ts` 的强类型历史协议管理重选当前页、阅读锚点与历史记录标识；`runtime/scroll.ts` 负责随距离调时的缓起加速减速滚动；
   - 主动跳月与锚点跳转新建历史项时生成独立标识，避免一次中断保存的位置覆盖另一项；连点改选目标沿用当前历史项；
   - 滚动跳转期间页面切换为箭头光标（固定目录链接保留手形）、暂停图片占位动画，中途改选章节延续当前速度平滑转向，到达目标标题后在左侧短暂滑入并淡出主题色箭头（重复跳转重播）。
-- **渐进升级挂载（`reading-features.ts`、`reading-resources.ts`、`ReadingScripts.astro`）**：
+- **渐进升级挂载与生命周期作用域（`runtime/feature-registry.ts`、`runtime/feature-loader.ts`、`runtime/scope.ts`、`ReadingScripts.astro`）**：
   - 旁注侧栏回退、代码折叠与图片重试各按需输出一份构建期内联启动脚本（`?inline-reading`），外部脚本延迟或失败时仍可用；
-  - `reading-features.ts` 按条目挂载交互、支持从回退实现无缝升级为完整实现，并在 Astro 换页后自动清理失效条目；动态插入的 Notes 月份片段复用同一 `prepareReadingFragment` 流程。
+  - `runtime/feature-registry.ts` 按条目挂载交互、支持从回退实现无缝升级为完整实现，并在 Astro 换页后自动清理失效条目；动态插入的 Notes 月份片段复用同一 `prepareReadingFragment` 流程；
+  - 跨模块自定义事件、`history.state` 读写与文档级单例注册表统一经 `runtime/protocol.ts` 声明和派发；交互控制器通过 `runtime/scope.ts`（`createScope`）与 `runtime/signals.ts` 统一托管事件、定时器、观察器与响应式副作用的销毁。
 
 ## 页头与外观偏好
 
 - **导航排布**：桌面与窄屏共用站点配置的导航项与当前栏目；桌面导航项可换行，悬停下划线覆盖每项图标、间距与文字，从左向右展开并从左向右扫出；窄屏菜单支持打开、关闭、`Esc` 与焦点归位，长栏目名称在触发按钮中截断。
-- **明暗、配色与字号（`appearance.ts`、`appearance-boot.client.ts`、`appearance-controls.ts`）**：
+- **明暗、配色与字号（`appearance/store.ts`、`appearance/boot.inline.ts`、`components/appearance/controls.ts`）**：
   - 明暗按亮色、暗色、跟随系统循环；当前主题色圆点与字号图标分别打开独立弹层；
   - 字号仅接受 `14–18` 整数档（无效值回退 `15`），可访问名称为「全站字号」；拖动滑块时字号连续变化且长文远离视口段落保留当前块尺寸（`font-preview-layout.ts`）由浏览器按需排版，松手后平滑吸附至最近整数档并分帧恢复常规排版；点击轨道平滑移至对应档位，键盘按整数档步进，无脚本回退原生滑块；
   - `colorScheme.available` 决定可选与存储可恢复配色；`allowUserChoice: false` 时省略配色控件并在首绘与后续换页均固定默认配色；
@@ -31,27 +32,27 @@
 ## 正文阅读控件（链接、目录、代码、表格、公式、图片）
 
 - **链接与标签**：正文链接使用主题色并保留细下划线；正文链接、列表条目外标签与编辑链接在悬停、聚焦或按下时从左向右展开强调下划线，状态结束后从左向右扫出（退出途中重新悬停时先完成退出再从左侧展开）；Blog/Notes 详情页标签紧跟日期并在空间不足时左侧换行，原文操作贴正文栏右缘与日期首行对齐。
-- **目录与进度环（`article-toc.ts`、`reading-scroll-controls.ts`）**：
+- **目录与进度环（`reading/article-toc.ts`、`reading/scroll-controls.ts`）**：
   - 宽屏目录左侧指示条实时标出可见章节，缓存布局指标并在容器尺寸、字体或内容变化时失效，确保尾部短章节准确对齐；滚动结束且指针离开目录列表后才自动滚动列表至活动章节；启用脚本时窄屏隐藏目录；
   - 右下角阅读进度环在页首可滚到底部、离开页首后回到顶部；目录与页面滚动条共用显隐时序。
-- **代码、表格与公式（`code-block.ts`、`reading-actions.ts`、`math-selection.ts`）**：
+- **代码、表格与公式（`reading/code-block.ts`、`reading/actions.ts`、`reading/math-selection.ts`）**：
   - 有语言标记的代码块显示独立工具栏，无语言标记时操作悬浮于右上角；折叠代码块展开/收起同步缓动高度与按钮位置，页内查找滚动命中折叠代码时自动展开并补偿视口位置；
   - 表格正文偶数行使用淡色斑马纹，悬停、聚焦或触摸时右上角浮现复制按钮（横向滚动时保持原位），点击复制构建期预存的 Markdown 表格源文；
-  - 块级公式默认无背景，悬停或聚焦时右上角淡入透明复制按钮（读取 `application/x-tex`）；含 KaTeX 页面加载 `math-selection.ts` 使整个公式共用连续选区背景。
-- **图片加载、重试与放大预览（`image-reader.ts`、`image-zoom.ts`、`image-zoom-trigger.ts`）**：
+  - 块级公式默认无背景，悬停或聚焦时右上角淡入透明复制按钮（读取 `application/x-tex`）；含 KaTeX 页面加载 `reading/math-selection.ts` 使整个公式共用连续选区背景。
+- **图片加载、重试与放大预览（`images/reader.ts`、`images/zoom.ts`、`images/zoom-trigger.ts`）**：
   - 有尺寸信息时预留占位空间；加载与重试期间点按占位区不跳转、键盘焦点跳过预览链接；加载失败显示损坏图标重试按钮；
   - 独立图片加载完成后解析预览链接并预加载 PhotoSwipe，点击或键盘触发时先显示正文已加载图像再切换至原图，按 `Esc` 关闭后焦点返回原图片链接。
 
 ## 正文旁注与脚注圈选定位
 
-- **宽屏侧栏（`sidenote-rail.ts`、`sidenotes-reader.ts`）**：旁注沿正文选区垂直位置排列，重叠时依次下移；借用原生 `<details>` 内的正文节点呈现，退出呈现模式时归还；点击正文选区圈出整块旁注（线从侧线顶部切点起笔经圆角入上边，直段与卡片共用侧线），点击旁注圈出对应原文。
-- **窄屏锚定避让浮卡（`sidenote-dialog.ts`）**：基于 `popover="manual"` 的顶层 `<dialog>`，紧贴所点原文出现，省去标题栏与关闭按钮，直接展示旁注正文并保留纸面色与带方向尖角的主题色细框；不锁定页面滚动，随原文实时避让、下方空间不足时翻转至上方、原文滚出视口自动收起；交叠选区按正文标记顺序打开首条，长旁注在卡内滚动并配边缘渐隐；再次点击同一选区、点击浮卡外或按 `Esc` 收起（点击空白处或按 `Esc` 时焦点回原选区）。
-- **脚注与圈选动效（`footnote-feedback.ts`、`annotation-outline.ts`、`annotation-contour.ts`）**：
+- **宽屏侧栏（`sidenotes/rail.ts`、`sidenotes/reader.ts`）**：旁注沿正文选区垂直位置排列，重叠时依次下移；借用原生 `<details>` 内的正文节点呈现，退出呈现模式时归还；点击正文选区圈出整块旁注（线从侧线顶部切点起笔经圆角入上边，直段与卡片共用侧线），点击旁注圈出对应原文。
+- **窄屏锚定避让浮卡（`sidenotes/dialog.ts`）**：基于 `popover="manual"` 的顶层 `<dialog>`，紧贴所点原文出现，省去标题栏与关闭按钮，直接展示旁注正文并保留纸面色与带方向尖角的主题色细框；不锁定页面滚动，随原文实时避让、下方空间不足时翻转至上方、原文滚出视口自动收起；交叠选区按正文标记顺序打开首条，长旁注在卡内滚动并配边缘渐隐；再次点击同一选区、点击浮卡外或按 `Esc` 收起（点击空白处或按 `Esc` 时焦点回原选区）。
+- **脚注与圈选动效（`annotations/footnote-feedback.ts`、`annotations/outline.ts`、`annotations/contour.ts`）**：
   - 脚注引用位于正文右上方透明底细方括号数字（触屏扩展命中范围），跳转与反链平滑滚至目标附近后分别圈出脚注条目与原文分句（返回链接与脚注角标留在轮廓外）；从窄屏旁注内跳至脚注后再回跳时，重新打开原旁注浮卡并恢复阅读位置；
   - 圈选为透明底主题色细线，从左上角顺时针闭合、停留 `140ms` 后同向收回（起止与转角减速），跨行字句沿文字外缘绘制连续轮廓；不同目标可并行播放，同一目标结束后再点才重播。
 
 ## 互动 404
 
 - `src/routes/404.astro` 静态输出缺页提示与返回入口；`notFound.available` 省略时启用全部场景，显式列表过滤无效名称，无有效场景时省略互动组件；`flashlight`、`constellation`、`terminal` 仅在宽屏启用。
-- 启用脚本且存在可用场景时，内联启动脚本（`not-found-boot.client.ts`）在首绘前按设备选定场景并隐藏静态提示，React 岛以 `client:load` 立即 hydrate 并动态导入对应场景组件。
-- 设备或参数不匹配时首绘前直接呈现静态提示；加载、hydrate、渲染失败或超时时回退静态提示并中止未完成加载，避免从静态 404 跳变为互动 404。场景使用全站配色。
+- 启用脚本且存在可用场景时，内联启动脚本（`boot.inline.ts`）在首绘前按设备选定场景并隐藏静态提示；轻量控制器（`not-found.ts`）立即动态导入对应纯 TS 场景模块（`scenes/*.ts`），以 `createScope` 与 Signals 驱动状态并在 `astro:before-swap` 时完整释放资源。
+- 设备或参数不匹配时首绘前直接呈现静态提示；加载、挂载或超时失败时回退静态提示并中止未完成加载，避免从静态 404 跳变为互动 404。场景使用全站配色。

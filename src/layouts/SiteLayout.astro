@@ -1,11 +1,12 @@
 ---
 import { ClientRouter } from "astro:transitions"
-import SiteHeader from "../components/SiteHeader.astro"
+import Appearance from "../components/appearance/Appearance.astro"
+import SiteHeader from "../components/header/SiteHeader.astro"
 import ReadingSprite from "../components/ReadingSprite.astro"
 import { site, type SchemaType } from "../site.config"
 import { basePath } from "../lib/server/content-format"
-import type { Appearance } from "../lib/client/appearance"
-import appearanceInit from "../lib/client/appearance-boot.client.ts?inline-reading"
+import type { Appearance as Preference } from "../lib/client/appearance/store"
+import appearanceInit from "../lib/client/appearance/boot.inline.ts?inline-reading"
 import { resolveResourceUrl } from "../lib/markdown/resources"
 import canvas from "../styles/canvas.css?inline"
 import readingUrl from "../styles/reading.css?url&no-inline"
@@ -46,7 +47,7 @@ const {
 const origin = Astro.site ?? new URL("https://example.com")
 const canonical = new URL(Astro.url.pathname, origin)
 const fullTitle = title === site.title ? title : title + " · " + site.title
-const initial = { mode: "system", palette: site.defaultPalette, size: 15 } satisfies Appearance
+const initial = { mode: "system", palette: site.defaultPalette, size: 15 } satisfies Preference
 const paletteIds = site.allowPaletteChoice ? site.palettes.map(({ id }) => id) : [site.defaultPalette]
 const katexStyles = import.meta.env.DEV ? katexStylesUrl + "&direct" : katexStylesUrl
 const readingStyles = import.meta.env.DEV ? readingUrl + "&direct" : readingUrl
@@ -177,7 +178,9 @@ const contentMotion = {
     <a class="skip-link" href="#main">
       跳到内容
     </a>
-    <SiteHeader initial={initial} />
+    <SiteHeader>
+      <Appearance initial={initial} palettes={site.allowPaletteChoice ? site.palettes : []} />
+    </SiteHeader>
     <div class="navigation-loading" role="status" aria-live="polite" transition:persist="navigation-loading">
       <span class="navigation-progress" aria-hidden="true"></span>
       <span class="navigation-loading-label">
@@ -191,10 +194,15 @@ const contentMotion = {
 </html>
 
 <script>
-  import "./entry-transition"
-  import "../lib/client/link-underline"
-  import "../lib/client/scroll-fade"
-  import "../components/tooltip"
+  import { installEntryTransition } from "./entry-transition"
+  import { installLinkUnderline } from "../lib/client/reading/link-underline"
+  import { installScrollFade } from "../lib/client/reading/scroll-fade"
+  import { installTooltip } from "../lib/client/reading/tooltip"
+
+  installEntryTransition()
+  installLinkUnderline()
+  installScrollFade()
+  installTooltip()
 
   const root = document.documentElement
   const timers = new Map<HTMLElement, number>()

@@ -17,11 +17,11 @@ Notes 时间线以**按月寻址、按天组织、默认展开全文**为前提�
 | 模块 | 职责 |
 | --- | --- |
 | `src/layouts/NoteTimeline.astro`、`NoteTagPage.astro`、`src/components/notes/NoteEntry.astro` | 编排 Notes 月份时间线与标签分页；两种列表共用 `NoteEntry.astro`，仅月份页输出月签与速览控件；构建期生成月签刻度、正文速览类型与多段预览，单段换行由浏览器实测 |
-| `src/components/notes/note-start.client.ts`、`month-layout.ts` | 直达时首绘预定位月首，批量测量单段换行并更新按钮；首月与续载月份共用 `80ms` 字体与布局特征等待预算 |
+| `src/components/notes/boot.inline.ts`、`month-layout.ts` | 直达时首绘预定位月首，批量测量单段换行并更新按钮；首月与续载月份共用 `80ms` 字体与布局特征等待预算 |
 | `src/components/notes/month-source.ts`、`month-snapshot.ts` | 复用进行中请求、按保留集合取消竞争请求、校验返回月份并分离下载与片段预备；维护有上限的会话内原始 HTML LRU 缓存（含初始月份快照），供回收月份无请求重挂载；在独立片段预备字体与阅读模块，确认采用后才向主文档添加 KaTeX 样式 |
-| `src/components/notes/note-stream.ts` | 协调后台预载、主动跳月、前景加载提示（复用 `navigation-loading.ts`）、输入打断、有界重试与滑动挂载窗口；按月份索引管理已挂载 DOM，回收远处月份时释放交互与观察器并保留焦点保护 |
-| `src/components/notes/note-viewport.ts`、`note-place.ts` | 前者计算与补偿滚动锚定偏移（含上方插删与内容收缩前预留高度）；后者管理历史状态中的阅读位置、速览/折叠状态与跨月返回预载 |
-| `src/components/notes/note-preview.ts`、`note-views.ts`、`note-motion.ts`、`view-icons.ts` | 分别负责列表/详情无标题文本配对、单条/整月折叠与悬停预览状态机、视口内条目可中断动效及 Morphicons 图标变形 |
+| `src/components/notes/stream.ts` | 通过显式 `StreamPhase` 状态机与 `createScope` 协调后台预载、主动跳月、前景加载提示（复用 `runtime/loading.ts`）、输入打断、有界重试与滑动挂载窗口；按月份索引管理已挂载 DOM，回收远处月份时释放交互与观察器并保留焦点保护 |
+| `src/components/notes/viewport.ts`、`place.ts` | 前者计算与补偿滚动锚定偏移（含上方插删与内容收缩前预留高度）；后者经 `runtime/protocol.ts` 管理历史状态中的阅读位置、速览/折叠状态与跨月返回预载 |
+| `src/components/notes/preview.ts`、`views.ts`、`motion.ts`、`view-icons.ts` | 分别负责列表/详情无标题文本配对、基于 Signals 与 `createScope` 的单条/整月折叠与悬停预览状态同步、视口内条目可中断动效及 Morphicons 图标变形 |
 | `src/components/notes/month-rail.ts` | 宽屏左侧与窄屏右侧竖向月签轨道、刻度抽稀、1:1 跟手与双缘惯性微滞拖拽及键盘方向键切月 |
 
 ## 关键交互与并发契约

@@ -1,0 +1,31 @@
+---
+import { readingIconIds } from "../lib/server/reading-icons"
+import IconButton from "./ui/IconButton.astro"
+
+interface Props {
+  source: string
+}
+
+const { source } = Astro.props
+const label = "复制正文 Markdown"
+---
+
+<span class="inline-flex items-center" data-enhancement="" data-reading-actions="">
+  <IconButton label={label} data-reading-action="copy" data-source={source}>
+    <span class="copy-feedback" aria-hidden="true">
+      <svg class="copy-idle" viewBox="0 0 24 24" aria-hidden="true">
+        <use href={"#" + readingIconIds.copy}></use>
+      </svg>
+      <svg class="copy-pending" viewBox="0 0 24 24" aria-hidden="true">
+        <use href={"#" + readingIconIds.loaderCircle}></use>
+      </svg>
+      <svg class="copy-success" viewBox="0 0 24 24" aria-hidden="true">
+        <use href={"#" + readingIconIds.check}></use>
+      </svg>
+      <svg class="copy-error" viewBox="0 0 24 24" aria-hidden="true">
+        <use href={"#" + readingIconIds.circleAlert}></use>
+      </svg>
+    </span>
+  </IconButton>
+  <span role="status" class="sr-only"></span>
+</span>

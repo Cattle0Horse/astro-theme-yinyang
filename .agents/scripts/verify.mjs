@@ -83,7 +83,7 @@ function selectBrowserSpecsForFile(file) {
     file.startsWith("src/lib/client/") ||
     file.startsWith("src/components/Article") ||
     file.startsWith("src/components/Reading") ||
-    file === "src/components/CopyText.tsx" ||
+    file === "src/components/CopyText.astro" ||
     file === "src/styles/reading.css" ||
     file === "src/styles/reader.css" ||
     file === "src/styles/prose.css"
