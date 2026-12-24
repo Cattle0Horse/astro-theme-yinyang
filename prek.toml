@@ -1,0 +1,120 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-added-large-files", args = ["--maxkb=2048"] },
+  { id = "check-case-conflict" },
+  { id = "check-merge-conflict" },
+  { id = "check-json" },
+  { id = "check-toml" },
+  { id = "check-yaml", exclude = "^pnpm-lock\\.yaml$" },
+  { id = "forbid-new-submodules" },
+  { id = "detect-private-key" },
+]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "decisions-sync"
+name = "Sync and validate .agents/decisions/AGENTS.md"
+entry = "node .agents/scripts/decisions-sync.mjs --fail-on-change"
+language = "system"
+files = "^\\.agents/decisions/"
+pass_filenames = false
+
+[[repos.hooks]]
+id = "boundaries-check"
+name = "Check src/ path-encoded layering and runtime boundaries"
+entry = "node .agents/scripts/check-boundaries.mjs"
+language = "system"
+files = "^(src/|package\\.json$|\\.agents/scripts/check-boundaries\\.mjs$)"
+exclude = "^src/content/"
+pass_filenames = false
+
+[[repos.hooks]]
+id = "justfile-check"
+name = "Check justfile syntax, formatting, and deprecations"
+entry = "node .agents/scripts/check-justfile.mjs"
+language = "system"
+files = "^(justfile|.*\\.just|\\.agents/scripts/check-justfile\\.mjs)$"
+pass_filenames = false
+
+[[repos.hooks]]
+id = "configs-check"
+name = "Check modified tool config files for unknown, deprecated, or unschemaed options"
+entry = "node .agents/scripts/check-configs.mjs"
+language = "system"
+files = "^(prek\\.toml|\\.rumdl\\.toml|\\.oxfmtrc\\.json|\\.oxlintrc\\.json|\\.agents/scripts/check-configs\\.mjs)$"
+
+[[repos.hooks]]
+id = "rumdl-check"
+name = "Check modified Markdown files with rumdl"
+entry = "rumdl check --deny-config-warnings"
+language = "system"
+files = "\\.md$"
+exclude = "^(src/content/|\\.agents/skills/modern-web-guidance/)"
+
+[[repos.hooks]]
+id = "rumdl-config-all"
+name = "Check all Markdown files when .rumdl.toml changes"
+entry = "rumdl check --deny-config-warnings ."
+language = "system"
+files = "^\\.rumdl\\.toml$"
+pass_filenames = false
+
+[[repos.hooks]]
+id = "tombi-lint"
+name = "Lint modified TOML files and schemas with tombi"
+entry = "tombi lint --error-on-warnings"
+language = "system"
+files = "\\.toml$"
+
+[[repos.hooks]]
+id = "tombi-format-check"
+name = "Check modified TOML formatting with tombi"
+entry = "tombi format --check"
+language = "system"
+files = "\\.toml$"
+
+[[repos.hooks]]
+id = "oxfmt-check"
+name = "Check formatting of modified files with oxfmt"
+entry = "pnpm exec oxfmt --check --threads 1"
+language = "system"
+files = "\\.(astro|ts|tsx|mts|cts|js|mjs|cjs|css|json|yml|yaml)$"
+exclude = "^(pnpm-lock\\.yaml$|skills-lock\\.json$|starter/|src/content/|\\.agents/skills/modern-web-guidance/)"
+
+[[repos.hooks]]
+id = "oxfmt-config-all"
+name = "Check formatting of all files when .oxfmtrc.json changes"
+entry = "pnpm format:check"
+language = "system"
+files = "^\\.oxfmtrc\\.json$"
+pass_filenames = false
+
+[[repos.hooks]]
+id = "oxlint"
+name = "Lint modified JS/TS files with oxlint"
+entry = "pnpm exec oxlint --threads 1"
+language = "system"
+files = "^(src/|tests/|\\.agents/scripts/|astro\\.config\\.ts$|playwright\\.config\\.ts$).*\\.(ts|tsx|mts|cts|js|mjs|cjs)$"
+
+[[repos.hooks]]
+id = "oxlint-config-all"
+name = "Lint all JS/TS files when .oxlintrc.json changes"
+entry = "pnpm lint"
+language = "system"
+files = "^\\.oxlintrc\\.json$"
+pass_filenames = false
+
+[[repos.hooks]]
+id = "astro-check"
+name = "Run Astro and TypeScript typecheck when source or config changes"
+entry = "pnpm exec astro check"
+language = "system"
+files = "^(src/.*\\.(astro|ts|tsx)$|tests/.*\\.ts$|tsconfig\\.json$|astro\\.config\\.ts$|package\\.json$|pnpm-lock\\.yaml$)"
+pass_filenames = false
