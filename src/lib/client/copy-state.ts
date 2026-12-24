@@ -6,14 +6,14 @@ export const copyStatus = {
 
 export type CopyState = keyof typeof copyStatus
 
-type MountCopyIcon = typeof import("../components/ui/copy-icon").mountCopyIcon
+type MountCopyIcon = typeof import("./copy-icon").mountCopyIcon
 
 const copyFeedbackDuration = 1800
 let mountIcon: MountCopyIcon | undefined
 let iconReady: Promise<void> | undefined
 
 export function prepareCopyIcon() {
-  iconReady ??= import("../components/ui/copy-icon").then(
+  iconReady ??= import("./copy-icon").then(
     (module) => {
       mountIcon = module.mountCopyIcon
     },

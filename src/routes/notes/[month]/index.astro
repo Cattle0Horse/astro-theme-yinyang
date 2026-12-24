@@ -1,6 +1,6 @@
 ---
-import NoteTimeline from "../../../components/notes/NoteTimeline.astro"
-import { noteCalendar, published } from "../../../lib/content"
+import NoteTimeline from "../../../layouts/NoteTimeline.astro"
+import { noteCalendar, published } from "../../../lib/server/content"
 
 export async function getStaticPaths() {
   const { months, groups } = noteCalendar(await published("notes"))

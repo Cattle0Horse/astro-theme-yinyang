@@ -1,5 +1,3 @@
-export const codeFoldThreshold = 15
-
 export function animateCodeHeight(pre: HTMLElement, update: () => void, duration: number) {
   const height = pre.getBoundingClientRect().height
   const fold = pre.closest("[data-code-block]")?.querySelector<HTMLElement>(":scope > [data-code-fold]")

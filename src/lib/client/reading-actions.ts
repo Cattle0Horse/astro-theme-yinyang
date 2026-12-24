@@ -1,6 +1,6 @@
-import { animateCodeHeight } from "../lib/code-block"
-import { installReadingFeature } from "../lib/reading-features"
-import { copyStatus, createCopyFeedback } from "../lib/copy-state"
+import { animateCodeHeight } from "./code-block"
+import { installReadingFeature } from "./reading-features"
+import { copyStatus, createCopyFeedback } from "./copy-state"
 
 async function copyMarkdown(source: string) {
   const clipboard = navigator.clipboard

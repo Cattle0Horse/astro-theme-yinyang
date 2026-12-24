@@ -1,7 +1,8 @@
 import type { Element, Properties } from "hast"
 import { visit } from "unist-util-visit"
-import { codeFoldThreshold } from "./code-block.ts"
 import { readingIconIds } from "./reading-icons.ts"
+
+const codeFoldThreshold = 15
 
 function svgUse(id: string, className?: string): Element {
   return {

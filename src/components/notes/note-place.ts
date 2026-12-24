@@ -1,4 +1,4 @@
-import { pushReadingEntry } from "../../lib/reading-history"
+import { pushReadingEntry } from "../../lib/client/reading-history"
 import { saveMonthSnapshot } from "./month-snapshot"
 
 export interface ViewState {

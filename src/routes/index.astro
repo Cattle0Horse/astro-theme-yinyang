@@ -1,7 +1,7 @@
 ---
 import SiteLayout from "../layouts/SiteLayout.astro"
 import PostTimeline from "../components/PostTimeline.astro"
-import { published } from "../lib/content"
+import { published } from "../lib/server/content"
 import { site } from "../site.config"
 
 const posts = await published("posts")

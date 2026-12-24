@@ -2,7 +2,7 @@ import { realpath, stat } from "node:fs/promises"
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path"
 import { render } from "astro:content"
 import type { Entry } from "./content"
-import { isRelativeResource } from "./markdown/resources"
+import { isRelativeResource } from "../markdown/resources"
 
 interface Attachment {
   path: string

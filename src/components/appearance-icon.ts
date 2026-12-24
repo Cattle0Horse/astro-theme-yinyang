@@ -1,6 +1,6 @@
 import { appearanceIcons } from "virtual:yinyang-morph-icons"
 import { createMorph } from "morphicons/dom"
-import type { ColorMode } from "../lib/appearance"
+import type { ColorMode } from "../lib/client/appearance"
 
 export function mountAppearanceIcon(button: HTMLButtonElement, initialMode: ColorMode) {
   const ns = "http://www.w3.org/2000/svg"

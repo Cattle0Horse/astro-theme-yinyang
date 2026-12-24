@@ -1,12 +1,12 @@
 ---
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react"
-import { basePath } from "../../lib/content-format"
-import { groupNotes, notePreview, type MarkdownContent, type RenderedNote } from "../../lib/entry-render"
-import ReadingEntries from "../ReadingEntries.astro"
-import NoteEntry from "./NoteEntry.astro"
-import { viewPaths } from "./view-icons"
-import start from "./note-start.client.ts?inline-reading"
-import "./notes.css"
+import { basePath } from "../lib/server/content-format"
+import { groupNotes, notePreview, type MarkdownContent, type RenderedNote } from "../lib/server/entry-render"
+import ReadingEntries from "./ReadingEntries.astro"
+import NoteEntry from "../components/notes/NoteEntry.astro"
+import { viewPaths } from "../components/notes/view-icons"
+import start from "../components/notes/note-start.client.ts?inline-reading"
+import "../components/notes/notes.css"
 
 interface Props {
   entries: RenderedNote["entry"][]
@@ -125,5 +125,5 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
   )}
 </ReadingEntries>
 <script>
-  import "./note-stream"
+  import "../components/notes/note-stream"
 </script>

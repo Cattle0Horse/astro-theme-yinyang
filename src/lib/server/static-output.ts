@@ -6,7 +6,7 @@ import { entryPath, entryTitle, published } from "./content"
 import type { Entry, Section } from "./content"
 import { basePath } from "./content-format"
 import { publishedAttachments } from "./attachments"
-import { site } from "../site.config"
+import { site } from "../../site.config"
 
 const types: Record<string, string> = {
   ".avif": "image/avif",

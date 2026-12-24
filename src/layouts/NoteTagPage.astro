@@ -1,8 +1,8 @@
 ---
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { groupNotes, type MarkdownContent, type RenderedNote } from "../../lib/entry-render"
-import ReadingEntries from "../ReadingEntries.astro"
-import NoteEntry from "./NoteEntry.astro"
+import { groupNotes, type MarkdownContent, type RenderedNote } from "../lib/server/entry-render"
+import ReadingEntries from "./ReadingEntries.astro"
+import NoteEntry from "../components/notes/NoteEntry.astro"
 
 interface Props {
   entries: RenderedNote["entry"][]

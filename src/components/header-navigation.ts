@@ -1,5 +1,5 @@
 import { File, House, Image, Link, NotebookPen, Rss, Tag, Tags, type LucideIcon } from "lucide-react"
-import { basePath } from "../lib/content-format"
+import { basePath } from "../lib/server/content-format"
 import type { NavigationItem } from "../site.config"
 
 export interface NavigationLink {

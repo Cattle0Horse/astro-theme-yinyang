@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro"
 import { extname } from "node:path"
-import { basePath } from "../lib/content-format"
+import { basePath } from "../lib/server/content-format"
 import { site } from "../site.config"
 
 const iconTypes: Record<string, string> = {

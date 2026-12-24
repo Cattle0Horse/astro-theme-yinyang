@@ -1,7 +1,7 @@
 import type { APIRoute, GetStaticPaths } from "astro"
-import { entryTitle, published } from "../../lib/content"
-import { dateParts } from "../../lib/content-format"
-import { ogHostLabel, ogSlugForEntry, prepareOgFonts, renderOgPng, sanitizeOgText, type OgCardData } from "../../lib/og-image"
+import { entryTitle, published } from "../../lib/server/content"
+import { dateParts } from "../../lib/server/content-format"
+import { ogHostLabel, ogSlugForEntry, prepareOgFonts, renderOgPng, sanitizeOgText, type OgCardData } from "../../lib/server/og-image"
 import { site } from "../../site.config"
 
 export const getStaticPaths = (async () => {

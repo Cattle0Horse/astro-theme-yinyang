@@ -5,16 +5,16 @@ const loadSidenotes = () => import("./reading-sidenotes.client")
 
 // Start the known detail-page controls while Astro is still fetching the page.
 export function preloadReadingActions() {
-  return Promise.allSettled([prepareCopyIcon(), import("../components/reading-actions")])
+  return Promise.allSettled([prepareCopyIcon(), import("./reading-actions")])
 }
 
 export function prepareReading(root: ParentNode) {
   if (!root.querySelector(".reading")) return
   const modules = []
-  if (root.querySelector("[data-reading-actions]")) modules.push(import("../components/reading-actions"))
+  if (root.querySelector("[data-reading-actions]")) modules.push(import("./reading-actions"))
   if (root.querySelector('[data-reading-action="copy"]')) modules.push(prepareCopyIcon())
-  if (root.querySelector("[data-article-toc]")) modules.push(import("../components/article-toc"))
-  if (root.querySelector("[data-reading-scroll-controls]")) modules.push(import("../components/reading-scroll-controls"))
+  if (root.querySelector("[data-article-toc]")) modules.push(import("./article-toc"))
+  if (root.querySelector("[data-reading-scroll-controls]")) modules.push(import("./reading-scroll-controls"))
   if (root.querySelector(".reading .katex")) modules.push(import("./math-selection"))
   if (root.querySelector("[data-footnote-ref]")) modules.push(import("./footnote-feedback"))
   if (root.querySelector("[data-has-sidenotes]")) modules.push(loadSidenotes())

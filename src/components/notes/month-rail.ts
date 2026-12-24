@@ -1,4 +1,4 @@
-import { createSoftDrag } from "../../lib/soft-drag"
+import { createSoftDrag } from "../../lib/client/soft-drag"
 
 export function mountMonthRail(rail: HTMLElement, months: string[], path: (index: number) => string, jump: (index: number) => void, signal: AbortSignal) {
   const track = rail.querySelector<HTMLElement>(".month-track")!

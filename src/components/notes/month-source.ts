@@ -1,6 +1,6 @@
 import { prepareMonthLayout } from "./month-layout"
 import { saveMonthSnapshot, takeMonthSnapshot } from "./month-snapshot"
-import { prepareReadingFragment } from "../../lib/reading-resources"
+import { prepareReadingFragment } from "../../lib/client/reading-resources"
 
 interface CachedMonth {
   html: string

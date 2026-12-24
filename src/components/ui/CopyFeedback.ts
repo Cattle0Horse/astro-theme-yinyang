@@ -1,5 +1,5 @@
 import { createElement } from "react"
-import { readingIconIds } from "../../lib/reading-icons"
+import { readingIconIds } from "../../lib/server/reading-icons"
 
 function iconUse(id: string, className: string) {
   return createElement("svg", { className, viewBox: "0 0 24 24", "aria-hidden": true }, createElement("use", { href: "#" + id }))

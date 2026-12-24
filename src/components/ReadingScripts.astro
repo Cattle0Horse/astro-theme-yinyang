@@ -1,8 +1,8 @@
 ---
-import type { RenderedEntry } from "../lib/entry-render"
-import sidenotesScript from "../lib/reading-sidenotes-rail.client.ts?inline-reading"
-import codeFoldsScript from "../lib/reading-code.client.ts?inline-reading"
-import imagesScript from "../lib/reading-images.client.ts?inline-reading"
+import type { RenderedEntry } from "../lib/server/entry-render"
+import sidenotesScript from "../lib/client/reading-sidenotes-rail.client.ts?inline-reading"
+import codeFoldsScript from "../lib/client/reading-code.client.ts?inline-reading"
+import imagesScript from "../lib/client/reading-images.client.ts?inline-reading"
 
 interface Props {
   entries: readonly { rendered: RenderedEntry }[]

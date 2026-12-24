@@ -1,11 +1,11 @@
 import { supportsViewTransitions, type TransitionBeforePreparationEvent } from "astro:transitions/client"
 import { cancelSharedEntryMotion, entryTagLink, interruptEntryEntrance, prepareEntryMotion } from "./entry-motion"
-import { clearHeadingFeedback } from "./heading-feedback"
+import { clearHeadingFeedback } from "../lib/client/heading-feedback"
 import { closeHeaderMenu, openHeaderMenu } from "../components/header-menu"
-import { prepareReading, preloadReadingActions } from "./reading-resources"
-import "./image-zoom-trigger"
-import { beginNavigationLoading } from "./navigation-loading"
-import { returnToPageStart } from "./reading-history"
+import { prepareReading, preloadReadingActions } from "../lib/client/reading-resources"
+import "../lib/client/image-zoom-trigger"
+import { beginNavigationLoading } from "../lib/client/navigation-loading"
+import { returnToPageStart } from "../lib/client/reading-history"
 import { prepareNoteNavigation } from "../components/notes/note-place"
 
 const versionedAssetPattern = /^(.+)\.[A-Za-z0-9_-]{6,}\.(js|css)$/u

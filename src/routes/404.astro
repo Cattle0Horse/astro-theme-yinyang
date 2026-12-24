@@ -4,7 +4,7 @@ import NotFound from "../components/not-found/NotFound"
 import { resolveScenes } from "../components/not-found/catalog"
 import notFoundBoot from "../components/not-found/not-found-boot.client.ts?inline-reading"
 import sceneStyles from "../components/not-found/scene.css?inline"
-import { basePath } from "../lib/content-format"
+import { basePath } from "../lib/server/content-format"
 import { site } from "../site.config"
 
 const enabled = resolveScenes(site.notFound?.available)

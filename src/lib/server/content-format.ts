@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { slug } from "github-slugger"
-import { site } from "../site.config"
+import { site } from "../../site.config"
 
 let dateTimeFormatter: Intl.DateTimeFormat | undefined
 

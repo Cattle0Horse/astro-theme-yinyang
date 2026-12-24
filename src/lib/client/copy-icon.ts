@@ -1,6 +1,7 @@
 import { copyIcons } from "virtual:yinyang-morph-icons"
 import { createMorph } from "morphicons/dom"
-import type { CopyState } from "../../lib/copy-state"
+
+export type CopyIconState = "pending" | "success" | "error"
 
 const spinDuration = 800
 
@@ -33,7 +34,7 @@ export function mountCopyIcon(button: HTMLButtonElement) {
   let rotation: Animation | undefined
 
   return {
-    show(state: CopyState | undefined) {
+    show(state: CopyIconState | undefined) {
       window.clearTimeout(spinTimer)
       if (state && state !== "pending" && rotation) {
         const elapsed = Number(rotation.currentTime)

@@ -3,9 +3,9 @@ import Appearance from "./Appearance.astro"
 import HeaderNavigationLinks from "./HeaderNavigationLinks.astro"
 import { resolveHeaderNavigation } from "./header-navigation"
 import { site } from "../site.config"
-import { basePath } from "../lib/content-format"
+import { basePath } from "../lib/server/content-format"
 import { ChevronDown } from "lucide-react"
-import type { Appearance as Preference } from "../lib/appearance"
+import type { Appearance as Preference } from "../lib/client/appearance"
 
 interface Props {
   initial: Preference

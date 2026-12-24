@@ -5,9 +5,9 @@ import type satoriFn from "satori"
 import type { SatoriOptions } from "satori"
 import type { Resvg as ResvgClass } from "@resvg/resvg-js"
 import type subsetFontFn from "subset-font"
-import logo from "../assets/logo.png?inline"
+import logo from "../../assets/logo.png?inline"
 import type { Entry } from "./content"
-import { site } from "../site.config"
+import { site } from "../../site.config"
 
 interface OgDeps {
   satori: string

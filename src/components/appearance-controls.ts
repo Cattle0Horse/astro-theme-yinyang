@@ -1,6 +1,6 @@
 import type { TransitionBeforeSwapEvent } from "astro:transitions/client"
-import type { FontSize } from "../lib/appearance"
-import { createSoftDrag } from "../lib/soft-drag"
+import type { FontSize } from "../lib/client/appearance"
+import { createSoftDrag } from "../lib/client/soft-drag"
 import { createFontPreviewLayout } from "./font-preview-layout"
 
 interface SizeDrag {

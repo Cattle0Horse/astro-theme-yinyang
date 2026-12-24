@@ -1,5 +1,5 @@
 import type { Entry } from "./content"
-import { site } from "../site.config"
+import { site } from "../../site.config"
 
 function githubEdit(repository: string, branch: string, path: string) {
   return new URL(repository + "/edit/" + (branch + "/" + path).split("/").map(encodeURIComponent).join("/"), "https://github.com").href

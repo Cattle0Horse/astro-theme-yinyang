@@ -3,9 +3,9 @@ import { ClientRouter } from "astro:transitions"
 import SiteHeader from "../components/SiteHeader.astro"
 import ReadingSprite from "../components/ReadingSprite.astro"
 import { site, type SchemaType } from "../site.config"
-import { basePath } from "../lib/content-format"
-import type { Appearance } from "../lib/appearance"
-import appearanceInit from "../lib/appearance-boot.client.ts?inline-reading"
+import { basePath } from "../lib/server/content-format"
+import type { Appearance } from "../lib/client/appearance"
+import appearanceInit from "../lib/client/appearance-boot.client.ts?inline-reading"
 import { resolveResourceUrl } from "../lib/markdown/resources"
 import canvas from "../styles/canvas.css?inline"
 import readingUrl from "../styles/reading.css?url&no-inline"
@@ -191,9 +191,9 @@ const contentMotion = {
 </html>
 
 <script>
-  import "../lib/entry-transition"
-  import "../lib/link-underline"
-  import "../lib/scroll-fade"
+  import "./entry-transition"
+  import "../lib/client/link-underline"
+  import "../lib/client/scroll-fade"
   import "../components/tooltip"
 
   const root = document.documentElement
