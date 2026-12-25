@@ -2249,6 +2249,32 @@ test("reveals a browser text match in a closed mobile sidenote", async ({ page }
   await expect(page.locator("details[data-sidenote]").getByText(text, { exact: true })).toBeInViewport()
 })
 
+test("keeps a browser text match visible when mobile sidenotes enhance asynchronously", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  const text = "有些线索值得在阅读时保留在正文旁边。"
+  await page.route(/\/reader\.[^/]+\.js$/u, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await route.continue()
+  })
+  await page.goto("/")
+  await page.locator("main").evaluate(
+    (main, href) => {
+      const link = document.createElement("a")
+      link.href = href
+      link.textContent = "查看慢加载旁注匹配"
+      link.setAttribute("data-astro-reload", "")
+      main.prepend(link)
+    },
+    article + "#:~:text=" + encodeURIComponent(text)
+  )
+  await page.getByRole("link", { name: "查看慢加载旁注匹配" }).click()
+  await expect(page.locator("[data-has-sidenotes][data-enhanced]")).toBeVisible()
+  const matched = page.locator("details[data-sidenote]").filter({ hasText: text })
+  await expect(matched.getByText(text, { exact: true })).toBeInViewport()
+  await matched.locator("summary").click()
+  await expect(matched).toHaveAttribute("hidden", "until-found")
+})
+
 test("terminal accepts home directory aliases and reports missing directories", async ({ page, baseURL }) => {
   for (const command of [" cd ", "cd  ~", "cd ~/", "cd /"]) {
     await page.goto("/missing-terminal/?scene=terminal")

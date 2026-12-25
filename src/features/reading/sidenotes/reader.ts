@@ -20,6 +20,8 @@ export function enhanceSidenotes(article: HTMLElement) {
   article.dataset.enhanced = ""
   let selection = notes.flatMap((note) => (note.open && note.dataset.sidenote ? [note.dataset.sidenote] : []))
   let anchor = controls.find((control) => idsFor(control).some((id) => selection.includes(id)))
+  // Preserve details already opened before async enhancement (e.g. #:~:text= match on slow loads).
+  const revealedInline = new Set<HTMLDetailsElement>(notes.filter((note) => note.open))
   let hovered: HTMLElement | undefined
   let focused: HTMLElement | undefined
   const cards = "[data-sidenote-card], details[data-sidenote][open]"
@@ -47,6 +49,7 @@ export function enhanceSidenotes(article: HTMLElement) {
   }
 
   function openNote(note: HTMLDetailsElement, source: HTMLElement | undefined) {
+    revealedInline.delete(note)
     anchor = source
     selection = [note.dataset.sidenote ?? ""]
     if (searchableHidden && mapped.has(note.dataset.sidenote ?? "")) {
@@ -87,10 +90,17 @@ export function enhanceSidenotes(article: HTMLElement) {
       }
     }
     if (wide.matches) {
+      revealedInline.clear()
       rail.show(notes, (id) => segments.find((segment) => idsFor(segment).includes(id)))
     } else {
       for (const note of notes) {
         const id = note.dataset.sidenote ?? ""
+        if (usePopover() && revealedInline.has(note)) {
+          note.hidden = false
+          note.open = true
+          note.tabIndex = 0
+          continue
+        }
         note.hidden = mapped.has(id) && (usePopover() || !selection.includes(id))
         if (note.hidden && usePopover() && searchableHidden) note.setAttribute("hidden", "until-found")
         if (mapped.has(id)) note.open = !note.hidden || note.getAttribute("hidden") === "until-found"
@@ -99,7 +109,7 @@ export function enhanceSidenotes(article: HTMLElement) {
     }
     if (usePopover() && !wasOpen && anchor) {
       const first = notes.find((note) => note.dataset.sidenote === idsFor(anchor)[0])
-      if (first) openNote(first, anchor)
+      if (first && !revealedInline.has(first)) openNote(first, anchor)
     }
     highlight()
   }
@@ -179,7 +189,23 @@ export function enhanceSidenotes(article: HTMLElement) {
 
   const toggle = (event: Event) => {
     const note = event.target
-    if (wide.matches || usePopover() || !(note instanceof HTMLDetailsElement) || !note.hasAttribute("data-sidenote")) return
+    if (wide.matches || !(note instanceof HTMLDetailsElement) || !note.hasAttribute("data-sidenote")) return
+    if (usePopover()) {
+      if (!note.open && revealedInline.delete(note)) {
+        const id = note.dataset.sidenote ?? ""
+        if (searchableHidden && mapped.has(id)) {
+          note.setAttribute("hidden", "until-found")
+          note.open = true
+          note.tabIndex = -1
+        }
+        if (selection.includes(id)) {
+          selection = selection.filter((item) => item !== id)
+          if (anchor && !idsFor(anchor).some((item) => selection.includes(item))) anchor = undefined
+          highlight()
+        }
+      }
+      return
+    }
     note.tabIndex = note.open ? 0 : -1
     if (selection.includes(note.dataset.sidenote ?? "") && !note.open) {
       selection = selection.filter((id) => id !== note.dataset.sidenote)
@@ -191,7 +217,10 @@ export function enhanceSidenotes(article: HTMLElement) {
 
   const revealSearchMatch = (event: Event) => {
     const note = event.target
-    if (note instanceof HTMLDetailsElement && notes.includes(note)) note.tabIndex = 0
+    if (note instanceof HTMLDetailsElement && notes.includes(note)) {
+      revealedInline.add(note)
+      note.tabIndex = 0
+    }
   }
 
   const key = (event: KeyboardEvent) => {
@@ -216,9 +245,17 @@ export function enhanceSidenotes(article: HTMLElement) {
   }
 
   const readingPosition = window.scrollY
+  const revealedAnchor = [...revealedInline][0]
+  const revealedTop = revealedAnchor?.getBoundingClientRect().top
   paint()
-  // Replacing the native disclosures can trigger scroll anchoring after Astro restores history.
-  if (window.scrollY !== readingPosition) window.scrollTo({ top: readingPosition, behavior: "instant" })
+  if (revealedAnchor && revealedTop !== undefined && !revealedAnchor.hidden) {
+    // Keep a pre-revealed match (e.g. #:~:text=) anchored after hiding earlier collapsed disclosures.
+    const delta = revealedAnchor.getBoundingClientRect().top - revealedTop
+    if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: "instant" })
+  } else if (window.scrollY !== readingPosition) {
+    // Replacing the native disclosures can trigger scroll anchoring after Astro restores history.
+    window.scrollTo({ top: readingPosition, behavior: "instant" })
+  }
   const listeners = new AbortController()
   const { signal } = listeners
   wide.addEventListener("change", paint, { signal })
