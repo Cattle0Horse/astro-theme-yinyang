@@ -20,6 +20,7 @@ interface Props {
   publishedTime?: string
   tags?: readonly string[]
   lang?: string
+  markdownHref?: string
 }
 
 const { entries, embedded = false, ...metadata } = Astro.props

@@ -7,6 +7,7 @@ import ReadingEntries from "./ReadingEntries.astro"
 import ArticleBody from "../features/reading/shell/ArticleBody.astro"
 import NoteEntry from "../features/notes/NoteEntry.astro"
 import { viewPaths } from "../features/notes/view-icons"
+import { site } from "../site.config"
 import start from "../features/notes/boot.inline.ts?inline-reading"
 import "../features/notes/notes.css"
 
@@ -23,9 +24,10 @@ const position = (index: number) => (100 * index) / (months.length - 1) + "%"
 const intervals = Math.min(20, months.length - 1)
 const ticks = intervals > 0 ? Array.from({ length: intervals + 1 }, (_, i) => position(Math.round((i * (months.length - 1)) / intervals))) : []
 const adjacent = (offset: number) => (months[current + offset] ? root + months[current + offset] + "/" : undefined)
+const markdownHref = site.originalMarkdown ? (Astro.props.month ? root + Astro.props.month + "/index.md" : root + "index.md") : undefined
 ---
 
-<ReadingEntries entries={entries} title="Notes" schemaType="CollectionPage" embedded>
+<ReadingEntries entries={entries} title="Notes" schemaType="CollectionPage" markdownHref={markdownHref} embedded>
   <fragment slot="source">{(Content: MarkdownContent) => <Content />}</fragment>
   {(notes: RenderedNote[]) => (
     <section class="shell">

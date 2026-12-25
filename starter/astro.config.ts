@@ -17,7 +17,7 @@ export default defineConfig({
       // appleTouchIcon: "apple-touch-icon.png",
       // Notes 标签页每页条数
       postsPerPage: 30,
-      // 为详情页输出原始 Markdown 文件（index.md）
+      // 为详情页与首页、标签、Notes、月份及分页路径输出对应 index.md
       originalMarkdown: true,
       // 取消注释并填入 owner/repo 后显示“编辑原文”和文末纠错链接（默认也会读取 GITHUB_REPOSITORY）
       // editPage: { repository: "owner/repo", branch: "main" },

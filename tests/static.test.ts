@@ -209,7 +209,10 @@ test("publishes robots.txt, llms.txt, manifest, favicon.ico, and RSS XSL metadat
   const llms = await file("llms.txt")
   assert.match(llms, /^# /u)
   assert.match(llms, /\/posts\/math-demo\/index\.md\)/u)
-  assert.match(llms, /\/notes\/\)/u)
+  assert.match(llms, /\/index\.md\)/u)
+  assert.match(llms, /\/tags\/index\.md\)/u)
+  assert.match(llms, /\/notes\/index\.md\)/u)
+  assert.match(llms, /\/notes\/tags\/index\.md\)/u)
   assert.match(llms, /\/index\.xml\)/u)
   assert.match(llms, /\/notes\/index\.xml\)/u)
   assert.doesNotMatch(llms, /unpublished/u)
@@ -261,6 +264,72 @@ test("generates 1200x630 PNG OG cards and complete SEO/JSON-LD metadata", async 
 
   const notFound = await file("404.html")
   assert.doesNotMatch(notFound, /application\/ld\+json/u)
+  assert.doesNotMatch(notFound, /type="text\/markdown"/u)
+})
+
+test("publishes index.md mirrors and alternate markdown links across directory routes", async () => {
+  const homeMd = await file("index.md")
+  assert.match(homeMd, /^# /u)
+  assert.match(homeMd, /\/posts\/math-demo\/index\.md\)/u)
+  assert.match(homeMd, /\/tags\/index\.md\)/u)
+  assert.match(homeMd, /\/notes\/index\.md\)/u)
+  assert.match(homeMd, /\/notes\/tags\/index\.md\)/u)
+
+  const blogTagsMd = await file("tags/index.md")
+  assert.match(blogTagsMd, /^# Blog 标签/u)
+  assert.match(blogTagsMd, /\/tags\/math\/index\.md\)/u)
+
+  const mathTagMd = await file("tags/math/index.md")
+  assert.match(mathTagMd, /^# #math/u)
+  assert.match(mathTagMd, /\/posts\/math-demo\/index\.md\)/u)
+  assert.match(mathTagMd, /\/tags\/index\.md\)/u)
+
+  const notesMd = await file("notes/index.md")
+  assert.match(notesMd, /^# Notes/u)
+  assert.match(notesMd, /## 月份归档/u)
+  assert.match(notesMd, /\/notes\/2026-11\/index\.md\)/u)
+  assert.match(notesMd, /\/notes\/2026-10\/index\.md\)/u)
+  assert.match(notesMd, /\/notes\/2026-11\/001\/index\.md\)/u)
+
+  const monthMd = await file("notes/2026-10/index.md")
+  assert.match(monthMd, /^# Notes · 2026-10/u)
+  assert.match(monthMd, /\/notes\/2026-11\/index\.md\)/u)
+  assert.match(monthMd, /\/notes\/2026-08\/index\.md\)/u)
+  assert.match(monthMd, /\/notes\/2026-10\/001\/index\.md\)/u)
+
+  const notesTagsMd = await file("notes/tags/index.md")
+  assert.match(notesTagsMd, /^# Notes 标签/u)
+  const paginatedTagEncoded = encodeURIComponent("分页示例")
+  assert.match(notesTagsMd, new RegExp(`/notes/tags/${paginatedTagEncoded}/index\\.md\\)`, "u"))
+
+  const page1Md = await file("notes/tags/分页示例/index.md")
+  assert.match(page1Md, /^# #分页示例/u)
+  assert.match(page1Md, new RegExp(`第 1 / 2 页 · \\[下一页\\]\\([^)]+/notes/tags/${paginatedTagEncoded}/page/2/index\\.md\\)`, "u"))
+  assert.match(page1Md, /\/notes\/2026-07\/011\/index\.md\)/u)
+
+  const page2Md = await file("notes/tags/分页示例/page/2/index.md")
+  assert.match(page2Md, /^# #分页示例（第 2 页）/u)
+  assert.match(page2Md, new RegExp(`\\[上一页\\]\\([^)]+/notes/tags/${paginatedTagEncoded}/index\\.md\\) · 第 2 / 2 页`, "u"))
+  assert.match(page2Md, /\/notes\/2026-07\/001\/index\.md\)/u)
+  await assert.rejects(file("notes/tags/分页示例/page/1/index.md"), { code: "ENOENT" })
+
+  const alternateChecks: [string, string][] = [
+    ["index.html", `${base}/index.md`],
+    ["tags/index.html", `${base}/tags/index.md`],
+    ["tags/math/index.html", `${base}/tags/math/index.md`],
+    ["posts/math-demo/index.html", `${base}/posts/math-demo/index.md`],
+    ["notes/index.html", `${base}/notes/index.md`],
+    ["notes/2026-10/index.html", `${base}/notes/2026-10/index.md`],
+    ["notes/2026-10/001/index.html", `${base}/notes/2026-10/001/index.md`],
+    ["notes/tags/index.html", `${base}/notes/tags/index.md`],
+    ["notes/tags/分页示例/index.html", `${base}/notes/tags/${paginatedTagEncoded}/index.md`],
+    ["notes/tags/分页示例/page/2/index.html", `${base}/notes/tags/${paginatedTagEncoded}/page/2/index.md`]
+  ]
+  for (const [htmlPath, expectedHref] of alternateChecks) {
+    const html = await file(htmlPath)
+    assert.ok(html.includes(`<link rel="alternate" type="text/markdown" href="${expectedHref}">`), `Missing alternate markdown link in ${htmlPath}`)
+    assert.ok(html.includes(`<link rel="describedby" type="text/markdown" title="LLMs" href="${base}/llms.txt">`), `Missing llms describedby link in ${htmlPath}`)
+  }
 })
 
 test("renders Hugo display math and chemistry without swallowing later sections", async () => {
@@ -319,14 +388,17 @@ test("excludes non-entry documents, drafts, and draft-only attachments", async (
     "posts/unpublished/draft-only-image.png",
     "og/posts/unpublished.png",
     "tags/草稿独有文章标签/index.html",
+    "tags/草稿独有文章标签/index.md",
     "notes/2026-12/index.html",
+    "notes/2026-12/index.md",
     "notes/2026-12/001/index.html",
     "notes/2026-12/001/index.md",
     "notes/2026-12/001/body.md",
     "notes/2026-12/001/draft-note-only.txt",
     "notes/2026-12/001/draft-note-image.png",
     "og/notes/2026-12/001.png",
-    "notes/tags/草稿独有短记标签/index.html"
+    "notes/tags/草稿独有短记标签/index.html",
+    "notes/tags/草稿独有短记标签/index.md"
   ]
   for (const path of forbiddenPaths) {
     await assert.rejects(file(path), { code: "ENOENT" }, `Expected draft artifact not to exist: ${path}`)

@@ -64,6 +64,11 @@ try {
   for (const path of ["tags/index.html", "notes/tags/index.html"]) {
     assert.match(await output(path), /暂无标签/u)
   }
+  for (const path of ["tags/index.md", "notes/tags/index.md"]) {
+    assert.match(await output(path), /暂无标签/u)
+  }
+  assert.match(await output("index.md"), /\/posts\/hello\/index\.md\)/u)
+  assert.match(await output("notes/index.md"), /暂无内容/u)
 
   await rm(join(consumer, "src/content/posts/hello/index.md"))
   build("/")
@@ -131,8 +136,16 @@ try {
   const about = await output("about/index.html")
   assert.match(about, /关于本站/u)
   assert.match(about, /property="og:image" content="https:\/\/example\.com\/my-blog\/og\/site\.png"/u)
+  assert.doesNotMatch(about, /rel="alternate" type="text\/markdown"/u)
+  assert.match(about, /<link rel="describedby" type="text\/markdown" title="LLMs" href="\/my-blog\/llms\.txt">/u)
   assert.match(await output("robots.txt"), /Sitemap: https:\/\/example\.com\/my-blog\/sitemap\.xml/u)
   assert.match(await output("llms.txt"), /\/my-blog\/posts\/nested\/mine\/index\.md\)/u)
+  assert.match(await output("llms.txt"), /\/my-blog\/tags\/index\.md\)/u)
+  assert.match(await output("index.md"), /https:\/\/example\.com\/my-blog\/posts\/nested\/mine\/index\.md\)/u)
+  assert.match(await output("tags/index.md"), /https:\/\/example\.com\/my-blog\/tags\/%E9%98%85%E8%AF%BB\/index\.md\)/u)
+  assert.match(await output("tags/阅读/index.md"), /https:\/\/example\.com\/my-blog\/posts\/nested\/mine\/index\.md\)/u)
+  assert.match(await output("notes/index.md"), /https:\/\/example\.com\/my-blog\/notes\/2025-11\/index\.md\)/u)
+  assert.match(await output("notes/2025-11/index.md"), /https:\/\/example\.com\/my-blog\/notes\/2025-10\/001\/index\.md\)/u)
   const subManifest = JSON.parse(await output("site.webmanifest")) as Record<string, unknown>
   assert.equal(subManifest.start_url, "/my-blog/")
   assert.match(await output("rss.xsl"), /<xsl:stylesheet/u)
@@ -199,8 +212,13 @@ try {
     const url = tags.get(label)
     assert.ok(url, `Missing link for ${label}`)
     const tag = await output(decodeURIComponent(url) + "index.html")
-    for (const id of ["001", "002"]) assert.ok(tag.includes('href="/my-blog/notes/2026-01/' + id + '/"'))
+    const tagMd = await output(decodeURIComponent(url) + "index.md")
+    for (const id of ["001", "002"]) {
+      assert.ok(tag.includes('href="/my-blog/notes/2026-01/' + id + '/"'))
+      assert.ok(tagMd.includes("https://example.com/my-blog/notes/2026-01/" + id + "/index.md)"))
+    }
     assert.ok(!tag.includes('href="/my-blog/posts/nested/mine/"'))
+    assert.ok(!tagMd.includes("/my-blog/posts/nested/mine/"))
     const redirect = await output(decodeURIComponent(url) + "page/1/index.html")
     assert.ok(redirect.includes("/my-blog/" + url), `Wrong redirect for ${label}`)
   }

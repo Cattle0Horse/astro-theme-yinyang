@@ -40,7 +40,17 @@ const { year, month, day, time } = dateParts(date)
 const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
 ---
 
-<ReadingEntries entries={[entry]} title={title} description={description} image={image} imageAuto={imageAuto} publishedTime={date} tags={entry.data.tags} lang={entry.data.lang}>
+<ReadingEntries
+  entries={[entry]}
+  title={title}
+  description={description}
+  image={image}
+  imageAuto={imageAuto}
+  publishedTime={date}
+  tags={entry.data.tags}
+  lang={entry.data.lang}
+  markdownHref={site.originalMarkdown ? href + "index.md" : undefined}
+>
   <fragment slot="source">{(Content: MarkdownContent) => <Content />}</fragment>
   {([{ rendered }]: { rendered: RenderedEntry }[]) => (
     <article class="article shell" data-entry-detail={href}>

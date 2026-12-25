@@ -5,6 +5,7 @@ import { groupNotes, type MarkdownContent, type RenderedNote } from "../core/pub
 import ReadingEntries from "./ReadingEntries.astro"
 import ArticleBody from "../features/reading/shell/ArticleBody.astro"
 import NoteEntry from "../features/notes/NoteEntry.astro"
+import { site } from "../site.config"
 
 interface Props {
   entries: RenderedNote["entry"][]
@@ -17,9 +18,10 @@ interface Props {
 const { entries, label, root, current = 1, total } = Astro.props
 const title = "#" + label
 const numbered = (page: number) => (page === 1 ? root : root + "page/" + page + "/")
+const markdownHref = site.originalMarkdown ? numbered(current) + "index.md" : undefined
 ---
 
-<ReadingEntries entries={entries} title={title} schemaType="CollectionPage" embedded>
+<ReadingEntries entries={entries} title={title} schemaType="CollectionPage" markdownHref={markdownHref} embedded>
   <fragment slot="source">{(Content: MarkdownContent) => <Content />}</fragment>
   {(notes: RenderedNote[]) => (
     <section class="shell">

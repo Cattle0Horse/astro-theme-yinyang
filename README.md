@@ -44,7 +44,8 @@ yinyang({
 
 - `robots`：`true | false | { disallow?: string[]; extra?: string }`。默认生成 `/robots.txt`，禁止抓取 `*/body.md` 和 `404-articles.json`，并声明 `sitemap.xml`。
 - `sitemap`：默认为 `true`，生成带 `<lastmod>` 的 `/sitemap.xml`。
-- `llms`：默认为 `true`，生成 `/llms.txt`，列出 Blog 条目（启用 `originalMarkdown` 时指向 `index.md`）以及 `/notes/`、RSS 与 Sitemap 入口。
+- `originalMarkdown`：默认为 `true`，在文章与短记详情页输出原始 `index.md`，同时为首页、标签、Notes、月份归档与分页路径生成对应的 `index.md` 索引并在页面 `<head>` 中声明 `<link rel="alternate" type="text/markdown">`，便于 AI 直接按路径读取。
+- `llms`：默认为 `true`，生成 `/llms.txt`，列出 Blog 条目与各栏目入口（启用 `originalMarkdown` 时均指向对应 `index.md`），以及 RSS 与 Sitemap，并在页面 `<head>` 中输出 `<link rel="describedby" type="text/markdown" title="LLMs">`（404 页除外）。
 - `manifest`：默认为 `true`，生成 `/site.webmanifest`，并在 `<head>` 输出 `theme-color` 与 `apple-touch-icon`。
 - `appleTouchIcon`：可选，用于自定义苹果主屏幕图标路径（默认在 `favicon` 为 PNG 时自动复用）。未自定义 `favicon` 时默认生成 `/favicon.ico`。
 - `seo`：`{ homeSchemaType?: "WebSite" | "Blog" | "WebPage" | "CollectionPage"; ogImage?: boolean | string }`。默认输出完整 Open Graph、Twitter Card、JSON-LD（404 页不输出），并为无 `cover` 的页面自动生成 1200×630 PNG 分享卡片；传入字符串可指定静态默认图，设为 `false` 则禁用自动生成。

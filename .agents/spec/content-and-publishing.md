@@ -23,15 +23,16 @@
 | `/index.xml`、`/notes/index.xml`、`/rss.xsl` | Blog 与 Notes 独立的仅摘要 RSS，含 `<atom:link rel="self">` 并固定关联 `/rss.xsl` 样式表 |
 | `/robots.txt` | `robots !== false` 时注入；默认屏蔽 `*/body.md` 与 `404-articles.json` 并声明 `sitemap.xml` |
 | `/sitemap.xml` | `sitemap !== false` 时注入；带 `<lastmod>` |
-| `/llms.txt` | `llms !== false` 时注入；列出公开 Blog 条目（启用 `originalMarkdown` 时指向 `index.md`）、`/notes/`、RSS 与 Sitemap |
+| `/llms.txt` | `llms !== false` 时注入；列出公开 Blog 条目、首页、标签与 Notes 入口（启用 `originalMarkdown` 时均指向对应 `index.md`）、RSS 与 Sitemap |
 | `/site.webmanifest`、`/logo.png`、`/favicon.ico` | `manifest !== false` 时注入 webmanifest；未自定义 `favicon` 时注入默认 `/logo.png` 与 `/favicon.ico` |
 | `/og/site.png`、`/og/posts/<slug>.png`、`/og/notes/<month>/<id>.png` | `seo.ogImage === true`（默认）时注入，生成 1200×630 PNG 分享卡片；显式 `cover` 始终优先 |
 | `/404`、`/404-articles.json` | 404 页面与互动场景使用的公开文章索引 |
 | `/[section]/[...asset]` | 详情路径下的 `index.md`、`body.md` 与已引用非 Markdown 附件 |
+| `/*/index.md` | `originalMarkdown !== false` 时注入；为 `/`、`/tags/`、`/tags/<tag>/`、`/notes/`、`/notes/YYYY-MM/`、`/notes/tags/`、`/notes/tags/<tag>/` 与 `/notes/tags/<tag>/page/<n>/`（`n >= 2`）生成面向 AI 阅读的 Markdown 索引页 |
 
-- **条件路由注入**：`robots`、`sitemap`、`llms`、`manifest`、`favicon` 与 `seo.ogImage` 关闭或自定义时不注入对应路由，避免与消费站 `public/` 或 `src/pages/` 下的自定义文件冲突。
+- **条件路由注入**：`robots`、`sitemap`、`llms`、`manifest`、`favicon`、`originalMarkdown` 与 `seo.ogImage` 关闭或自定义时不注入对应路由，避免与消费站 `public/` 或 `src/pages/` 下的自定义文件冲突。
 - **标签路由编码**：标签路由参数使用未编码 ID，生成链接时仅编码单个路径段；无法由 slugger 生成有效路径段（如纯特殊符号或以 `.` 结尾）的标签使用带 `~` 前缀的 SHA-256 稳定哈希。
-- **社交元数据与 JSON-LD**：`SiteLayout.astro` 输出完整 Open Graph、Twitter Card 与可扩展 JSON-LD（支持 `homeSchemaType` 与页面 `schemaType`）；404 页输出 `noindex`，省略 JSON-LD、Twitter Card 与默认 OG 图。
+- **社交元数据、Markdown 发现与 JSON-LD**：`SiteLayout.astro` 输出完整 Open Graph、Twitter Card 与可扩展 JSON-LD（支持 `homeSchemaType` 与页面 `schemaType`），在传入 `markdownHref` 时输出 `<link rel="alternate" type="text/markdown">`，启用 `llms` 且非 404 页时输出 `<link rel="describedby" type="text/markdown" title="LLMs" href=".../llms.txt">`；404 页输出 `noindex`，省略 JSON-LD、Twitter Card、LLMs 发现标签与默认 OG 图。
 
 ## Markdown、旁注、附件与原文输出
 
@@ -44,7 +45,7 @@
   - 阅读控件图标汇总为每页一份 SVG 精灵表（`ReadingSprite.astro`），Morphicons 形变路径在构建期通过 `virtual:yinyang-morph-icons` 预编译；
   - 中文标题（Blog 与 Notes）在构建期用 BudouX 插入可换行位置，原始纯文本继续用于搜索、链接与复制。
 - **原文与附件发布**：
-  - 启用 `originalMarkdown`（默认 `true`）时，详情路径同时输出含 frontmatter 的 `index.md` 与纯正文 `body.md`；正文复制按钮仅在点击后请求同路径 `body.md`；
+  - 启用 `originalMarkdown`（默认 `true`）时，详情路径同时输出含 frontmatter 的原始 `index.md` 与纯正文 `body.md`，所有公开列表、标签、月份与分页路径同样输出结构化 `index.md` 索引并在 HTML `<head>` 中声明 `<link rel="alternate" type="text/markdown">`；正文复制按钮仅在点击后请求同路径 `body.md`；
   - 附件发布严格限定为已发表条目正文或封面引用、且位于条目目录内的非 Markdown 文件；嵌入列表的 Note 仍以其详情 URL 解析相对附件路径；
   - 生产构建中发布的 PNG/JPEG 附件经 `sharp` 无损/高质压缩，仅在压缩后体积严格更小时替换原字节；
   - Astro 为本地 Markdown 图片生成响应尺寸（`constrained`，断点 `400/800/1200/1600`），保留首图 `priorityImage` 优先级；可预览独立图片使用普通链接，已发布附件原图优先作为预览目标。

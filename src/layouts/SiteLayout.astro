@@ -27,6 +27,7 @@ export interface Props {
   notFound?: boolean
   hasKatex?: boolean
   hasReading?: boolean
+  markdownHref?: string
 }
 
 const {
@@ -42,7 +43,8 @@ const {
   notes = false,
   notFound = false,
   hasKatex = false,
-  hasReading = article
+  hasReading = article,
+  markdownHref
 } = Astro.props
 const origin = Astro.site ?? new URL("https://example.com")
 const canonical = new URL(Astro.url.pathname, origin)
@@ -161,6 +163,8 @@ const contentMotion = {
     )}
     <link rel="alternate" type="application/rss+xml" title="Blog" href={basePath("index.xml")} />
     <link rel="alternate" type="application/rss+xml" title="Notes" href={basePath("notes/index.xml")} />
+    {markdownHref && <link rel="alternate" type="text/markdown" href={markdownHref} />}
+    {site.llms && !notFound && <link rel="describedby" type="text/markdown" title="LLMs" href={basePath("llms.txt")} />}
     {site.sitemap && <link rel="sitemap" type="application/xml" href={basePath("sitemap.xml")} />}
     {!notFound && <script is:inline type="application/ld+json" set:html={jsonLd}></script>}
     <ClientRouter />

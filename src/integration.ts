@@ -36,6 +36,17 @@ const routes = {
   "/[section]/[...asset]": "[section]/[...asset].ts"
 }
 
+const markdownRoutes = {
+  "/index.md": "index.md.ts",
+  "/tags/index.md": "tags/index.md.ts",
+  "/tags/[tag]/index.md": "tags/[tag]/index.md.ts",
+  "/notes/index.md": "notes/index.md.ts",
+  "/notes/[month]/index.md": "notes/[month]/index.md.ts",
+  "/notes/tags/index.md": "notes/tags/index.md.ts",
+  "/notes/tags/[tag]/index.md": "notes/tags/[tag]/index.md.ts",
+  "/notes/tags/[tag]/page/[page]/index.md": "notes/tags/[tag]/page/[page]/index.md.ts"
+}
+
 export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] {
   return [
     {
@@ -52,6 +63,11 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
           if (options.llms !== false) injectRoute({ pattern: "/llms.txt", entrypoint: new URL("./routes/llms.txt.ts", import.meta.url) })
           if (options.manifest !== false) injectRoute({ pattern: "/site.webmanifest", entrypoint: new URL("./routes/site.webmanifest.ts", import.meta.url) })
           if ((options.seo?.ogImage ?? true) === true) injectRoute({ pattern: "/og/[...slug].png", entrypoint: new URL("./routes/og/[...slug].png.ts", import.meta.url) })
+          if (options.originalMarkdown !== false) {
+            for (const [pattern, file] of Object.entries(markdownRoutes)) {
+              injectRoute({ pattern, entrypoint: new URL("./routes/" + file, import.meta.url) })
+            }
+          }
           for (const [pattern, file] of Object.entries(routes)) {
             injectRoute({ pattern, entrypoint: new URL("./routes/" + file, import.meta.url) })
           }

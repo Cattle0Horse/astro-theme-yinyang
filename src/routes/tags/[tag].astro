@@ -1,16 +1,18 @@
 ---
 import SiteLayout from "../../layouts/SiteLayout.astro"
 import PostTimeline from "../../features/blog/PostTimeline.astro"
-import { published, tagsFor } from "../../core/publishing/content"
+import { published, tagsFor, tagsPath } from "../../core/publishing/content"
+import { site } from "../../site.config"
 
 export async function getStaticPaths() {
   return tagsFor(await published("posts")).map(({ id, label, entries }) => ({ params: { tag: id }, props: { label, entries } }))
 }
 
 const { label, entries } = Astro.props
+const markdownHref = site.originalMarkdown ? tagsPath("posts", Astro.params.tag) + "index.md" : undefined
 ---
 
-<SiteLayout title={label} schemaType="CollectionPage">
+<SiteLayout title={label} schemaType="CollectionPage" markdownHref={markdownHref}>
   <section class="shell">
     <h1 class="section-title">
       <span data-entry-tag-heading>#{label}</span>

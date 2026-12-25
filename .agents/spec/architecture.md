@@ -43,7 +43,7 @@ src/
 
   core/                   共享内核（严禁反向依赖 features/、layouts/ 或 routes/）
     runtime/              纯浏览器微内核（零 Node/构建依赖）：protocol.ts、scope.ts、signals.ts、feature-registry.ts、history.ts、scroll.ts、loading.ts
-    publishing/           构建期全站发布引擎：content.ts、content-format.ts、attachments.ts、entry-render.ts、budoux.ts、build-fonts.ts、edit-page.ts、icons.ts、inline-reading.ts、morph-icons-plugin.ts、og-image.ts、static-output.ts
+    publishing/           构建期全站发布引擎：content.ts、content-format.ts、attachments.ts、entry-render.ts、markdown-pages.ts、budoux.ts、build-fonts.ts、edit-page.ts、icons.ts、inline-reading.ts、morph-icons-plugin.ts、og-image.ts、static-output.ts
     markdown/             通用纯 remark/rehype AST 插件（零 node:*、零 DOM、零 astro:content）：article-links.ts、legacy-math.ts、resources.ts、tables.ts
     ui/                   跨特性基础原子组件与全局微交互：IconButton.astro、LucideIcon.astro、EntryTags.astro、EntryTitle.astro、controls.css、link-underline.ts、scroll-fade.ts、soft-drag.ts、tooltip.ts
 

@@ -2,12 +2,13 @@
 import SiteLayout from "../layouts/SiteLayout.astro"
 import PostTimeline from "../features/blog/PostTimeline.astro"
 import { published } from "../core/publishing/content"
+import { basePath } from "../core/publishing/content-format"
 import { site } from "../site.config"
 
 const posts = await published("posts")
 ---
 
-<SiteLayout schemaType={site.seo.homeSchemaType}>
+<SiteLayout schemaType={site.seo.homeSchemaType} markdownHref={site.originalMarkdown ? basePath("index.md") : undefined}>
   <div class="shell">
     <h1 class="sr-only">Blog</h1>
     <PostTimeline entries={posts} />
