@@ -4,6 +4,61 @@
   }
 }
 
+/* Metric-matched local fallbacks reduce FOUT reflow while web fonts swap in. */
+@font-face {
+  font-family: "OPPO Sans Latin Fallback";
+  src: local("Segoe UI"), local("Arial");
+  size-adjust: 109.45%;
+  ascent-override: 91.37%;
+  descent-override: 29.15%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-02FF, U+2000-206F;
+}
+
+@font-face {
+  font-family: "OPPO Sans CJK Fallback";
+  src: local("PingFang SC"), local("Microsoft YaHei");
+  ascent-override: 100%;
+  descent-override: 31.9%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "LXGW WenKai GB Latin Fallback";
+  src: local("Georgia");
+  size-adjust: 108.1%;
+  ascent-override: 85.85%;
+  descent-override: 23.68%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-02FF, U+2000-206F;
+}
+
+@font-face {
+  font-family: "LXGW WenKai GB CJK Fallback";
+  src: local("STKaiti"), local("KaiTi"), local("Songti SC");
+  ascent-override: 92.8%;
+  descent-override: 25.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Fira Code Fallback";
+  src: local("Menlo"), local("SF Mono"), local("DejaVu Sans Mono");
+  size-adjust: 102.23%;
+  ascent-override: 90.3%;
+  descent-override: 30.1%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Fira Code Fallback Win";
+  src: local("Consolas");
+  size-adjust: 111.93%;
+  ascent-override: 82.47%;
+  descent-override: 27.49%;
+  line-gap-override: 0%;
+}
+
 @theme inline {
   --color-paper: var(--paper);
   --color-ink: var(--ink);
@@ -36,15 +91,15 @@
   --accent-muted: color-mix(in srgb, var(--accent) 55%, var(--muted));
   --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--paper));
   --selection-bg: color-mix(in srgb, var(--accent) 25%, var(--paper));
-  --ui-font: "OPPO Sans", system-ui, "Microsoft YaHei", sans-serif;
-  --prose-fallback: "STKaiti", "KaiTi", "Songti SC", Georgia, serif;
+  --ui-font: "OPPO Sans", "OPPO Sans Latin Fallback", "OPPO Sans CJK Fallback", system-ui, "Microsoft YaHei", sans-serif;
+  --prose-fallback: "LXGW WenKai GB Latin Fallback", "LXGW WenKai GB CJK Fallback", Georgia, "STKaiti", "KaiTi", "Songti SC", serif;
   --prose-font: "LXGW WenKai GB", var(--prose-fallback);
-  --code-font: "Fira Code", Consolas, monospace;
+  --code-font: "Fira Code", "Fira Code Fallback", "Fira Code Fallback Win", Consolas, monospace;
   --ui-weight-regular: 400;
   --ui-weight-medium: 500;
-  --ui-weight-emphasis: 550;
+  --ui-weight-emphasis: 500;
   --ui-weight-strong: 600;
-  --ui-weight-title: 650;
+  --ui-weight-title: 700;
   --prose-weight-regular: 400;
   --prose-weight-title: 500;
   --prose-weight-heading: 600;
@@ -60,7 +115,7 @@
   --fs-note: calc((12 + var(--font-size-offset)) * var(--font-unit));
   --fs-ui: calc((13 + var(--font-size-offset)) * var(--font-unit));
   --fs-meta: calc((12 + max(0, var(--font-size-offset) - 1)) * var(--font-unit));
-  --column: 800px;
+  --column: 720px;
   --code-bg: color-mix(in srgb, var(--accent) 1%, var(--paper));
   --code-rule: color-mix(in srgb, var(--accent) 15%, var(--rule-light));
   --table-head: color-mix(in srgb, var(--accent) 7%, var(--paper));
@@ -200,6 +255,12 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: var(--fs-body)/1.65 var(--ui-font);
+  font-kerning: normal;
+  text-autospace: normal;
+  text-spacing-trim: normal;
+}
+:where(pre, code, kbd, samp) {
+  text-autospace: no-autospace;
 }
 button,
 select,
@@ -263,7 +324,7 @@ a {
 .skip-link:focus {
   translate: 0 0;
 }
-@media (min-width: 84rem) {
+@media (min-width: 78rem) {
   html {
     scrollbar-width: thin;
   }

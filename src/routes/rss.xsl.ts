@@ -45,7 +45,7 @@ export const GET: APIRoute = () => {
             font: 15px/1.65 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
           }
           main {
-            width: min(calc(100% - 2rem), 800px);
+            width: min(calc(100% - 2rem), 720px);
             margin: 0 auto;
             padding: 2.5rem 0 4rem;
           }

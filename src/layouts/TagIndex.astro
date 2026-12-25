@@ -23,7 +23,9 @@ const markdownHref = site.originalMarkdown ? markdownPath(tagsPath(section)) : u
         {tags.map(({ id, label, entries }) => (
           <li>
             <a class="tag-link" href={tagsPath(section, id)}>
-              #{label} <span class="caption">({entries.length})</span>
+              #{label}
+              {"\u00A0"}
+              <span class="caption">({entries.length})</span>
             </a>
           </li>
         ))}

@@ -148,6 +148,7 @@
 .reading figcaption {
   font: var(--fs-meta)/1.5 var(--ui-font);
   color: var(--muted);
+  text-wrap: balance;
 }
 .reading [data-footnotes] > ol {
   padding-inline-start: 1.5em;
@@ -351,6 +352,7 @@
   min-width: 50%;
   margin-inline: auto;
   background: var(--paper);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: break-word;
 }
 .reading .table-scroll > table {
@@ -573,7 +575,7 @@
   font-size: var(--fs-note);
   margin-block: 0.4rem 0.25rem;
 }
-@media (min-width: 84rem) {
+@media (min-width: 78rem) {
   .reading [data-sidenote-panel] {
     position: absolute;
     inset-inline-start: calc(100% + 32px);

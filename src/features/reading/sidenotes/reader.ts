@@ -9,7 +9,7 @@ export function enhanceSidenotes(article: HTMLElement) {
   const notes = [...article.querySelectorAll<HTMLDetailsElement>("details[data-sidenote]")]
   if (!notes.length) return
   const segments = [...article.querySelectorAll<HTMLElement>("[data-sidenote-refs]")]
-  const wide = matchMedia("(min-width: 84rem)")
+  const wide = matchMedia("(min-width: 78rem)")
   const idsFor = (segment?: HTMLElement) => segment?.dataset.sidenoteRefs?.split(" ") ?? []
   const controls = segments.filter((segment) => !segment.closest("a, button, summary"))
   const mapped = new Set(controls.flatMap(idsFor))

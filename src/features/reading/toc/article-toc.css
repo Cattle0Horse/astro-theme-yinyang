@@ -1,6 +1,6 @@
 .toc-desktop {
   margin-bottom: 1.5rem;
-  font: var(--fs-ui)/1.8 var(--ui-font);
+  font: var(--fs-ui)/1.45 var(--ui-font);
 }
 .toc-heading {
   color: var(--secondary-ink);
@@ -29,7 +29,7 @@
   display: flex;
   align-items: center;
   min-height: 24px;
-  padding: 4px 8px;
+  padding: 5px 8px;
   padding-inline-start: calc(var(--toc-link-inset) + var(--toc-indent) * var(--toc-level, 0));
   border-radius: 4px;
   overflow-wrap: anywhere;
@@ -83,7 +83,7 @@
 :root[data-js] .article .toc-desktop {
   display: none;
 }
-@media (min-width: 84rem) {
+@media (min-width: 78rem) {
   :root[data-js] .article .toc-desktop,
   .article .toc-desktop {
     display: flex;

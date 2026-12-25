@@ -19,7 +19,7 @@ export function prepareImageFrames(root: Root, canonical: URL, priorityImage: bo
     const width = Number(node.properties.width)
     const height = Number(node.properties.height)
     if (typeof node.properties.sizes === "string" && node.properties.dataAstroImage === "constrained") {
-      const maxWidth = Math.min(width, 800)
+      const maxWidth = Math.min(width, 720)
       if (maxWidth > 0) {
         const fallback = "(max-width: " + maxWidth + "px) 100vw, " + maxWidth + "px"
         node.properties.sizes = node.properties.loading === "lazy" ? "auto, " + fallback : fallback

@@ -12,6 +12,7 @@ export interface NoteContentSummary {
 export interface RenderedEntry {
   html: string
   features: Set<InlineReadingFeature>
+  hasCode: boolean
   hasKatex: boolean
   hasReadingActions: boolean
   note?: NoteContentSummary

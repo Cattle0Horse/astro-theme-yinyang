@@ -64,7 +64,9 @@ function focusMenu(menu: HTMLElement, newState: string) {
 
 function previewSize(slider: HTMLInputElement, fontSlider: HTMLElement | null, size: number) {
   const value = String(size)
-  const style = document.documentElement.style
+  const root = document.documentElement
+  const style = root.style
+  root.dataset.fontPreview = ""
   if (slider.value !== value) slider.value = value
   if (style.getPropertyValue("--font-preview") !== value) style.setProperty("--font-preview", value)
   fontSlider?.style.setProperty("--font-ratio", String((size - 14) / 4))
@@ -107,6 +109,7 @@ function mountAppearance(appearance: HTMLElement) {
     slider.step = "1"
     fontSlider?.style.setProperty("--font-ratio", String((committed - 14) / 4))
     document.documentElement.style.removeProperty("--font-preview")
+    delete document.documentElement.dataset.fontPreview
     previewLayout?.restore()
   }
 

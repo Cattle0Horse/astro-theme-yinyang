@@ -7,7 +7,7 @@ function mountSidenoteRailFallback(article: HTMLElement) {
   const segments = [...article.querySelectorAll<HTMLElement>("[data-sidenote-refs]")]
   const idsFor = (segment?: HTMLElement) => segment?.dataset.sidenoteRefs?.split(" ") ?? []
   const rail = createSidenoteRail(article)
-  const wide = matchMedia("(min-width: 84rem)")
+  const wide = matchMedia("(min-width: 78rem)")
 
   const paint = () => {
     rail.restore()

@@ -136,11 +136,13 @@ test("reading fonts load from the site without locally installed fonts", async (
   await page.goto(article)
   await expect.poll(() => page.evaluate(() => document.fonts.check('16px "LXGW WenKai GB"', "阅读") && [...document.fonts].some((face) => face.family.includes("WenKai")))).toBe(true)
   const fonts = await page.evaluate(async () => {
-    const prose = await document.fonts.load('16px "LXGW WenKai GB"', "阅读")
+    const prose = await document.fonts.load('400 16px "LXGW WenKai GB"', "阅读")
+    const proseMedium = await document.fonts.load('600 16px "LXGW WenKai GB"', "阅读")
     const code = await document.fonts.load('16px "Fira Code"', "const")
     const regular = await document.fonts.load('400 16px "OPPO Sans"', "阅读")
     const medium = await document.fonts.load('500 16px "OPPO Sans"', "阅读")
-    return [prose.length, code.length, regular.length, medium.length]
+    const bold = await document.fonts.load('700 16px "OPPO Sans"', "YinYang")
+    return [prose.length, proseMedium.length, code.length, regular.length, medium.length, bold.length]
   })
   for (const count of fonts) expect(count).toBeGreaterThan(0)
 })
@@ -1181,16 +1183,18 @@ test("mobile reading control scrolls to the bottom and back to the top", async (
 })
 
 test("desktop TOC keeps its page inset at the sidebar breakpoint", async ({ page }) => {
-  await page.setViewportSize({ width: 1344, height: 800 })
-  await page.goto("/posts/math-demo/")
-  const toc = page.getByRole("navigation", { name: "文章目录" })
-  await expect(toc).toBeVisible()
-  const sidebar = (await toc.boundingBox())!
-  const content = (await page.locator(".reading").boundingBox())!
-  expect(sidebar.x).toBeGreaterThanOrEqual(16)
-  expect(sidebar.y).toBe(48)
-  expect(content.x - sidebar.x - sidebar.width).toBe(32)
-  expect(800 - sidebar.y - sidebar.height).toBe(48)
+  for (const width of [1248, 1344]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto("/posts/math-demo/")
+    const toc = page.getByRole("navigation", { name: "文章目录" })
+    await expect(toc).toBeVisible()
+    const sidebar = (await toc.boundingBox())!
+    const content = (await page.locator(".reading").boundingBox())!
+    expect(sidebar.x).toBeGreaterThanOrEqual(16)
+    expect(sidebar.y).toBe(48)
+    expect(content.x - sidebar.x - sidebar.width).toBe(32)
+    expect(800 - sidebar.y - sidebar.height).toBe(48)
+  }
 })
 
 test("TOC scrolls the article smoothly and hides its own scrollbar after use", async ({ page }) => {
@@ -1449,6 +1453,7 @@ test("forward restores the reading position when back interrupts a chapter jump"
 })
 
 test("heading fragments point to their destination and replay after another activation", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
   const id = "表达与结构"
   const fragment = "#" + encodeURIComponent(id)
   const heading = page.locator('[id="' + id + '"]')

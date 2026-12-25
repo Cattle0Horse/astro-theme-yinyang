@@ -91,8 +91,13 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
                   name: "yinyang:katex-woff2-only",
                   enforce: "pre",
                   transform(css, id) {
-                    if (!id.split("?", 1)[0].replaceAll("\\", "/").endsWith("/katex/dist/katex.min.css")) return
-                    return css.replace(/,url\([^)]+\.(?:woff|ttf)\) format\("[^"]+"\)/gu, "")
+                    const cleanId = id.split("?", 1)[0].replaceAll("\\", "/")
+                    if (cleanId.endsWith("/katex/dist/katex.min.css")) {
+                      return css.replace(/,url\([^)]+\.(?:woff|ttf)\) format\("[^"]+"\)/gu, "")
+                    }
+                    if (cleanId.endsWith("/lxgwwenkaigb-medium/result.css")) {
+                      return css.replaceAll('font-family:"LXGW WenKai GB Medium"', 'font-family:"LXGW WenKai GB"').replaceAll("font-weight: 500;", "font-weight: 500 700;")
+                    }
                   }
                 },
                 {

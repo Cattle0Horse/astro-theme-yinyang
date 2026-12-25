@@ -1,5 +1,7 @@
 ---
 import type { MarkdownHeading } from "astro"
+import { segmentChinesePhrases } from "../../../core/publishing/budoux"
+import { site } from "../../../site.config"
 
 interface Props {
   scope: string
@@ -8,7 +10,8 @@ interface Props {
 }
 
 const { scope, headings, lang } = Astro.props
-const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + encodeURIComponent(slug), text }))
+const language = lang ?? site.language
+const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + encodeURIComponent(slug), phrases: segmentChinesePhrases(text, language) }))
 ---
 
 {links.length > 0 && (
@@ -19,10 +22,17 @@ const links = headings.map(({ depth, slug, text }) => ({ depth, href: "#" + enco
         <div class="toc-scroll" data-toc-scroll>
           <div class="toc-track">
             <ol class="toc-links">
-              {links.map(({ depth, href, text }) => (
+              {links.map(({ depth, href, phrases }) => (
                 <li data-depth={depth}>
                   <a href={href} lang={lang} data-astro-reload>
-                    {text}
+                    <span class:list={[phrases.length > 1 && "entry-title-phrases"]}>
+                      {phrases.map((phrase, index) => (
+                        <>
+                          {index > 0 && <wbr />}
+                          {phrase}
+                        </>
+                      ))}
+                    </span>
                   </a>
                 </li>
               ))}

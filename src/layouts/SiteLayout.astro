@@ -28,6 +28,7 @@ export interface Props {
   lang?: string
   notes?: boolean
   notFound?: boolean
+  hasCode?: boolean
   hasKatex?: boolean
   hasReading?: boolean
   markdownHref?: string
@@ -47,6 +48,7 @@ const {
   lang,
   notes = false,
   notFound = false,
+  hasCode = false,
   hasKatex = false,
   hasReading = article,
   markdownHref
@@ -63,6 +65,7 @@ const codeFont = import.meta.env.DEV ? (await import("../styles/code-fonts.css?u
 const proseFont = import.meta.env.DEV
   ? (await import("lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css?url&no-inline")).default + "&direct"
   : basePath(notes ? "fonts/notes.css" : "fonts/reading.css")
+const proseMediumFont = import.meta.env.DEV ? (await import("lxgw-wenkai-gb-web/lxgwwenkaigb-medium/result.css?url&no-inline")).default + "&direct" : undefined
 const resolvedImage = image
   ? image
   : !notFound && site.seo.ogImage === true
@@ -142,9 +145,12 @@ const contentMotion = {
     {site.manifest && <link rel="manifest" href={basePath("site.webmanifest")} />}
     <link rel="stylesheet" href={uiFont} />
     {hasReading && <link rel="stylesheet" href={readingStyles} />}
-    {hasReading && <link rel="stylesheet" href={codeFont} />}
+    {hasCode && <link rel="stylesheet" data-code-font href={codeFont} />}
     {hasKatex && <link rel="stylesheet" data-katex-style href={katexStyles} />}
     {hasReading && (notes ? <link rel="stylesheet" href={proseFont} /> : <link rel="stylesheet" href={proseFont} media="print" onload="this.removeAttribute('media')" />)}
+    {hasReading &&
+      proseMediumFont &&
+      (notes ? <link rel="stylesheet" href={proseMediumFont} /> : <link rel="stylesheet" href={proseMediumFont} media="print" onload="this.removeAttribute('media')" />)}
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical.href} />}
     <meta property="og:site_name" content={site.title} />
     <meta property="og:locale" content={ogLocale} />
@@ -187,6 +193,7 @@ const contentMotion = {
     <ClientRouter />
     <noscript>
       {hasReading && !notes && <link rel="stylesheet" href={proseFont} />}
+      {hasReading && !notes && proseMediumFont && <link rel="stylesheet" href={proseMediumFont} />}
       <style>
         [data-enhancement] {
           display: none !important;

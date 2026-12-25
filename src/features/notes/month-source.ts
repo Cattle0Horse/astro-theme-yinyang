@@ -5,11 +5,22 @@ import { prepareReadingFragment } from "../../core/runtime/feature-registry"
 interface CachedMonth {
   html: string
   katex: string | null
+  codeFont: string | null
 }
 
 interface Month {
   group: HTMLElement
   katex: HTMLLinkElement | null
+  codeFont: HTMLLinkElement | null
+}
+
+function parseLink(markup: string | null): HTMLLinkElement | null {
+  if (!markup) return null
+  const template = document.createElement("template")
+  template.innerHTML = markup
+  const link = template.content.firstElementChild as HTMLLinkElement | null
+  link?.remove()
+  return link
 }
 
 // Fetching a month has no effect on the live document. Its owner decides
@@ -24,21 +35,16 @@ async function fetchMonth(path: string, month: string, signal: AbortSignal): Pro
   const group = template.content.querySelector<HTMLElement>(".note-window > .note-month")
   if (!group || group.dataset.month !== month) throw new Error("月份页内容不匹配")
   const katex = template.content.querySelector<HTMLLinkElement>("link[data-katex-style]")
-  return { html: group.outerHTML, katex: katex?.outerHTML ?? null }
+  const codeFont = template.content.querySelector<HTMLLinkElement>("link[data-code-font]")
+  return { html: group.outerHTML, katex: katex?.outerHTML ?? null, codeFont: codeFont?.outerHTML ?? null }
 }
 
-function parseMonth({ html, katex }: CachedMonth): Month {
+function parseMonth({ html, katex, codeFont }: CachedMonth): Month {
   const template = document.createElement("template")
   template.innerHTML = html
   const group = template.content.firstElementChild as HTMLElement
   group.remove()
-  let style: HTMLLinkElement | null = null
-  if (katex) {
-    template.innerHTML = katex
-    style = template.content.firstElementChild as HTMLLinkElement
-    style.remove()
-  }
-  return { group, katex: style }
+  return { group, katex: parseLink(katex), codeFont: parseLink(codeFont) }
 }
 
 export async function prepareMonth(cached: CachedMonth): Promise<Month> {
@@ -47,8 +53,9 @@ export async function prepareMonth(cached: CachedMonth): Promise<Month> {
   return month
 }
 
-export function adoptMonth({ group, katex }: Month, page: Document) {
+export function adoptMonth({ group, katex, codeFont }: Month, page: Document) {
   if (katex && !page.head.querySelector("link[data-katex-style]")) page.head.append(katex)
+  if (codeFont && !page.head.querySelector("link[data-code-font]")) page.head.append(codeFont)
   return group
 }
 
@@ -116,9 +123,10 @@ export function createMonthSource(stream: HTMLElement, months: string[], signal:
   }
 
   const initialKatex = stream.ownerDocument.head.querySelector<HTMLLinkElement>("link[data-katex-style]")?.outerHTML ?? null
+  const initialCodeFont = stream.ownerDocument.head.querySelector<HTMLLinkElement>("link[data-code-font]")?.outerHTML ?? null
   for (const group of stream.querySelectorAll<HTMLElement>(".note-window > .note-month")) {
     const html = takeMonthSnapshot(group)
-    if (html && group.dataset.month) setCached(group.dataset.month, { html, katex: initialKatex })
+    if (html && group.dataset.month) setCached(group.dataset.month, { html, katex: initialKatex, codeFont: initialCodeFont })
   }
   for (const [key, request] of pending) {
     void request.task.then(

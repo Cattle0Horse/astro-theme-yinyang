@@ -61,6 +61,59 @@ test("buildFonts persists font shards under cacheDir and prunes stale shards", a
   })
 })
 
+test("buildFonts routes UI elements inside .reading to OPPO Sans, excludes aria-label, and subsets prose medium weight", async () => {
+  await withTempDir(async (root) => {
+    const cacheDir = join(root, "cache")
+    const site = join(root, "site")
+    const html =
+      '<!doctype html><html><head><link rel="stylesheet" href="/fonts/ui.css"></head><body>' +
+      '<button aria-label="仅读屏魑">按钮</button>' +
+      '<article><h1 class="article-title">标题魍</h1><div class="reading">' +
+      "<p>正文内容<strong>加粗魉</strong></p>" +
+      "<figure><figcaption>图注魃</figcaption></figure>" +
+      '<template data-image-retry><button class="loading-failed"><span>重试魈</span></button></template>' +
+      "<code>const a = 1</code>" +
+      "</div></article></body></html>"
+
+    await mkdir(site, { recursive: true })
+    await writeFile(join(site, "index.html"), html)
+    await buildFonts({ dir: pathToFileURL(site), cacheDir })
+
+    const [uiCss, readingCss, codeCss] = await Promise.all([
+      readFile(join(site, "fonts", "ui.css"), "utf8"),
+      readFile(join(site, "fonts", "reading.css"), "utf8"),
+      readFile(join(site, "fonts", "code.css"), "utf8")
+    ])
+
+    const hex = (char: string) => char.codePointAt(0)!.toString(16)
+    const hasGlyph = (css: string, char: string, weight?: string) => {
+      const code = char.codePointAt(0)!
+      for (const line of css.split("\n")) {
+        if (weight && !line.includes(`font-weight:${weight};`)) continue
+        const match = /unicode-range:([^}]+)/u.exec(line)
+        if (!match) continue
+        for (const range of match[1]!.split(",")) {
+          const [start, end = start] = range
+            .trim()
+            .slice(2)
+            .split("-")
+            .map((part) => parseInt(part, 16))
+          if (code >= start && code <= end) return true
+        }
+      }
+      return false
+    }
+
+    assert.equal(hasGlyph(uiCss, "魃", "400"), true, `Expected figcaption glyph U+${hex("魃")} in ui.css 400`)
+    assert.equal(hasGlyph(uiCss, "魈", "400"), true, `Expected template retry glyph U+${hex("魈")} in ui.css 400`)
+    assert.equal(hasGlyph(uiCss, "魑"), false, `Expected aria-label-only glyph U+${hex("魑")} excluded from ui.css`)
+    assert.equal(hasGlyph(readingCss, "魍", "500 700"), true, `Expected title glyph U+${hex("魍")} in reading.css medium`)
+    assert.equal(hasGlyph(readingCss, "魉", "500 700"), true, `Expected strong glyph U+${hex("魉")} in reading.css medium`)
+    assert.equal(hasGlyph(readingCss, "魃"), false, `Expected figcaption glyph U+${hex("魃")} excluded from reading.css`)
+    assert.match(codeCss, /unicode-range:/u)
+  })
+})
+
 test("production build populates asset, OG, and font caches under Astro cacheDir", async () => {
   const cacheRoot = join("node_modules", ".astro")
   const [assets, og, fonts] = await Promise.all([readdir(join(cacheRoot, "yinyang-assets")), readdir(join(cacheRoot, "yinyang-og")), readdir(join(cacheRoot, "yinyang-fonts"))])

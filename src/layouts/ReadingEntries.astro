@@ -5,6 +5,7 @@ import { render } from "astro:content"
 import { articleMarkup, articleScope } from "../features/reading/shell/markup.server"
 import { cachedRenderedEntry } from "../core/publishing/entry-render"
 import { publishedAttachments } from "../core/publishing/attachments"
+import { site } from "../site.config"
 import SiteLayout from "./SiteLayout.astro"
 import ReadingScripts from "../features/reading/shell/ReadingScripts.astro"
 import type { SchemaType } from "../site.config"
@@ -36,7 +37,7 @@ const articles = await Promise.all(
       const scope = articleScope(entry)
       const canonical = new URL(entryPath(entry), Astro.site)
       const attachments = await publishedAttachments(entry, remarkPluginFrontmatter)
-      const markup = articleMarkup(html, canonical, embedded ? scope : undefined, import.meta.env.BASE_URL, priorityImage, attachments)
+      const markup = articleMarkup(html, canonical, embedded ? scope : undefined, import.meta.env.BASE_URL, priorityImage, attachments, entry.data.lang ?? site.language)
       const toc = entry.data.toc && !embedded ? headings.filter(({ depth, slug }) => depth >= 2 && depth <= 4 && markup.headings.has(slug)) : []
       const { headings: _headings, ...body } = markup
       return { ...body, scope, toc }
@@ -46,7 +47,14 @@ const articles = await Promise.all(
 )
 ---
 
-<SiteLayout {...metadata} article={!embedded} notes={entries[0]?.collection === "notes"} hasReading={articles.length > 0} hasKatex={articles.some(({ rendered }) => rendered.hasKatex)}>
+<SiteLayout
+  {...metadata}
+  article={!embedded}
+  notes={entries[0]?.collection === "notes"}
+  hasReading={articles.length > 0}
+  hasCode={articles.some(({ rendered }) => rendered.hasCode)}
+  hasKatex={articles.some(({ rendered }) => rendered.hasKatex)}
+>
   <Fragment set:html={await Astro.slots.render("default", [articles])} />
   <ReadingScripts entries={articles} />
 </SiteLayout>

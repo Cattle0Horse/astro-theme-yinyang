@@ -39,12 +39,14 @@ test("resolves embedded reading resources and keeps local references with their 
 })
 
 test("only headings outside the sidenote and footnote sections appear in the article directory", () => {
-  const { headings } = articleMarkup(
-    '<h2 id="sidenote-examples">Sidenote examples</h2><details data-sidenote="1"><summary>Note</summary><h2 id="sidenote-1-examples">Examples</h2></details>' +
+  const { headings, html } = articleMarkup(
+    '<h2 id="sidenote-examples">Sidenote examples</h2><h2 id="cn-heading">中文排版与字体优化</h2><details data-sidenote="1"><summary>Note</summary><h2 id="sidenote-1-examples">Examples</h2></details>' +
       '<section data-footnotes><h2 id="footnote-label">Footnotes</h2></section>',
     new URL("https://example.com/posts/example/")
   )
-  assert.deepEqual([...headings], ["sidenote-examples"])
+  assert.deepEqual([...headings], ["sidenote-examples", "cn-heading"])
+  assert.match(html, /id="cn-heading"[^>]*class="entry-title-phrases"[^>]*>.*<wbr>/u)
+  assert.doesNotMatch(html, /id="sidenote-examples"[^>]*entry-title-phrases/u)
 })
 
 test("preserves authored text when line-start sidenotes share footnotes with the body", async () => {
@@ -481,6 +483,9 @@ test("ships WOFF2-only KaTeX fonts, subsetted code font, lean sidenote bootstrap
   )
   const codeCss = await file("fonts/code.css")
   assert.match(codeCss, /url\([a-f0-9]+\.woff2\) format\("woff2"\)/u)
+  assert.match(codeCss, /unicode-range:/u)
+  assert.match(await file("posts/syntax-highlighting-test/index.html"), /data-code-font[^>]+fonts\/code\.css/u)
+  assert.doesNotMatch(await file("posts/time-to-read/index.html"), /fonts\/code\.css/u)
   const mathHtml = await file("posts/math-demo/index.html")
   assert.doesNotMatch(mathHtml, /data-math-source=/u)
   assert.match(mathHtml, /<annotation encoding="application\/x-tex">/u)

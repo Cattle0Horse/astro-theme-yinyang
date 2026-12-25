@@ -43,7 +43,7 @@
   - 同页嵌入多条 Note 时，正文元素 ID、`for`、`name` 与页内锚点均按条目作用域限定前缀，避免冲突；
   - 构建期生成代码块工具栏/15 行折叠按钮、表格 Markdown 复制控件、块级公式复制控件（直接读取 KaTeX `application/x-tex` 注释作为源文）与脚注回跳分句标记；
   - 阅读控件图标汇总为每页一份 SVG 精灵表（`ReadingSprite.astro`），Morphicons 形变路径在构建期通过 `virtual:yinyang-morph-icons` 预编译；
-  - 中文标题（Blog 与 Notes）在构建期用 BudouX 插入可换行位置，原始纯文本继续用于搜索、链接与复制。
+  - 含汉字的中文标题（Blog/Notes 条目标题、正文 `h1`–`h6` 与桌面目录项）在构建期用 BudouX 插入可换行位置，原始纯文本继续用于搜索、链接与复制。
 - **原文与附件发布**：
   - 启用 `originalMarkdown`（默认 `true`，支持 `boolean | { frontmatter?: boolean; indexNotice?: boolean | string }`）时，详情页输出平级发布版 `<slug>.md` / `<id>.md`（首页为 `/index.md`）并在详情目录保留纯正文 `body.md`：`frontmatter` 默认 `true`（自动补齐缺省的 `author` 与 `canonical`，设为 `false` 保留原 frontmatter）；`indexNotice` 默认 `true`（启用 `llms` 时在正文前附带指向 `/llms.txt` 的 `Site Index` 引导块，设为 `false` 不注入，传入非空字符串可自定义引导 Markdown 并支持 `{llmsUrl}` 占位符）；发布版 `.md` 自动将已发布本地附件的相对引用（Markdown 链接/图片/引用定义、内联 HTML/SVG 资源属性与 frontmatter `cover`）改写为相对当前 `.md` 的 `./<末级路径段>/<附件路径>`，跳过代码块、行内代码与非附件链接；所有公开列表、标签、月份与分页路径同样输出对应 `.md` 索引（启用 `llms` 时均附带 `llms.txt` 链接）并在 HTML `<head>` 中声明 `<link rel="alternate" type="text/markdown; charset=utf-8">`；正文复制按钮仅在点击后请求同路径 `body.md`；
   - 附件发布严格限定为已发表条目正文或封面引用、且位于条目目录内的非 Markdown 文件；嵌入列表的 Note 仍以其详情 URL 解析相对附件路径；
@@ -53,9 +53,9 @@
 ## 构建期字体裁剪与 OG 卡片
 
 - **画布与首绘**：`canvas.css` 与压缩后的外观启动脚本内联于 `<head>`，早于外部样式执行。
-- **界面字体（OPPO Sans）**：优先使用本机 OPPO Sans；生产构建按全站界面文字（`.brief-excerpt` 归入正文用字）裁剪 400 与 500 字重并按 `unicode-range` 分片输出 `fonts/ui.css`。
-- **代码字体（Fira Code）**：生产构建按全站代码块实际用字裁剪并输出 `fonts/code.css`，仅在含阅读内容的页面声明；开发环境使用原始可变字体。
-- **阅读字体（霞鹜文楷 GB）**：生产构建分别收集 Blog 文章与 Notes 标题/正文的实际用字，按原始分片并行裁剪常规字重，合并连续码点区间并以内容哈希命名复用缓存，输出 `fonts/reading.css`（文章异步加载）与 `fonts/notes.css`（Notes 头部声明）；开发环境使用原始分片。
+- **界面字体（OPPO Sans）**：优先使用本机 OPPO Sans；生产构建按全站实际渲染文字与字重（400/500/600–700）裁剪输出 `fonts/ui.css`，排除仅用于无障碍播报的 `aria-label`，`.reading` 内使用界面字体的 `<figcaption>`、代码工具栏/折叠按钮、脚注角标与 `<template>` 重试提示均按界面字体归类；标签、来源、目录、条目名、图片说明、栏目主标题与 404 文案按 `unicode-range` 分片。
+- **代码字体（Fira Code）**：生产构建按全站代码块实际用字裁剪并带 `unicode-range` 输出 `fonts/code.css`，仅在含 `<code>`/`<pre>` 的阅读页声明（Notes 动态续载月份含代码时同步挂载）；开发环境使用原始可变字体。
+- **阅读字体（霞鹜文楷 GB）**：生产构建分别收集 Blog 文章与 Notes 的常规正文（400）与标题/加粗（500–700）实际用字，按对应字重原始分片并行裁剪，合并连续码点区间并以内容哈希命名复用缓存，输出 `fonts/reading.css`（文章异步加载）与 `fonts/notes.css`（Notes 头部声明）；开发环境使用原始分片。
 - **加载策略**：全站字体统一使用 `font-display: swap`，先以回退字体绘制并在加载完成后替换。
 - **自动 OG 卡片（`og-image.ts`）**：构建期通过 `satori` 与 `@resvg/resvg-js` 使用裁剪为 `sfnt` 的 OPPO Sans 生成 1200×630 PNG；`SiteLayout.astro` 与 `EntryPage.astro` 为自动生成的 OG 图 URL 附加基于卡片内容与配色计算的 `?v=<10位哈希>` 版本参数，并自动补充 `og:image:alt`、`twitter:image:alt`、`og:image:width`、`og:image:height`、`og:image:type`。
 - **内容寻址构建缓存（`build-cache.ts`）**：生产构建期将附件图片压缩结果、字体分片子集与自动 OG 卡片按输入内容哈希持久化到 Astro `cacheDir` 下的 `yinyang-assets/`、`yinyang-fonts/` 与 `yinyang-og/` 目录，并在每次构建时清理 `yinyang-fonts/` 与 `yinyang-og/` 中未被引用的过期缓存文件；当全部 OG 卡片命中缓存时跳过 OG 字体加载与裁剪。

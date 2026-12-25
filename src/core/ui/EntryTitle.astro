@@ -1,5 +1,5 @@
 ---
-import { parseChineseTitle } from "../publishing/budoux"
+import { segmentChinesePhrases } from "../publishing/budoux"
 import { site } from "../../site.config"
 
 interface Props {
@@ -8,12 +8,7 @@ interface Props {
 }
 
 const { title, lang } = Astro.props
-const language = (lang ?? site.language).toLowerCase()
-let phrases = [title]
-if (/^zh(?:-|$)/u.test(language)) {
-  const traditional = /(?:^|-)(?:hant|tw|hk|mo)(?:-|$)/u.test(language)
-  phrases = parseChineseTitle(title, traditional)
-}
+const phrases = segmentChinesePhrases(title, lang ?? site.language)
 ---
 
 <span data-entry-part="title" class:list={[phrases.length > 1 && "entry-title-phrases"]} {lang}>

@@ -178,7 +178,7 @@ function mountStream(stream: HTMLElement) {
       setLoading(existing, waiting)
       return
     }
-    if (margin > innerHeight * 0.75) return
+    if (margin > innerHeight * 1.2) return
     const version = generation
     const slot: { version: number; endLoading?: () => void } = { version }
     setLoading(slot, waiting)

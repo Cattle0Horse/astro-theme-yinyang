@@ -1,9 +1,11 @@
-import type { Element } from "hast"
+import type { Element, ElementContent } from "hast"
 import { fromHtml } from "hast-util-from-html"
 import { toHtml } from "hast-util-to-html"
 import { EXIT, visit } from "unist-util-visit"
 import type { Entry } from "../../../core/publishing/content"
+import { segmentChinesePhrases } from "../../../core/publishing/budoux.ts"
 import { resolveArticleLinks } from "../../../core/markdown/article-links.ts"
+import { site } from "../../../site.config.ts"
 import { prepareImageFrames } from "../images/markup.server.ts"
 import { addCodeControls, addMathControls, tableControls } from "../code/markup.server.ts"
 import { addFootnoteMarkup, markFootnoteClauses } from "../annotations/footnote-markup.server.ts"
@@ -56,7 +58,44 @@ function noteContent(root: ReturnType<typeof fromHtml>) {
   return { single: false, excerpt: excerpt.trim() }
 }
 
-export function articleMarkup(html: string, canonical: URL, namespace?: string, base = "/", priorityImage = false, originals?: ReadonlyMap<string, { path: string }>) {
+function segmentHeadingNode(node: Element, language: string): boolean {
+  let segmented = false
+  const next: ElementContent[] = []
+  for (const child of node.children) {
+    if (child.type === "text") {
+      const phrases = segmentChinesePhrases(child.value, language)
+      if (phrases.length > 1) {
+        segmented = true
+        for (let i = 0; i < phrases.length; i++) {
+          if (i > 0) next.push({ type: "element", tagName: "wbr", properties: {}, children: [] })
+          next.push({ type: "text", value: phrases[i]! })
+        }
+      } else {
+        next.push(child)
+      }
+      continue
+    }
+    if (child.type === "element") {
+      const classes = Array.isArray(child.properties.className) ? child.properties.className : []
+      if (child.tagName !== "code" && !classes.includes("katex") && !classes.includes("heading-permalink")) {
+        if (segmentHeadingNode(child, language)) segmented = true
+      }
+    }
+    next.push(child)
+  }
+  node.children = next
+  return segmented
+}
+
+export function articleMarkup(
+  html: string,
+  canonical: URL,
+  namespace?: string,
+  base = "/",
+  priorityImage = false,
+  originals?: ReadonlyMap<string, { path: string }>,
+  lang = site.language
+) {
   const root = fromHtml(html, { fragment: true })
   unwrapCachedTables(root)
   resolveArticleLinks(root, canonical, namespace, base)
@@ -74,11 +113,13 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
   })
 
   if (prepareImageFrames(root, canonical, priorityImage, originals)) features.add("images")
+  let hasCode = false
   let hasKatex = false
   let hasReadingActions = false
   let codeIndex = 0
   visit(root, "element", (node, index, parent) => {
     const classes = node.properties.className
+    if (node.tagName === "code" || node.tagName === "pre" || node.properties.dataCodeBlock !== undefined) hasCode = true
     if (Array.isArray(classes) && classes.includes("katex")) hasKatex = true
     if (node.properties.dataCodeBlock !== undefined) {
       hasReadingActions = true
@@ -119,6 +160,10 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
     addFootnoteMarkup(node)
     const { id } = node.properties
     if (!/^h[1-6]$/u.test(node.tagName) || typeof id !== "string" || id.endsWith("footnote-label") || node.properties.ariaHidden === "true") return
+    if (segmentHeadingNode(node, lang)) {
+      const classes = Array.isArray(node.properties.className) ? node.properties.className : []
+      if (!classes.includes("entry-title-phrases")) node.properties.className = [...classes, "entry-title-phrases"]
+    }
     node.children.push({
       type: "element",
       tagName: "a",
@@ -127,5 +172,5 @@ export function articleMarkup(html: string, canonical: URL, namespace?: string, 
     })
   })
   markFootnoteClauses(root)
-  return { html: toHtml(root), features, headings, hasKatex, hasReadingActions, note: namespace ? noteContent(root) : undefined }
+  return { html: toHtml(root), features, headings, hasCode, hasKatex, hasReadingActions, note: namespace ? noteContent(root) : undefined }
 }

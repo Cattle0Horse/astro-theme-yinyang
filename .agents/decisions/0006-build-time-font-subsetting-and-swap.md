@@ -8,7 +8,7 @@ summary: 生产构建期按实际用字裁剪界面、阅读与代码字体并�
 
 ## 结论
 
-生产构建在 `astro:build:done` 阶段扫描静态 HTML 实际用字：OPPO Sans（400/500）按界面文字裁剪为 `fonts/ui.css`，Fira Code 按代码块用字裁剪为 `fonts/code.css`，霞鹜文楷 GB 按 Blog 与 Notes 分别裁剪常规字重并复用内容哈希分片缓存，输出 `fonts/reading.css` 与 `fonts/notes.css`。全站字体统一声明 `font-display: swap`，避免长阻塞白字；Notes 时间线对影响排版的字体与交互保留最多 `80ms` 预算，超时后先以回退字体呈现，字体到达后由 `ResizeObserver` 同步刷新单段换行判断与滚动锚定偏移。
+生产构建在 `astro:build:done` 阶段扫描静态 HTML 实际用字与字重：OPPO Sans（400/500/600–700）按界面文字裁剪为 `fonts/ui.css`，Fira Code 按代码块用字裁剪为带 `unicode-range` 的 `fonts/code.css` 并仅在含代码的页面按需声明，霞鹜文楷 GB 按 Blog 与 Notes 分别裁剪常规（400）与标题/加粗（500–700）字重并复用内容哈希分片缓存，输出 `fonts/reading.css` 与 `fonts/notes.css`。全站字体统一声明 `font-display: swap`，配合本地指标校准后备 `@font-face`（`size-adjust`、`ascent-override`、`descent-override`）降低 FOUT 重排；Notes 时间线对影响排版的字体与交互保留最多 `80ms` 预算，超时后先以回退字体呈现，字体到达后由 `ResizeObserver` 同步刷新单段换行判断与滚动锚定偏移。
 
 ## 否决的方案
 

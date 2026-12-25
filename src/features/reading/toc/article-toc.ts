@@ -1,6 +1,6 @@
 import { onAppEvent } from "../../../core/runtime/protocol"
 
-const WIDE_TOC_QUERY = "(min-width: 84rem)"
+const WIDE_TOC_QUERY = "(min-width: 78rem)"
 // Matches the reading anchor offset below the top edge of the viewport.
 const READING_LINE_PX = 66
 // Sub-pixel scroll rounding tolerance when checking if the viewport reached the bottom.
