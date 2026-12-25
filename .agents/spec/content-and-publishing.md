@@ -58,6 +58,7 @@
 - **阅读字体（霞鹜文楷 GB）**：生产构建分别收集 Blog 文章与 Notes 标题/正文的实际用字，按原始分片并行裁剪常规字重，合并连续码点区间并以内容哈希命名复用缓存，输出 `fonts/reading.css`（文章异步加载）与 `fonts/notes.css`（Notes 头部声明）；开发环境使用原始分片。
 - **加载策略**：全站字体统一使用 `font-display: swap`，先以回退字体绘制并在加载完成后替换。
 - **自动 OG 卡片（`og-image.ts`）**：构建期通过 `satori` 与 `@resvg/resvg-js` 使用裁剪为 `sfnt` 的 OPPO Sans 生成 1200×630 PNG；`SiteLayout.astro` 与 `EntryPage.astro` 为自动生成的 OG 图 URL 附加基于卡片内容与配色计算的 `?v=<10位哈希>` 版本参数，并自动补充 `og:image:alt`、`twitter:image:alt`、`og:image:width`、`og:image:height`、`og:image:type`。
+- **内容寻址构建缓存（`build-cache.ts`）**：生产构建期将附件图片压缩结果、字体分片子集与自动 OG 卡片按输入内容哈希持久化到 Astro `cacheDir` 下的 `yinyang-assets/`、`yinyang-fonts/` 与 `yinyang-og/` 目录，并在每次构建时清理 `yinyang-fonts/` 与 `yinyang-og/` 中未被引用的过期缓存文件；当全部 OG 卡片命中缓存时跳过 OG 字体加载与裁剪。
 
 ## 主题包与站点模板分发
 

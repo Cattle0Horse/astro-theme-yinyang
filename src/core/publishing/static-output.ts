@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { extname, resolve } from "node:path"
 import rss from "@astrojs/rss"
+import { cachedBinary, resolveBuildCacheDir } from "./build-cache"
 import { entryPath, entryTitle, published } from "./content"
 import type { Entry, Section } from "./content"
 import { basePath } from "./content-format"
@@ -107,18 +109,29 @@ function loadSharp() {
   return sharpLoader
 }
 
-async function optimizeImage(file: string, ext: string): Promise<Uint8Array> {
+// Effort 7 preserves lossless PNG compression while cutting cold-build encode time ~3x vs effort 10.
+const PNG_OPTIONS = { compressionLevel: 9, adaptiveFiltering: true, effort: 7 } as const
+const JPEG_OPTIONS = { mozjpeg: true, quality: 92 } as const
+const ASSET_CACHE_TAG = {
+  ".png": "v1:png:c9:af1:e7",
+  ".jpg": "v1:jpeg:m1:q92",
+  ".jpeg": "v1:jpeg:m1:q92"
+} as const
+
+async function optimizeImage(file: string, ext: ".png" | ".jpg" | ".jpeg"): Promise<Uint8Array> {
   const raw = await readFile(file)
-  if (import.meta.env.DEV || (ext !== ".png" && ext !== ".jpg" && ext !== ".jpeg")) return new Uint8Array(raw)
+  if (import.meta.env.DEV) return new Uint8Array(raw)
   const sharp = loadSharp()
   if (!sharp) return new Uint8Array(raw)
-  try {
-    const optimized =
-      ext === ".png" ? await sharp(raw).png({ compressionLevel: 9, adaptiveFiltering: true, effort: 10 }).toBuffer() : await sharp(raw).jpeg({ mozjpeg: true, quality: 92 }).toBuffer()
-    return new Uint8Array(optimized.length < raw.length ? optimized : raw)
-  } catch {
-    return new Uint8Array(raw)
-  }
+  const key = createHash("sha256").update(ASSET_CACHE_TAG[ext]).update(raw).digest("hex").slice(0, 32) + ext
+  return cachedBinary(resolveBuildCacheDir(), "yinyang-assets", key, async () => {
+    try {
+      const optimized = ext === ".png" ? await sharp(raw).png(PNG_OPTIONS).toBuffer() : await sharp(raw).jpeg(JPEG_OPTIONS).toBuffer()
+      return new Uint8Array(optimized.length < raw.length ? optimized : raw)
+    } catch {
+      return new Uint8Array(raw)
+    }
+  })
 }
 
 export async function staticResponse(source: StaticAsset, origin?: URL) {

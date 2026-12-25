@@ -48,12 +48,17 @@ const markdownRoutes = {
 }
 
 export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] {
+  let cacheDir: string | undefined
   return [
     {
       name: "astro-theme-yinyang",
       hooks: {
-        "astro:build:done": buildFonts,
-        "astro:config:setup": ({ command, injectRoute, updateConfig }) => {
+        "astro:config:done": ({ config }) => {
+          cacheDir = fileURLToPath(config.cacheDir)
+        },
+        "astro:build:done": ({ dir }) => buildFonts({ dir, cacheDir }),
+        "astro:config:setup": ({ config, command, injectRoute, updateConfig }) => {
+          cacheDir = fileURLToPath(config.cacheDir)
           if (!options.favicon) {
             injectRoute({ pattern: "/logo.png", entrypoint: new URL("./routes/logo.png.ts", import.meta.url) })
             injectRoute({ pattern: "/favicon.ico", entrypoint: new URL("./routes/favicon.ico.ts", import.meta.url) })
@@ -110,6 +115,7 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
               ],
               define: {
                 __YINYANG_OPTIONS__: JSON.stringify(options),
+                __YINYANG_CACHE_DIR__: JSON.stringify(cacheDir),
                 __YINYANG_OG_DEPS__: JSON.stringify({
                   satori: import.meta.resolve("satori"),
                   subsetFont: import.meta.resolve("subset-font"),

@@ -6,13 +6,24 @@ import { fileURLToPath } from "node:url"
 import { fromHtml } from "hast-util-from-html"
 import type { RootContent } from "hast"
 import subsetFont from "subset-font"
+import { cachedBinary, pruneCacheNamespace } from "./build-cache.ts"
 
 interface FontShard {
   file: string
   ranges: [number, number][]
 }
 
-const sourceBuffers = new Map<string, Promise<Buffer>>()
+interface FontSource {
+  buffer: Buffer
+  hash: string
+}
+
+interface FontCacheContext {
+  cacheDir?: string
+  usedFiles: Set<string>
+}
+
+const sourceBuffers = new Map<string, Promise<FontSource>>()
 const proseClasses = new Set(["reading", "note-entry-title", "article-title", "brief-excerpt"])
 const maxConcurrency = Math.max(1, Math.min(8, availableParallelism()))
 
@@ -20,7 +31,10 @@ function readSource(source: URL) {
   const key = source.href
   let pending = sourceBuffers.get(key)
   if (!pending) {
-    pending = readFile(source)
+    pending = readFile(source).then((buffer) => ({
+      buffer,
+      hash: createHash("sha256").update(buffer).digest("hex").slice(0, 16)
+    }))
     sourceBuffers.set(key, pending)
   }
   return pending
@@ -58,8 +72,20 @@ function formatUnicodeRange(codes: Iterable<number>): string {
   return ranges.join(",")
 }
 
-async function saveSubset(output: string, source: URL, codes: number[]) {
-  const font = await subsetFont(await readSource(source), String.fromCodePoint(...codes), { targetFormat: "woff2", preserveNameIds: [0, 13, 14] })
+async function saveSubset(output: string, source: URL, codes: number[], cache: FontCacheContext) {
+  // Sort and deduplicate codepoints so async HTML scanning still yields stable cache keys.
+  const sorted = [...new Set(codes)].sort((a, b) => a - b)
+  const { buffer, hash } = await readSource(source)
+  const cacheFile =
+    createHash("sha256")
+      .update(`v1:${hash}:${sorted.join(",")}`)
+      .digest("hex")
+      .slice(0, 32) + ".woff2"
+  cache.usedFiles.add(cacheFile)
+  const font = await cachedBinary(cache.cacheDir, "yinyang-fonts", cacheFile, async () => {
+    const subset = await subsetFont(buffer, String.fromCodePoint(...sorted), { targetFormat: "woff2", preserveNameIds: [0, 13, 14] })
+    return new Uint8Array(subset)
+  })
   const name = createHash("sha256").update(font).digest("hex").slice(0, 16) + ".woff2"
   await writeFile(join(output, name), font)
   return name
@@ -171,7 +197,8 @@ async function collectCharacters(root: string) {
 async function writeUiFonts(
   output: string,
   shards: readonly FontShard[],
-  sets: { uiCoreRegular: Set<number>; uiCoreMedium: Set<number>; uiExtraRegular: Set<number>; uiExtraMedium: Set<number> }
+  sets: { uiCoreRegular: Set<number>; uiCoreMedium: Set<number>; uiExtraRegular: Set<number>; uiExtraMedium: Set<number> },
+  cache: FontCacheContext
 ) {
   const configs = [
     ["Regular", 400, sets.uiCoreRegular, sets.uiExtraRegular],
@@ -189,21 +216,21 @@ async function writeUiFonts(
   }
 
   const uiRules = await mapLimit(tasks, maxConcurrency, async ({ style, weight, url, codes }) => {
-    const name = await saveSubset(output, url, codes)
+    const name = await saveSubset(output, url, codes, cache)
     const unicode = formatUnicodeRange(codes)
     return `@font-face{font-family:"OPPO Sans";src:local("OPPO Sans ${style}"),url(${name}) format("woff2");font-weight:${weight};font-display:swap;unicode-range:${unicode}}`
   })
   await writeFile(join(output, "ui.css"), uiRules.join("\n"))
 }
 
-async function writeCodeFont(output: string, code: Set<number>) {
+async function writeCodeFont(output: string, code: Set<number>, cache: FontCacheContext) {
   const source = new URL(import.meta.resolve("firacode/distr/woff2/FiraCode-VF.woff2"))
-  const name = await saveSubset(output, source, [...code])
+  const name = await saveSubset(output, source, [...code], cache)
   const rule = `@font-face{font-family:"Fira Code";src:local("Fira Code"),url(${name}) format("woff2");font-style:normal;font-weight:300 700;font-display:swap}`
   await writeFile(join(output, "code.css"), rule)
 }
 
-async function writeProseFonts(output: string, source: URL, css: string, shards: readonly FontShard[], prose: Set<number>, notes: Set<number>) {
+async function writeProseFonts(output: string, source: URL, css: string, shards: readonly FontShard[], prose: Set<number>, notes: Set<number>, cache: FontCacheContext) {
   const license = await readFile(new URL(import.meta.resolve("firacode/LICENSE")), "utf8")
   await writeFile(join(output, "LICENSE.txt"), css.slice(0, css.indexOf("*/") + 2) + "\n" + license)
 
@@ -224,7 +251,7 @@ async function writeProseFonts(output: string, source: URL, css: string, shards:
   }
 
   const rendered = await mapLimit(tasks, maxConcurrency, async ({ target, file, codes }) => {
-    const name = await saveSubset(output, new URL(file, source), codes)
+    const name = await saveSubset(output, new URL(file, source), codes, cache)
     const unicode = formatUnicodeRange(codes)
     return { target, rule: `@font-face{font-family:"LXGW WenKai GB";src:local("LXGW WenKai GB"),url(${name}) format("woff2");font-display:swap;unicode-range:${unicode}}` }
   })
@@ -234,13 +261,19 @@ async function writeProseFonts(output: string, source: URL, css: string, shards:
   await Promise.all([writeFile(join(output, "reading.css"), rules.join("\n")), writeFile(join(output, "notes.css"), noteRules.join("\n"))])
 }
 
-export async function buildFonts({ dir }: { dir: URL }) {
+export async function buildFonts({ dir, cacheDir }: { dir: URL; cacheDir?: string }) {
   sourceBuffers.clear()
   const root = fileURLToPath(dir)
   const source = new URL(import.meta.resolve("lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css"))
   const [characters, css] = await Promise.all([collectCharacters(root), readFile(source, "utf8")])
   const shards = parseShards(css)
   const output = join(root, "fonts")
+  const cache: FontCacheContext = { cacheDir, usedFiles: new Set() }
   await mkdir(output, { recursive: true })
-  await Promise.all([writeUiFonts(output, shards, characters), writeCodeFont(output, characters.code), writeProseFonts(output, source, css, shards, characters.prose, characters.notes)])
+  await Promise.all([
+    writeUiFonts(output, shards, characters, cache),
+    writeCodeFont(output, characters.code, cache),
+    writeProseFonts(output, source, css, shards, characters.prose, characters.notes, cache)
+  ])
+  await pruneCacheNamespace(cacheDir, "yinyang-fonts", cache.usedFiles)
 }

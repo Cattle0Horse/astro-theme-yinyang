@@ -7,6 +7,7 @@ import type { SatoriOptions } from "satori"
 import type { Resvg as ResvgClass } from "@resvg/resvg-js"
 import type subsetFontFn from "subset-font"
 import logo from "../../assets/logo.png?inline"
+import { cachedBinary, hasCachedBinary, pruneCacheNamespace, resolveBuildCacheDir } from "./build-cache"
 import { entryTitle, type Entry } from "./content"
 import { basePath, dateParts } from "./content-format"
 import { site } from "../../site.config"
@@ -120,11 +121,25 @@ export function entryOgCard(entry: Entry, origin: URL, base: string): OgEntryCar
   }
 }
 
-export function ogCardVersion(card: OgCardData) {
+const OG_CACHE_VERSION = "v1"
+
+function ogCardDigest(card: OgCardData) {
   return createHash("sha256")
     .update(JSON.stringify({ card, colors: COLORS, logo: site.customFavicon ? "" : logo }))
     .digest("hex")
-    .slice(0, 10)
+}
+
+export function ogCardVersion(card: OgCardData) {
+  return ogCardDigest(card).slice(0, 10)
+}
+
+function ogCacheFilename(card: OgCardData) {
+  return (
+    createHash("sha256")
+      .update(`${OG_CACHE_VERSION}:${ogCardDigest(card)}`)
+      .digest("hex")
+      .slice(0, 32) + ".png"
+  )
 }
 
 export function ogUrlForSite(origin: URL, base: string) {
@@ -418,14 +433,33 @@ function buildEntryCard(card: OgEntryCard) {
   }
 }
 
-export async function renderOgPng(card: OgCardData): Promise<Uint8Array> {
-  const [{ satori, Resvg }, fonts] = await Promise.all([loadRuntime(), fontsForCard(card)])
-  const tree = card.kind === "site" ? buildSiteCard(card) : buildEntryCard(card)
-  const svg = await satori(tree as Parameters<typeof satori>[0], {
-    width: WIDTH,
-    height: HEIGHT,
-    fonts,
-    loadAdditionalAsset: async () => ""
+function collectSanitizedCardText(card: OgCardData) {
+  if (card.kind === "site") return sanitizeOgText(card.title) + sanitizeOgText(card.description) + card.host
+  return (
+    card.section + sanitizeOgText(card.title) + sanitizeOgText(card.description ?? "") + card.date + card.tags.map(sanitizeOgText).join("") + sanitizeOgText(card.siteTitle) + card.host
+  )
+}
+
+export async function prepareOgBuild(cards: readonly OgCardData[], cacheDir = resolveBuildCacheDir()) {
+  const keyed = cards.map((card) => ({ card, filename: ogCacheFilename(card) }))
+  await pruneCacheNamespace(cacheDir, "yinyang-og", new Set(keyed.map(({ filename }) => filename)))
+  const misses = (await Promise.all(keyed.map(async ({ card, filename }) => ((await hasCachedBinary(cacheDir, "yinyang-og", filename)) ? null : card)))).filter(
+    (card): card is OgCardData => card !== null
+  )
+  // Skip loading and subsetting fonts entirely when every OG card hits the disk cache.
+  if (misses.length > 0) await prepareOgFonts(misses.map(collectSanitizedCardText))
+}
+
+export async function renderOgPng(card: OgCardData, cacheDir = resolveBuildCacheDir()): Promise<Uint8Array> {
+  return cachedBinary(cacheDir, "yinyang-og", ogCacheFilename(card), async () => {
+    const [{ satori, Resvg }, fonts] = await Promise.all([loadRuntime(), fontsForCard(card)])
+    const tree = card.kind === "site" ? buildSiteCard(card) : buildEntryCard(card)
+    const svg = await satori(tree as Parameters<typeof satori>[0], {
+      width: WIDTH,
+      height: HEIGHT,
+      fonts,
+      loadAdditionalAsset: async () => ""
+    })
+    return new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } }).render().asPng()
   })
-  return new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } }).render().asPng()
 }
