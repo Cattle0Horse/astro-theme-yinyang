@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
+import { extname, isAbsolute, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import type satoriFn from "satori"
 import type { SatoriOptions } from "satori"
@@ -27,6 +29,35 @@ interface OgRuntime {
 }
 
 declare const __YINYANG_OG_DEPS__: OgDeps | undefined
+declare const __YINYANG_PUBLIC_DIR__: string | undefined
+
+const OG_LOGO_TYPES: Readonly<Record<string, string>> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml"
+}
+
+function resolveCustomOgLogo(): string | undefined {
+  const publicDir = typeof __YINYANG_PUBLIC_DIR__ !== "undefined" ? __YINYANG_PUBLIC_DIR__ : resolve(process.cwd(), "public")
+  for (const candidate of [site.favicon, site.appleTouchIcon]) {
+    if (!candidate || /^[a-z][a-z0-9+.-]*:/iu.test(candidate) || candidate.startsWith("//")) continue
+    const cleaned = candidate.split(/[?#]/u, 1)[0].replace(/^\/+/u, "")
+    const mime = OG_LOGO_TYPES[extname(cleaned).toLowerCase()]
+    if (!mime) continue
+    const fullPath = resolve(publicDir, cleaned)
+    const rel = relative(publicDir, fullPath)
+    if (!rel || rel.startsWith("..") || isAbsolute(rel)) continue
+    try {
+      return `data:${mime};base64,${readFileSync(fullPath).toString("base64")}`
+    } catch {
+      continue
+    }
+  }
+  return undefined
+}
+
+const ogLogo = site.customFavicon ? resolveCustomOgLogo() : logo
 
 export interface OgSiteCard {
   kind: "site"
@@ -125,7 +156,7 @@ const OG_CACHE_VERSION = "v1"
 
 function ogCardDigest(card: OgCardData) {
   return createHash("sha256")
-    .update(JSON.stringify({ card, colors: COLORS, logo: site.customFavicon ? "" : logo }))
+    .update(JSON.stringify({ card, colors: COLORS, logo: ogLogo ?? "" }))
     .digest("hex")
 }
 
@@ -256,12 +287,12 @@ function buildSiteCard(card: OgSiteCard) {
                 props: {
                   style: { display: "flex", flexDirection: "column", justifyContent: "center", flex: 1 },
                   children: [
-                    ...(!site.customFavicon
+                    ...(ogLogo
                       ? [
                           {
                             type: "img",
                             props: {
-                              src: logo,
+                              src: ogLogo,
                               width: 56,
                               height: 56,
                               style: { borderRadius: 12, marginBottom: 32 }
@@ -329,12 +360,12 @@ function buildEntryCard(card: OgEntryCard) {
     ...tags.map((tag) => ({ type: "span", props: { style: { color: COLORS.muted, marginLeft: 12 }, children: `#${tag}` } }))
   ]
   const footerLeftChildren = [
-    ...(!site.customFavicon
+    ...(ogLogo
       ? [
           {
             type: "img",
             props: {
-              src: logo,
+              src: ogLogo,
               width: 34,
               height: 34,
               style: { borderRadius: 8, marginRight: 14 }

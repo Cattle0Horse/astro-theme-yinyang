@@ -116,6 +116,7 @@ export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] 
               define: {
                 __YINYANG_OPTIONS__: JSON.stringify(options),
                 __YINYANG_CACHE_DIR__: JSON.stringify(cacheDir),
+                __YINYANG_PUBLIC_DIR__: JSON.stringify(fileURLToPath(config.publicDir)),
                 __YINYANG_OG_DEPS__: JSON.stringify({
                   satori: import.meta.resolve("satori"),
                   subsetFont: import.meta.resolve("subset-font"),

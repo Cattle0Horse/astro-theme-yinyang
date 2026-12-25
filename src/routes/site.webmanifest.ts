@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro"
 import { extname } from "node:path"
+import logo from "../assets/logo.png?inline"
 import { basePath } from "../core/publishing/content-format"
 import { site } from "../site.config"
 
@@ -10,10 +11,15 @@ const iconTypes: Record<string, string> = {
   ".webp": "image/webp"
 }
 
+const defaultIconSize = (() => {
+  const png = Buffer.from(logo.split(",", 2)[1], "base64")
+  return `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`
+})()
+
 export const GET: APIRoute = () => {
   const ext = extname(site.favicon).toLowerCase()
   const type = iconTypes[ext]
-  const sizes = !site.customFavicon ? "200x200" : ext === ".svg" ? "any" : undefined
+  const sizes = !site.customFavicon ? defaultIconSize : ext === ".svg" ? "any" : undefined
   const icon: Record<string, string> = { src: basePath(site.favicon) }
   if (type) icon.type = type
   if (sizes) icon.sizes = sizes
