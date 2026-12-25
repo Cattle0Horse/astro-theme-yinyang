@@ -1703,7 +1703,7 @@ test("Blog and Notes details expose edit, view, and copy actions", async ({ page
       await expect(correction).toHaveCount(0)
       await expect(edit).toHaveCount(0)
     }
-    await expect(actions.getByRole("link", { name: "查看原始 Markdown" })).toHaveAttribute("href", path + "index.md")
+    await expect(actions.getByRole("link", { name: "查看原始 Markdown" })).toHaveAttribute("href", path.replace(/\/$/u, "") + ".md")
     await expect(actions.getByRole("button", { name: "复制正文 Markdown" })).toBeVisible()
   }
 })
@@ -1717,7 +1717,7 @@ test("serves the original asset and lets a no-script reader open a sidenote", as
     const note = page.locator('details[data-sidenote="1"]')
     await note.locator("summary").click()
     await expect(note.getByText("有些线索", { exact: false })).toBeVisible()
-    expect((await context.request.get(baseURL + article + "index.md")).ok()).toBe(true)
+    expect((await context.request.get(baseURL + article.replace(/\/$/u, "") + ".md")).ok()).toBe(true)
     expect((await context.request.get(baseURL + article + "附件/阅读背景.png")).ok()).toBe(true)
     await expect(page.getByRole("heading", { name: "阅读与记录之间" })).toBeVisible()
   } finally {

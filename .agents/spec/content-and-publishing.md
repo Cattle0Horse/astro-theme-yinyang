@@ -23,12 +23,12 @@
 | `/index.xml`、`/notes/index.xml`、`/rss.xsl` | Blog 与 Notes 独立的仅摘要 RSS，含 `<atom:link rel="self">` 并固定关联 `/rss.xsl` 样式表 |
 | `/robots.txt` | `robots !== false` 时注入；默认屏蔽 `*/body.md` 与 `404-articles.json` 并声明 `sitemap.xml` |
 | `/sitemap.xml` | `sitemap !== false` 时注入；`<lastmod>` 优先取条目 `updated` 否则取 `date`，列表/标签/月份取其内最新值 |
-| `/llms.txt` | `llms !== false` 时注入；列出公开 Blog 条目、首页、标签与 Notes 入口（启用 `originalMarkdown` 时均指向对应 `index.md`）、RSS 与 Sitemap |
+| `/llms.txt` | `llms !== false` 时注入；列出公开 Blog 条目、首页、标签与 Notes 入口（启用 `originalMarkdown` 时首页指向 `/index.md`，其余均指向对应 `.md`）、RSS 与 Sitemap |
 | `/site.webmanifest`、`/logo.png`、`/favicon.ico` | `manifest !== false` 时注入 webmanifest；未自定义 `favicon` 时注入默认 `/logo.png` 与 `/favicon.ico` |
 | `/og/site.png`、`/og/posts/<slug>.png`、`/og/notes/<month>/<id>.png` | `seo.ogImage === true`（默认）时注入，生成 1200×630 PNG 分享卡片；显式 `cover` 始终优先 |
 | `/404`、`/404-articles.json` | 404 页面与互动场景使用的公开文章索引 |
-| `/[section]/[...asset]` | 详情路径下的 `index.md`、`body.md` 与已引用非 Markdown 附件 |
-| `/*/index.md` | `originalMarkdown !== false` 时注入；为 `/`、`/tags/`、`/tags/<tag>/`、`/notes/`、`/notes/YYYY-MM/`、`/notes/tags/`、`/notes/tags/<tag>/` 与 `/notes/tags/<tag>/page/<n>/`（`n >= 2`）生成面向 AI 阅读的 Markdown 索引页 |
+| `/[section]/[...asset]` | 详情路径对应的 `<id>.md`、详情目录下的 `body.md` 与已引用非 Markdown 附件 |
+| `/index.md`、`/*.md` | `originalMarkdown !== false` 时注入；为 `/`（`/index.md`）、`/tags/`（`/tags.md`）、`/tags/<tag>/`（`/tags/<tag>.md`）、`/notes/`（`/notes.md`）、`/notes/YYYY-MM/`（`/notes/YYYY-MM.md`）、`/notes/tags/`（`/notes/tags.md`）、`/notes/tags/<tag>/`（`/notes/tags/<tag>.md`）与 `/notes/tags/<tag>/page/<n>/`（`n >= 2`，`/notes/tags/<tag>/page/<n>.md`）生成面向 AI 阅读的 Markdown 索引页 |
 
 - **条件路由注入**：`robots`、`sitemap`、`llms`、`manifest`、`favicon`、`originalMarkdown` 与 `seo.ogImage` 关闭或自定义时不注入对应路由，避免与消费站 `public/` 或 `src/pages/` 下的自定义文件冲突。
 - **标签路由编码**：标签路由参数使用未编码 ID，生成链接时仅编码单个路径段；无法由 slugger 生成有效路径段（如纯特殊符号或以 `.` 结尾）的标签使用带 `~` 前缀的 SHA-256 稳定哈希。
@@ -45,7 +45,7 @@
   - 阅读控件图标汇总为每页一份 SVG 精灵表（`ReadingSprite.astro`），Morphicons 形变路径在构建期通过 `virtual:yinyang-morph-icons` 预编译；
   - 中文标题（Blog 与 Notes）在构建期用 BudouX 插入可换行位置，原始纯文本继续用于搜索、链接与复制。
 - **原文与附件发布**：
-  - 启用 `originalMarkdown`（默认 `true`，支持 `boolean | { frontmatter?: boolean; indexNotice?: boolean | string }`）时，详情路径同时输出发布版 `index.md` 与纯正文 `body.md`：`frontmatter` 默认 `true`（自动补齐缺省的 `author` 与 `canonical`，设为 `false` 保留原 frontmatter）；`indexNotice` 默认 `true`（启用 `llms` 时在正文前附带指向 `/llms.txt` 的 `Site Index` 引导块，设为 `false` 不注入，传入非空字符串可自定义引导 Markdown 并支持 `{llmsUrl}` 占位符；两者均设为 `false` 时原样输出源文件）；所有公开列表、标签、月份与分页路径同样输出结构化 `index.md` 索引（启用 `llms` 时均附带 `llms.txt` 链接）并在 HTML `<head>` 中声明 `<link rel="alternate" type="text/markdown; charset=utf-8">`；正文复制按钮仅在点击后请求同路径 `body.md`；
+  - 启用 `originalMarkdown`（默认 `true`，支持 `boolean | { frontmatter?: boolean; indexNotice?: boolean | string }`）时，详情页输出平级发布版 `<slug>.md` / `<id>.md`（首页为 `/index.md`）并在详情目录保留纯正文 `body.md`：`frontmatter` 默认 `true`（自动补齐缺省的 `author` 与 `canonical`，设为 `false` 保留原 frontmatter）；`indexNotice` 默认 `true`（启用 `llms` 时在正文前附带指向 `/llms.txt` 的 `Site Index` 引导块，设为 `false` 不注入，传入非空字符串可自定义引导 Markdown 并支持 `{llmsUrl}` 占位符）；发布版 `.md` 自动将已发布本地附件的相对引用（Markdown 链接/图片/引用定义、内联 HTML/SVG 资源属性与 frontmatter `cover`）改写为相对当前 `.md` 的 `./<末级路径段>/<附件路径>`，跳过代码块、行内代码与非附件链接；所有公开列表、标签、月份与分页路径同样输出对应 `.md` 索引（启用 `llms` 时均附带 `llms.txt` 链接）并在 HTML `<head>` 中声明 `<link rel="alternate" type="text/markdown; charset=utf-8">`；正文复制按钮仅在点击后请求同路径 `body.md`；
   - 附件发布严格限定为已发表条目正文或封面引用、且位于条目目录内的非 Markdown 文件；嵌入列表的 Note 仍以其详情 URL 解析相对附件路径；
   - 生产构建中发布的 PNG/JPEG 附件经 `sharp` 无损/高质压缩，仅在压缩后体积严格更小时替换原字节；
   - Astro 为本地 Markdown 图片生成响应尺寸（`constrained`，断点 `400/800/1200/1600`），保留首图 `priorityImage` 优先级；可预览独立图片使用普通链接，已发布附件原图优先作为预览目标。

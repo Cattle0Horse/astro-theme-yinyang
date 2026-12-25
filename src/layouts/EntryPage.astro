@@ -5,7 +5,7 @@ import ArticleBody from "../features/reading/shell/ArticleBody.astro"
 import ReadingEntries from "./ReadingEntries.astro"
 import CopyText from "../features/reading/shell/CopyText.astro"
 import { entryPath, entryTitle } from "../core/publishing/content"
-import { dateParts } from "../core/publishing/content-format"
+import { dateParts, markdownPath } from "../core/publishing/content-format"
 import { articleEditUrl } from "../core/publishing/edit-page"
 import { resolveResourceUrl } from "../core/markdown/resources"
 import { ogUrlForEntry } from "../core/publishing/og-image"
@@ -24,6 +24,7 @@ interface Props {
 const { entry } = Astro.props
 const title = entryTitle(entry)
 const href = entryPath(entry)
+const markdownHref = site.originalMarkdown ? markdownPath(href) : undefined
 const description = entry.data.description || title
 const origin = Astro.site ?? new URL("https://example.com")
 const image = entry.data.cover
@@ -50,7 +51,7 @@ const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
   modifiedTime={entry.data.updated}
   tags={entry.data.tags}
   lang={entry.data.lang}
-  markdownHref={site.originalMarkdown ? href + "index.md" : undefined}
+  markdownHref={markdownHref}
 >
   <fragment slot="source">{(Content: MarkdownContent) => <Content />}</fragment>
   {([{ rendered }]: { rendered: RenderedEntry }[]) => (
@@ -73,8 +74,8 @@ const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
                 <LucideIcon icon={Pencil} aria-hidden="true" />
               </a>
             )}
-            {site.originalMarkdown && (
-              <a class="icon-button article-source" href={href + "index.md"} data-tooltip="查看原始 Markdown" aria-label="查看原始 Markdown" data-astro-reload>
+            {markdownHref && (
+              <a class="icon-button article-source" href={markdownHref} data-tooltip="查看原始 Markdown" aria-label="查看原始 Markdown" data-astro-reload>
                 <LucideIcon icon={FileCode} aria-hidden="true" />
               </a>
             )}

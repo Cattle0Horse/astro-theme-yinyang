@@ -44,10 +44,10 @@ yinyang({
 
 - `robots`：`true | false | { disallow?: string[]; extra?: string }`。默认生成 `/robots.txt`，禁止抓取 `*/body.md` 和 `404-articles.json`，并声明 `sitemap.xml`。
 - `sitemap`：默认为 `true`，生成带 `<lastmod>` 的 `/sitemap.xml`。
-- `originalMarkdown`：`true | false | { frontmatter?: boolean; indexNotice?: boolean | string }`，默认为 `true`。在文章与短记详情页输出 `index.md`，同时为首页、标签、Notes、月份归档与分页路径生成 `index.md` 索引，并在页面 `<head>` 中声明 `<link rel="alternate" type="text/markdown; charset=utf-8">`。
-  - `frontmatter` 默认为 `true`，为详情页 `index.md` 自动补齐缺省的 `author` 与 `canonical`；设为 `false` 保留原始 frontmatter。
-  - `indexNotice` 默认为 `true`，在启用 `llms` 时于详情页正文前插入指向 `/llms.txt` 的站点索引引导；设为 `false` 不插入；传入字符串可自定义引导文案（支持 `{llmsUrl}` 占位符）。两项均设为 `false` 时按源文件原样发布。
-- `llms`：默认为 `true`，生成 `/llms.txt`，列出 Blog 条目与各栏目入口（启用 `originalMarkdown` 时均指向对应 `index.md`），以及 RSS 与 Sitemap，并在页面 `<head>` 中输出 `<link rel="alternate" type="text/plain" title="... — llms.txt">`（404 页除外）。
+- `originalMarkdown`：`true | false | { frontmatter?: boolean; indexNotice?: boolean | string }`，默认为 `true`。为文章与短记详情页输出对应 `.md`（如 `/posts/<slug>.md`、`/notes/YYYY-MM/NNN.md`），同时为首页（`/index.md`）、标签（`/tags.md`、`/tags/<tag>.md`）、Notes（`/notes.md`）、月份归档（`/notes/YYYY-MM.md`）与分页路径生成 `.md` 索引，并在页面 `<head>` 中声明 `<link rel="alternate" type="text/markdown; charset=utf-8">`。详情页 `.md` 会将已发布本地附件的相对路径改写为 `./<末级目录名>/<附件路径>` 以保持相对链接可用。
+  - `frontmatter` 默认为 `true`，为详情页 `.md` 自动补齐缺省的 `author` 与 `canonical`；设为 `false` 保留原始 frontmatter。
+  - `indexNotice` 默认为 `true`，在启用 `llms` 时于详情页正文前插入指向 `/llms.txt` 的站点索引引导；设为 `false` 不插入；传入字符串可自定义引导文案（支持 `{llmsUrl}` 占位符）。
+- `llms`：默认为 `true`，生成 `/llms.txt`，列出 Blog 条目与各栏目入口（启用 `originalMarkdown` 时均指向对应 `.md`），以及 RSS 与 Sitemap，并在页面 `<head>` 中输出 `<link rel="alternate" type="text/plain" title="... — llms.txt">`（404 页除外）。
 - `manifest`：默认为 `true`，生成 `/site.webmanifest`，并在 `<head>` 输出 `theme-color` 与 `apple-touch-icon`。
 - `appleTouchIcon`：可选，用于自定义苹果主屏幕图标路径（默认在 `favicon` 为 PNG 时自动复用）。未自定义 `favicon` 时默认生成 `/favicon.ico`。
 - `seo`：`{ homeSchemaType?: "WebSite" | "Blog" | "WebPage" | "CollectionPage"; ogImage?: boolean | string; verification?: Record<string, string> }`。默认输出完整 Open Graph、Twitter Card（含图片替代文本 `og:image:alt` / `twitter:image:alt`）与 JSON-LD（404 页不输出），并为无 `cover` 的页面自动生成带内容哈希参数的 1200×630 PNG 分享卡片；`ogImage` 传入字符串可指定静态默认图，设为 `false` 禁用自动生成；`verification` 可按 `<meta name>` 键值对输出站点所有权验证标签。

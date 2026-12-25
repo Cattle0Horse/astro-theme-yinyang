@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro"
 import type { CollectionEntry } from "astro:content"
-import { noteCalendar, published } from "../../../core/publishing/content"
-import { markdownResponse, notesMonthMarkdown, siteOrigin } from "../../../core/publishing/markdown-pages"
+import { noteCalendar, published } from "../../core/publishing/content"
+import { markdownResponse, notesMonthMarkdown, siteOrigin } from "../../core/publishing/markdown-pages"
 
 interface Props {
   months: string[]

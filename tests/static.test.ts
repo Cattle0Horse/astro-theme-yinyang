@@ -16,6 +16,7 @@ import { articleMarkup } from "../src/features/reading/shell/markup.server.ts"
 const dist = process.env.TEST_DIST ?? "dist"
 const file = (name: string) => readFile(dist + "/" + name, "utf8")
 const article = "posts/reading/markdown/"
+const articleMd = "posts/reading/markdown.md"
 const base = process.env.SITE_BASE?.replace(/\/$/u, "") ?? ""
 
 test("resolves embedded reading resources and keeps local references with their entry", () => {
@@ -71,7 +72,7 @@ test("cached and current Markdown tables render the same reading controls", () =
 test("renders nested content, original Markdown and the referenced source image", async () => {
   const home = await file("index.html")
   const html = await file(article + "index.html")
-  const source = await file(article + "index.md")
+  const source = await file(articleMd)
   const body = await file(article + "body.md")
   assert.ok(home.includes('href="' + base + "/" + article + '"'))
   assert.match(html, /<strong><span data-sidenote-refs="1">阅读<\/span><\/strong>/u)
@@ -82,11 +83,13 @@ test("renders nested content, original Markdown and the referenced source image"
   assert.ok(html.includes(base + "/_astro/"))
   assert.ok(source.includes("<!-- sidenote:1 -->**阅读**"))
   assert.ok(source.includes(":::sidenote{#1}"))
-  assert.ok(source.includes("./附件/阅读背景.png"))
+  assert.ok(source.includes("./markdown/附件/阅读背景.png"))
+  assert.ok(!source.includes("(./附件/阅读背景.png)"))
   assert.ok(source.startsWith("---"))
   assert.ok(body.startsWith("##"))
-  assert.ok(source.includes(body))
+  assert.ok(body.includes("./附件/阅读背景.png"))
   assert.ok(!html.includes(body.slice(0, 100)))
+  await assert.rejects(file(article + "index.md"), { code: "ENOENT" })
   const attachment = await readFile(dist + "/" + article + "附件/阅读背景.png")
   assert.equal(attachment.subarray(1, 4).toString(), "PNG")
 })
@@ -209,11 +212,11 @@ test("publishes robots.txt, llms.txt, manifest, favicon.ico, and RSS XSL metadat
 
   const llms = await file("llms.txt")
   assert.match(llms, /^# /u)
-  assert.match(llms, /\/posts\/math-demo\/index\.md\)/u)
+  assert.match(llms, /\/posts\/math-demo\.md\)/u)
   assert.match(llms, /\/index\.md\)/u)
-  assert.match(llms, /\/tags\/index\.md\)/u)
-  assert.match(llms, /\/notes\/index\.md\)/u)
-  assert.match(llms, /\/notes\/tags\/index\.md\)/u)
+  assert.match(llms, /\/tags\.md\)/u)
+  assert.match(llms, /\/notes\.md\)/u)
+  assert.match(llms, /\/notes\/tags\.md\)/u)
   assert.match(llms, /\/index\.xml\)/u)
   assert.match(llms, /\/notes\/index\.xml\)/u)
   assert.doesNotMatch(llms, /unpublished/u)
@@ -325,72 +328,98 @@ test("enriches published entry Markdown with canonical metadata and site index n
   })
   assert.match(customNotice, /^canonical: 'https:\/\/example\.com\/posts\/demo\/'$/mu)
   assert.match(customNotice, /\n\n> 自定义索引：https:\/\/example\.com\/blog\/llms\.txt\n\nHello world\.\n$/u)
+
+  const withAssets =
+    '---\ntitle: Demo\ndate: 2026-01-01\ncover: "./cover.png"\n---\n\n' +
+    "![图](./pic.png) [![外链](cover.png)](../../notes/) [文档](<./my file.pdf>) [引用][ref]\n\n" +
+    '<img src="./pic.png" srcset="./pic.png 1x, /logo.png 2x"> <svg><image xlink:href="icon.svg"/></svg>\n\n' +
+    ":::sidenote{#a}\n![旁注图](./pic.png)\n:::\n\n" +
+    '```md\n![代码里的](./pic.png)\n<img src="./pic.png">\n```\n\n`./pic.png`\n\n[ref]: ./pic.png "title"\n'
+  const rewritten = formatEntryMarkdown(withAssets, {
+    canonical: "https://example.com/posts/nested/demo/",
+    frontmatter: false,
+    indexNotice: false,
+    assetPrefix: "./demo/",
+    attachments: ["cover.png", "pic.png", "my file.pdf", "icon.svg"]
+  })
+  assert.match(rewritten, /^cover: "\.\/demo\/cover\.png"$/mu)
+  assert.ok(rewritten.includes("![图](./demo/pic.png)"))
+  assert.ok(rewritten.includes("[![外链](./demo/cover.png)](../../notes/)"))
+  assert.ok(rewritten.includes("[文档](<./demo/my file.pdf>)"))
+  assert.ok(rewritten.includes('src="./demo/pic.png" srcset="./demo/pic.png 1x, /logo.png 2x"'))
+  assert.ok(rewritten.includes('xlink:href="./demo/icon.svg"'))
+  assert.ok(rewritten.includes(":::sidenote{#a}\n![旁注图](./demo/pic.png)\n:::"))
+  assert.ok(rewritten.includes('```md\n![代码里的](./pic.png)\n<img src="./pic.png">\n```'))
+  assert.ok(rewritten.includes("`./pic.png`"))
+  assert.ok(rewritten.includes('[ref]: ./demo/pic.png "title"'))
 })
 
-test("publishes index.md mirrors and alternate markdown links across directory routes", async () => {
+test("publishes path.md mirrors and alternate markdown links across directory routes", async () => {
   const homeMd = await file("index.md")
   assert.match(homeMd, /^# /u)
-  assert.match(homeMd, /\/posts\/math-demo\/index\.md\)/u)
-  assert.match(homeMd, /\/tags\/index\.md\)/u)
-  assert.match(homeMd, /\/notes\/index\.md\)/u)
-  assert.match(homeMd, /\/notes\/tags\/index\.md\)/u)
+  assert.match(homeMd, /\/posts\/math-demo\.md\)/u)
+  assert.match(homeMd, /\/tags\.md\)/u)
+  assert.match(homeMd, /\/notes\.md\)/u)
+  assert.match(homeMd, /\/notes\/tags\.md\)/u)
 
-  const blogTagsMd = await file("tags/index.md")
+  const blogTagsMd = await file("tags.md")
   assert.match(blogTagsMd, /^# Blog 标签/u)
-  assert.match(blogTagsMd, /\/tags\/math\/index\.md\)/u)
+  assert.match(blogTagsMd, /\/tags\/math\.md\)/u)
   assert.match(blogTagsMd, /\/llms\.txt\)/u)
 
-  const mathTagMd = await file("tags/math/index.md")
+  const mathTagMd = await file("tags/math.md")
   assert.match(mathTagMd, /^# #math/u)
-  assert.match(mathTagMd, /\/posts\/math-demo\/index\.md\)/u)
-  assert.match(mathTagMd, /\/tags\/index\.md\)/u)
+  assert.match(mathTagMd, /\/posts\/math-demo\.md\)/u)
+  assert.match(mathTagMd, /\/tags\.md\)/u)
   assert.match(mathTagMd, /\/llms\.txt\)/u)
 
-  const notesMd = await file("notes/index.md")
+  const notesMd = await file("notes.md")
   assert.match(notesMd, /^# Notes/u)
   assert.match(notesMd, /## 月份归档/u)
-  assert.match(notesMd, /\/notes\/2026-11\/index\.md\)/u)
-  assert.match(notesMd, /\/notes\/2026-10\/index\.md\)/u)
-  assert.match(notesMd, /\/notes\/2026-11\/001\/index\.md\)/u)
+  assert.match(notesMd, /\/notes\/2026-11\.md\)/u)
+  assert.match(notesMd, /\/notes\/2026-10\.md\)/u)
+  assert.match(notesMd, /\/notes\/2026-11\/001\.md\)/u)
   assert.match(notesMd, /\/llms\.txt\)/u)
 
-  const monthMd = await file("notes/2026-10/index.md")
+  const monthMd = await file("notes/2026-10.md")
   assert.match(monthMd, /^# Notes · 2026-10/u)
-  assert.match(monthMd, /\/notes\/2026-11\/index\.md\)/u)
-  assert.match(monthMd, /\/notes\/2026-08\/index\.md\)/u)
-  assert.match(monthMd, /\/notes\/2026-10\/001\/index\.md\)/u)
+  assert.match(monthMd, /\/notes\/2026-11\.md\)/u)
+  assert.match(monthMd, /\/notes\/2026-08\.md\)/u)
+  assert.match(monthMd, /\/notes\/2026-10\/001\.md\)/u)
   assert.match(monthMd, /\/llms\.txt\)/u)
 
-  const notesTagsMd = await file("notes/tags/index.md")
+  const notesTagsMd = await file("notes/tags.md")
   assert.match(notesTagsMd, /^# Notes 标签/u)
   const paginatedTagEncoded = encodeURIComponent("分页示例")
-  assert.match(notesTagsMd, new RegExp(`/notes/tags/${paginatedTagEncoded}/index\\.md\\)`, "u"))
+  assert.match(notesTagsMd, new RegExp(`/notes/tags/${paginatedTagEncoded}\\.md\\)`, "u"))
   assert.match(notesTagsMd, /\/llms\.txt\)/u)
 
-  const page1Md = await file("notes/tags/分页示例/index.md")
+  const page1Md = await file("notes/tags/分页示例.md")
   assert.match(page1Md, /^# #分页示例/u)
-  assert.match(page1Md, new RegExp(`第 1 / 2 页 · \\[下一页\\]\\([^)]+/notes/tags/${paginatedTagEncoded}/page/2/index\\.md\\)`, "u"))
-  assert.match(page1Md, /\/notes\/2026-07\/011\/index\.md\)/u)
+  assert.match(page1Md, new RegExp(`第 1 / 2 页 · \\[下一页\\]\\([^)]+/notes/tags/${paginatedTagEncoded}/page/2\\.md\\)`, "u"))
+  assert.match(page1Md, /\/notes\/2026-07\/011\.md\)/u)
   assert.match(page1Md, /\/llms\.txt\)/u)
 
-  const page2Md = await file("notes/tags/分页示例/page/2/index.md")
+  const page2Md = await file("notes/tags/分页示例/page/2.md")
   assert.match(page2Md, /^# #分页示例（第 2 页）/u)
-  assert.match(page2Md, new RegExp(`\\[上一页\\]\\([^)]+/notes/tags/${paginatedTagEncoded}/index\\.md\\) · 第 2 / 2 页`, "u"))
-  assert.match(page2Md, /\/notes\/2026-07\/001\/index\.md\)/u)
+  assert.match(page2Md, new RegExp(`\\[上一页\\]\\([^)]+/notes/tags/${paginatedTagEncoded}\\.md\\) · 第 2 / 2 页`, "u"))
+  assert.match(page2Md, /\/notes\/2026-07\/001\.md\)/u)
   assert.match(page2Md, /\/llms\.txt\)/u)
-  await assert.rejects(file("notes/tags/分页示例/page/1/index.md"), { code: "ENOENT" })
+  await assert.rejects(file("notes/tags/分页示例/page/1.md"), { code: "ENOENT" })
+  await assert.rejects(file("tags/index.md"), { code: "ENOENT" })
+  await assert.rejects(file("notes/index.md"), { code: "ENOENT" })
 
   const alternateChecks: [string, string][] = [
     ["index.html", `${base}/index.md`],
-    ["tags/index.html", `${base}/tags/index.md`],
-    ["tags/math/index.html", `${base}/tags/math/index.md`],
-    ["posts/math-demo/index.html", `${base}/posts/math-demo/index.md`],
-    ["notes/index.html", `${base}/notes/index.md`],
-    ["notes/2026-10/index.html", `${base}/notes/2026-10/index.md`],
-    ["notes/2026-10/001/index.html", `${base}/notes/2026-10/001/index.md`],
-    ["notes/tags/index.html", `${base}/notes/tags/index.md`],
-    ["notes/tags/分页示例/index.html", `${base}/notes/tags/${paginatedTagEncoded}/index.md`],
-    ["notes/tags/分页示例/page/2/index.html", `${base}/notes/tags/${paginatedTagEncoded}/page/2/index.md`]
+    ["tags/index.html", `${base}/tags.md`],
+    ["tags/math/index.html", `${base}/tags/math.md`],
+    ["posts/math-demo/index.html", `${base}/posts/math-demo.md`],
+    ["notes/index.html", `${base}/notes.md`],
+    ["notes/2026-10/index.html", `${base}/notes/2026-10.md`],
+    ["notes/2026-10/001/index.html", `${base}/notes/2026-10/001.md`],
+    ["notes/tags/index.html", `${base}/notes/tags.md`],
+    ["notes/tags/分页示例/index.html", `${base}/notes/tags/${paginatedTagEncoded}.md`],
+    ["notes/tags/分页示例/page/2/index.html", `${base}/notes/tags/${paginatedTagEncoded}/page/2.md`]
   ]
   for (const [htmlPath, expectedHref] of alternateChecks) {
     const html = await file(htmlPath)
@@ -433,7 +462,7 @@ test("renders Hugo display math and chemistry without swallowing later sections"
   assert.ok(chemistry.length > 0, "Expected rendered chemistry")
   assert.ok(errors.length > 0, "Expected a visible math error fallback")
   assert.match(errors[0], /\\notacommand/u)
-  const publishedMd = await file("posts/math-demo/index.md")
+  const publishedMd = await file("posts/math-demo.md")
   const rawMd = await readFile("src/content/posts/math-demo/index.md", "utf8")
   const rawBody = rawMd.replace(/^---[\s\S]*?---\r?\n+/u, "")
   assert.match(publishedMd, /^author: '[^']+'/mu)
@@ -464,23 +493,23 @@ test("excludes non-entry documents, drafts, and draft-only attachments", async (
   await assert.rejects(file("posts/reading/markdown/workspace/index.html"), { code: "ENOENT" })
   const forbiddenPaths = [
     "posts/unpublished/index.html",
-    "posts/unpublished/index.md",
+    "posts/unpublished.md",
     "posts/unpublished/body.md",
     "posts/unpublished/draft-only.txt",
     "posts/unpublished/draft-only-image.png",
     "og/posts/unpublished.png",
     "tags/草稿独有文章标签/index.html",
-    "tags/草稿独有文章标签/index.md",
+    "tags/草稿独有文章标签.md",
     "notes/2026-12/index.html",
-    "notes/2026-12/index.md",
+    "notes/2026-12.md",
     "notes/2026-12/001/index.html",
-    "notes/2026-12/001/index.md",
+    "notes/2026-12/001.md",
     "notes/2026-12/001/body.md",
     "notes/2026-12/001/draft-note-only.txt",
     "notes/2026-12/001/draft-note-image.png",
     "og/notes/2026-12/001.png",
     "notes/tags/草稿独有短记标签/index.html",
-    "notes/tags/草稿独有短记标签/index.md"
+    "notes/tags/草稿独有短记标签.md"
   ]
   for (const path of forbiddenPaths) {
     await assert.rejects(file(path), { code: "ENOENT" }, `Expected draft artifact not to exist: ${path}`)

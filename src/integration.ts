@@ -38,13 +38,13 @@ const routes = {
 
 const markdownRoutes = {
   "/index.md": "index.md.ts",
-  "/tags/index.md": "tags/index.md.ts",
-  "/tags/[tag]/index.md": "tags/[tag]/index.md.ts",
-  "/notes/index.md": "notes/index.md.ts",
-  "/notes/[month]/index.md": "notes/[month]/index.md.ts",
-  "/notes/tags/index.md": "notes/tags/index.md.ts",
-  "/notes/tags/[tag]/index.md": "notes/tags/[tag]/index.md.ts",
-  "/notes/tags/[tag]/page/[page]/index.md": "notes/tags/[tag]/page/[page]/index.md.ts"
+  "/tags.md": "tags.md.ts",
+  "/tags/[tag].md": "tags/[tag].md.ts",
+  "/notes.md": "notes.md.ts",
+  "/notes/[month].md": "notes/[month].md.ts",
+  "/notes/tags.md": "notes/tags.md.ts",
+  "/notes/tags/[tag].md": "notes/tags/[tag].md.ts",
+  "/notes/tags/[tag]/page/[page].md": "notes/tags/[tag]/page/[page].md.ts"
 }
 
 export default function yinyang(options: ThemeOptions = {}): AstroIntegration[] {

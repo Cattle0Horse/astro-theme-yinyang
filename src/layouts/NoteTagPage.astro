@@ -1,6 +1,7 @@
 ---
 import { ChevronLeft, ChevronRight } from "lucide"
 import LucideIcon from "../core/ui/LucideIcon.astro"
+import { markdownPath } from "../core/publishing/content-format"
 import { groupNotes, type MarkdownContent, type RenderedNote } from "../core/publishing/entry-render"
 import ReadingEntries from "./ReadingEntries.astro"
 import ArticleBody from "../features/reading/shell/ArticleBody.astro"
@@ -18,7 +19,7 @@ interface Props {
 const { entries, label, root, current = 1, total } = Astro.props
 const title = "#" + label
 const numbered = (page: number) => (page === 1 ? root : root + "page/" + page + "/")
-const markdownHref = site.originalMarkdown ? numbered(current) + "index.md" : undefined
+const markdownHref = site.originalMarkdown ? markdownPath(numbered(current)) : undefined
 ---
 
 <ReadingEntries entries={entries} title={title} schemaType="CollectionPage" markdownHref={markdownHref} embedded>

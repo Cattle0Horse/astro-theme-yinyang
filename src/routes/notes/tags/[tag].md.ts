@@ -1,8 +1,8 @@
 import type { APIRoute } from "astro"
 import type { CollectionEntry } from "astro:content"
-import { published, tagsFor, tagsPath } from "../../../../core/publishing/content"
-import { markdownResponse, notesTagMarkdown, siteOrigin } from "../../../../core/publishing/markdown-pages"
-import { site as siteConfig } from "../../../../site.config"
+import { published, tagsFor, tagsPath } from "../../../core/publishing/content"
+import { markdownResponse, notesTagMarkdown, siteOrigin } from "../../../core/publishing/markdown-pages"
+import { site as siteConfig } from "../../../site.config"
 
 interface Props {
   label: string

@@ -35,3 +35,7 @@ export function tagId(tag: string) {
 export function basePath(path: string) {
   return `${import.meta.env.BASE_URL.replace(/\/$/u, "")}/${path.replace(/^\//u, "")}`
 }
+
+export function markdownPath(pagePath: string) {
+  return pagePath === basePath("") ? basePath("index.md") : pagePath.replace(/\/$/u, "") + ".md"
+}

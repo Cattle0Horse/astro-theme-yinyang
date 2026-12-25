@@ -47,28 +47,42 @@ export async function feed(section: Section, origin: URL) {
   })
 }
 
-type StaticAsset = { file: string } | { body: string } | { markdown: { file: string; path: string } }
+type StaticAsset = { file: string } | { body: string } | { markdown: { file: string; path: string; assetPrefix: string; attachments: readonly string[] } }
+
+function entryAssetPrefix(entry: Entry) {
+  const leaf = entry.id.split("/").at(-1)!
+  return `./${encodeURIComponent(leaf).replaceAll("(", "%28").replaceAll(")", "%29").replaceAll("'", "%27")}/`
+}
 
 export async function staticFiles() {
   const paths = new Map<string, { params: { section: Section; asset: string }; props: { source: StaticAsset } }>()
   const entries = [...(await published("posts")), ...(await published("notes"))]
   for (const entry of entries) {
-    if (entry.body) add(entry, "body.md", { body: entry.body })
+    if (entry.body) add(entry.collection, entry.id + "/body.md", { body: entry.body })
     if (!entry.filePath) continue
     const source = resolve(entry.filePath)
-    if (site.originalMarkdown) add(entry, "index.md", { markdown: { file: source, path: entryPath(entry) } })
-    for (const { path, file } of (await publishedAttachments(entry)).values()) {
-      add(entry, path, { file })
+    const attachments = await publishedAttachments(entry)
+    if (site.originalMarkdown) {
+      add(entry.collection, entry.id + ".md", {
+        markdown: {
+          file: source,
+          path: entryPath(entry),
+          assetPrefix: entryAssetPrefix(entry),
+          attachments: [...attachments.values()].map(({ path }) => path)
+        }
+      })
+    }
+    for (const { path, file } of attachments.values()) {
+      add(entry.collection, entry.id + "/" + path, { file })
     }
   }
   return [...paths.values()]
 
-  function add(entry: Entry, name: string, source: StaticAsset) {
-    const asset = entry.id + "/" + name
-    const key = entry.collection + "/" + asset
+  function add(section: Section, asset: string, source: StaticAsset) {
+    const key = section + "/" + asset
     const existing = paths.get(key)
     if (existing && !("file" in existing.props.source && "file" in source && existing.props.source.file === source.file)) throw new Error("Conflicting static resource: " + key)
-    paths.set(key, { params: { section: entry.collection, asset }, props: { source } })
+    paths.set(key, { params: { section, asset }, props: { source } })
   }
 }
 
@@ -113,7 +127,9 @@ export async function staticResponse(source: StaticAsset, origin?: URL) {
     const resolvedOrigin = siteOrigin(origin)
     const raw = await readFile(source.markdown.file, "utf8")
     const canonical = new URL(source.markdown.path, resolvedOrigin).href
-    return new Response(entryMarkdown(raw, canonical, resolvedOrigin), { headers: { "Content-Type": types[".md"] } })
+    return new Response(entryMarkdown(raw, canonical, resolvedOrigin, source.markdown.assetPrefix, source.markdown.attachments), {
+      headers: { "Content-Type": types[".md"] }
+    })
   }
   const { file } = source
   const ext = extname(file).toLowerCase()

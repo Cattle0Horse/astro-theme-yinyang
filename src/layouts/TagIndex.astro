@@ -1,6 +1,7 @@
 ---
 import SiteLayout from "./SiteLayout.astro"
 import { tagsPath } from "../core/publishing/content"
+import { markdownPath } from "../core/publishing/content-format"
 import type { Section } from "../core/publishing/content"
 import { site } from "../site.config"
 
@@ -11,7 +12,7 @@ interface Props {
 
 const { section, tags } = Astro.props
 const title = section === "notes" ? "Notes 标签" : "Blog 标签"
-const markdownHref = site.originalMarkdown ? tagsPath(section) + "index.md" : undefined
+const markdownHref = site.originalMarkdown ? markdownPath(tagsPath(section)) : undefined
 ---
 
 <SiteLayout title={title} schemaType="CollectionPage" markdownHref={markdownHref}>

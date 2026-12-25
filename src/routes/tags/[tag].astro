@@ -2,6 +2,7 @@
 import SiteLayout from "../../layouts/SiteLayout.astro"
 import PostTimeline from "../../features/blog/PostTimeline.astro"
 import { published, tagsFor, tagsPath } from "../../core/publishing/content"
+import { markdownPath } from "../../core/publishing/content-format"
 import { site } from "../../site.config"
 
 export async function getStaticPaths() {
@@ -9,7 +10,7 @@ export async function getStaticPaths() {
 }
 
 const { label, entries } = Astro.props
-const markdownHref = site.originalMarkdown ? tagsPath("posts", Astro.params.tag) + "index.md" : undefined
+const markdownHref = site.originalMarkdown ? markdownPath(tagsPath("posts", Astro.params.tag)) : undefined
 ---
 
 <SiteLayout title={label} schemaType="CollectionPage" markdownHref={markdownHref}>
