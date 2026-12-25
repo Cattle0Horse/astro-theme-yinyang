@@ -19,7 +19,10 @@ function run(command: string, args: string[], cwd: string, env = process.env) {
 }
 
 function pnpm(args: string[], cwd: string, env?: NodeJS.ProcessEnv) {
-  return /\.[cm]?js$/u.test(pm) ? run(process.execPath, [pm, ...args], cwd, env) : run(pm, args, cwd, env)
+  if (/\.[cm]?js$/u.test(pm)) return run(process.execPath, [pm, ...args], cwd, env)
+  // On Windows, pnpm's self-managed npm_execpath can point to a store hardlink that fails with ENOENT in nested hooks.
+  if (process.platform === "win32") return run("cmd.exe", ["/d", "/s", "/c", "pnpm", ...args], cwd, env)
+  return run(pm, args, cwd, env)
 }
 
 function build(base: string) {
