@@ -522,6 +522,10 @@ test("non-interrupting inputs during a pending jump keep it active", async ({ pa
   const slider = page.getByRole("slider")
   try {
     await page.goto("/notes/2026-08/")
+    // Wait for the adjacent newer month to prepend before clicking; a 0.3px
+    // sub-pixel shift mid-click makes Playwright retry with scrollIntoView(end),
+    // pulling 2026-10 into view and changing the active month.
+    await expect(page.locator('[data-month="2026-10"]')).toHaveCount(1)
     const note = page.locator('[data-month="2026-08"] .note-entry').first()
     await note.locator(".entry-toggle").click()
     await page.mouse.move(0, 0)
@@ -552,6 +556,18 @@ test("non-interrupting inputs during a pending jump keep it active", async ({ pa
     release()
   }
   await expect(page).toHaveURL(/\/notes\/2026-07\/$/u)
+})
+
+test("toggling the first note after prepending a newer month keeps the viewport anchored", async ({ page }) => {
+  await page.goto("/notes/2026-08/")
+  await expect(page.locator('[data-month="2026-10"]')).toHaveCount(1)
+  const note = page.locator('[data-month="2026-08"] .note-entry').first()
+  const beforeTop = await note.evaluate((el) => el.getBoundingClientRect().top)
+  await note.locator(".entry-toggle").click()
+  await expect(note.locator(".reading")).toBeHidden()
+  await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", "2026 年 08 月")
+  const afterTop = await note.evaluate((el) => el.getBoundingClientRect().top)
+  expect(Math.abs(afterTop - beforeTop)).toBeLessThan(2)
 })
 
 test("superseding a distant jump with another unmounted target aborts the skipped distant request", async ({ page }) => {

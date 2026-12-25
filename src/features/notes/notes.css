@@ -1,7 +1,6 @@
 @import "./month-rail.css";
 
 .note-stream {
-  --month-height: max(32px, calc((var(--fs-h3) - 2px) * 1.55));
   --day-top: calc(var(--notes-header, 0px) + var(--month-height) + 32px);
   padding-block: 24px 50px;
 }
@@ -46,8 +45,11 @@
   padding-block: 6px;
 }
 html:has(.note-stream) {
+  --month-height: max(32px, calc((var(--fs-h3) - 2px) * 1.55));
   overflow-anchor: none;
-  scroll-padding-block-start: calc(var(--notes-header, 0px) + 64px);
+  /* Clear the sticky month dock (month-height + 20px) without grazing the first note (month-height + 32px),
+     so sub-pixel scroll rounding after prepending a month cannot trigger a focus-scroll jump. */
+  scroll-padding-block-start: calc(var(--notes-header, 0px) + var(--month-height) + 24px);
 }
 /* The top of the mounted months can be a temporary loading boundary. */
 html[data-js]:has(.note-stream:not([data-at-start])) {
@@ -337,7 +339,7 @@ html[data-js]:has(.note-stream:not([data-at-start])) {
   }
 }
 @media (any-pointer: coarse) {
-  .note-stream {
+  html:has(.note-stream) {
     --month-height: var(--control-size-large);
   }
   .note-stream .note-entry {
