@@ -71,18 +71,3 @@ export function entryTitle(entry: Entry) {
     "短记"
   )
 }
-
-export function sourcesFor(source?: string | string[]) {
-  return (Array.isArray(source) ? source : source ? [source] : [])
-    .map((value) => {
-      const source = value.trim()
-      const match = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/u.exec(source)
-      const url = match?.[2] ?? source
-      if (/^https?:\/\//u.test(url)) {
-        const parsed = URL.parse(url)
-        if (parsed) return { label: match?.[1] ?? parsed.host, url }
-      }
-      return { label: source, url: undefined }
-    })
-    .filter(({ label }) => label.trim())
-}

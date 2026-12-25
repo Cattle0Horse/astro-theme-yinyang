@@ -10,6 +10,7 @@ import remarkMath from "remark-math"
 import { visit } from "unist-util-visit"
 import { formatEntryMarkdown } from "../src/core/markdown/entry-source.ts"
 import { remarkLegacyMath } from "../src/core/markdown/legacy-math.ts"
+import { sourcesFor } from "../src/features/notes/sources.server.ts"
 import { remarkSidenotes } from "../src/features/reading/sidenotes/sidenotes.markdown.ts"
 import { articleMarkup } from "../src/features/reading/shell/markup.server.ts"
 
@@ -542,6 +543,90 @@ test("excludes non-entry documents, drafts, and draft-only attachments", async (
       assert.doesNotMatch(content, textLeakPattern, `Draft content leaked into ${relPath}`)
     }
   }
+})
+
+test("extracts author labels for multi-author platform URL sources and falls back cleanly", async () => {
+  const cases: [string, string][] = [
+    ["https://x.com/karpathy/status/1890000000000000000?s=20", "@karpathy"],
+    ["https://x.com/OpenAI/article/1890000000000000000", "@OpenAI"],
+    ["https://mobile.x.com/sama", "@sama"],
+    ["https://twitter.com/dan_abramov/status/123456", "@dan_abramov"],
+    ["https://fxtwitter.com/karpathy/status/123456", "@karpathy"],
+    ["https://x.com/@karpathy/status/123456", "@karpathy"],
+    ["https://x.com/i/web/status/123456", "x.com"],
+    ["https://x.com/search?q=astro", "x.com"],
+    ["https://x.com/home", "x.com"],
+    ["https://x.com/", "x.com"],
+    ["https://www.threads.net/@zuck/post/C123", "@zuck"],
+    ["https://www.threads.com/@mosseri/post/C456", "@mosseri"],
+    ["https://bsky.app/profile/danabra.mov/post/3l12345", "@danabra.mov"],
+    ["https://bsky.app/profile/did:plc:z72i7hdynmk6r22z27h6tvur/post/3l12345", "bsky.app"],
+    ["https://mastodon.social/@gargron/11223344", "@gargron"],
+    ["https://hachyderm.io/@nova@mastodon.social/11223344", "@nova@mastodon.social"],
+    ["https://www.youtube.com/@3blue1brown/videos", "@3blue1brown"],
+    ["https://www.youtube.com/c/Computerphile", "@Computerphile"],
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "www.youtube.com"],
+    ["https://medium.com/@dan_abramov/some-article-123", "@dan_abramov"],
+    ["https://substack.com/@simonw/note/c-123", "@simonw"],
+    ["https://open.substack.com/pub/stratechery/p/post-slug", "@stratechery"],
+    ["https://www.tiktok.com/@creator/video/7123456", "@creator"],
+    ["https://www.instagram.com/nasa/p/C123/", "@nasa"],
+    ["https://www.instagram.com/stories/nasa/12345/", "@nasa"],
+    ["https://www.instagram.com/stories/highlights/12345/", "www.instagram.com"],
+    ["https://www.instagram.com/p/C123/", "www.instagram.com"],
+    ["https://t.me/ruanyf/1234", "@ruanyf"],
+    ["https://t.me/s/ruanyf/1234", "@ruanyf"],
+    ["https://t.me/c/123456789/42", "t.me"],
+    ["https://t.me/+AbCdEfGhIj", "t.me"],
+    ["https://github.com/karpathy/nanoGPT", "@karpathy"],
+    ["https://github.com/orgs/openai/discussions/1", "@openai"],
+    ["https://github.com/sponsors/antfu", "@antfu"],
+    ["https://github.com/trending", "github.com"],
+    ["https://gist.github.com/karpathy/d4dee566867f8291f086", "@karpathy"],
+    ["https://gitlab.com/inkscape/inkscape", "@inkscape"],
+    ["https://codeberg.org/forgejo/forgejo", "@forgejo"],
+    ["https://www.reddit.com/u/spez", "@spez"],
+    ["https://old.reddit.com/user/spez/comments", "@spez"],
+    ["https://www.reddit.com/r/LocalLLaMA/comments/abc/title/", "r/LocalLLaMA"],
+    ["https://dev.to/author_1/my-post", "@author_1"],
+    ["https://dev.to/t/javascript", "dev.to"],
+    ["https://huggingface.co/openai/whisper-large-v3", "@openai"],
+    ["https://huggingface.co/datasets/wikimedia/wikipedia", "@wikimedia"],
+    ["https://huggingface.co/papers/2401.00001", "huggingface.co"],
+    ["https://www.zhihu.com/people/kaifulee/posts", "@kaifulee"],
+    ["https://www.zhihu.com/question/12345/answer/67890", "www.zhihu.com"],
+    ["https://weibo.com/n/%E6%9D%8E%E5%BC%80%E5%A4%8D", "@李开复"],
+    ["https://weibo.com/kaifulee", "@kaifulee"],
+    ["https://weibo.com/1234567890/AbCdEf", "weibo.com"],
+    ["https://weibo.com/u/1234567890", "weibo.com"],
+    ["https://v2ex.com/member/livid", "@livid"],
+    ["https://v2ex.com/t/1000000", "v2ex.com"],
+    ["https://www.linkedin.com/in/satyanadella/", "@satyanadella"],
+    ["https://www.twitch.tv/tsoding/videos", "@tsoding"],
+    ["https://codepen.io/chriscoyier/pen/abc", "@chriscoyier"],
+    ["https://www.npmjs.com/~sindresorhus", "@sindresorhus"],
+    ["https://unpkg.com/@babel/core", "unpkg.com"],
+    ["https://esm.sh/@preact/signals-core", "esm.sh"],
+    ["https://www.douban.com/people/ahbei/", "@ahbei"],
+    ["https://www.douban.com/people/1234567/", "www.douban.com"],
+    ["https://www.cnblogs.com/author/p/12345.html", "@author"],
+    ["https://blog.csdn.net/author_1/article/details/12345", "@author_1"],
+    ["https://gohugo.io/documentation/", "gohugo.io"],
+    ["https://mp.weixin.qq.com/s/VdjhAzjmdAkL-aHRGiEUHw", "mp.weixin.qq.com"]
+  ]
+
+  for (const [url, expected] of cases) {
+    assert.deepEqual(sourcesFor(url), [{ label: expected, url }], `Expected ${url} -> ${expected}`)
+  }
+
+  assert.deepEqual(sourcesFor(["[自定义标题](https://x.com/karpathy/status/123)", "线下交流记录", "   "]), [
+    { label: "自定义标题", url: "https://x.com/karpathy/status/123" },
+    { label: "线下交流记录", url: undefined }
+  ])
+
+  const noteHtml = await file("notes/2026-08/006/index.html")
+  assert.match(noteHtml, /href="https:\/\/x\.com\/astrodotbuild\/status\/1890000000000000000"[^>]*>\s*<span aria-hidden="true">↗<\/span>\s*<span>@astrodotbuild<\/span>/u)
+  assert.match(noteHtml, /href="https:\/\/gohugo\.io\/documentation\/"[^>]*>\s*<span aria-hidden="true">↗<\/span>\s*<span>gohugo\.io<\/span>/u)
 })
 
 test("keeps text and later formulas after an unclosed legacy display", async () => {

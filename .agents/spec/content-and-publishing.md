@@ -6,7 +6,7 @@
 
 - `src/collections.ts` 定义 `posts` 与 `notes` 两个集合，演示站和 `starter/` 通过 `src/content.config.ts` 加载同一套集合定义。
   - `posts` 匹配 `src/content/posts/**/index.md`（支持多级目录），必填 `title`、`date`，可选 `updated`、`tags`、`draft`、`lang`、`description`、`toc`（默认 `true`）、`ai`（`none | assisted | generated`）、`cover`、`coverAlt`、`priorityImage`（默认 `false`）。
-  - `notes` 匹配 `src/content/notes/YYYY-MM/NNN.md`（月份 `01`–`12`），必填 `date`，`title` 可省略，额外支持 `source`（字符串或字符串数组），其余可选字段与 `posts` 共用（不含 `priorityImage`）。
+  - `notes` 匹配 `src/content/notes/YYYY-MM/NNN.md`（月份 `01`–`12`），必填 `date`，`title` 可省略，额外支持 `source`（字符串或字符串数组，支持 Markdown 链接、纯 URL 与纯文本；纯 URL 来源对 X/Twitter、Bluesky、Instagram、Telegram、GitHub/GitLab/Codeberg、Reddit、Hugging Face、YouTube、Substack、知乎、微博、V2EX、LinkedIn 等多作者平台及通用 `/@author` 路径提取作者标识，保留路径与无作者 URL 回退域名），其余可选字段与 `posts` 共用（不含 `priorityImage`）。
 - **纯日期与带时区时间戳**：`YYYY-MM-DD` 保留原始日历日期，不做时区换算；带时区偏移的 ISO 时间戳统一按站点 `timeZone`（默认 `Asia/Shanghai`）显示和按月/按日分组。
 - **同步阶段拦截草稿**：自定义 `publishedGlob` loader 在集合同步阶段直接过滤并移除 `draft: true` 条目，使草稿及其独有本地 Markdown 图片不会进入 Astro 资源打包、公开页面、标签、搜索清单、RSS、Sitemap、LLMs 或 OG 卡片。
 

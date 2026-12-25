@@ -51,7 +51,7 @@ src/
     appearance/           外观偏好：Appearance.astro、appearance.css、store.ts、boot.inline.ts、controls.ts、icon.ts、font-preview-layout.ts
     header/               页头与导航：SiteHeader.astro、site-header.css、HeaderNavigationLinks.astro、navigation.server.ts、menu.ts
     blog/                 Blog 专属归档视图：PostTimeline.astro
-    notes/                Notes 按月时间线：NoteEntry.astro、NoteSources.astro、notes.css、month-*、stream.ts、views.ts、viewport.ts、place.ts、preview.ts、motion.ts、view-icons.ts、boot.inline.ts
+    notes/                Notes 按月时间线：NoteEntry.astro、NoteSources.astro、sources.server.ts、notes.css、month-*、stream.ts、views.ts、viewport.ts、place.ts、preview.ts、motion.ts、view-icons.ts、boot.inline.ts
     not-found/            互动 404：not-found.ts、boot.inline.ts、catalog.ts、scene.ts、scene-runtime.ts、scene.css、scenes/*
     reading/              正文阅读域（两级切分，构建期 *.server.ts / *.markdown.ts 与浏览器脚本同域共置）
       shell/              ArticleBody.astro、CopyText.astro、ReadingScripts.astro、ReadingSprite.astro、markup.server.ts、icons.server.ts、reading.markdown.ts
