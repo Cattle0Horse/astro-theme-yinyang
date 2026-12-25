@@ -1,30 +1,15 @@
 import type { APIRoute, GetStaticPaths } from "astro"
-import { entryTitle, published } from "../../core/publishing/content"
-import { dateParts } from "../../core/publishing/content-format"
-import { ogHostLabel, ogSlugForEntry, prepareOgFonts, renderOgPng, sanitizeOgText, type OgCardData } from "../../core/publishing/og-image"
-import { site } from "../../site.config"
+import { published } from "../../core/publishing/content"
+import { entryOgCard, ogSlugForEntry, prepareOgFonts, renderOgPng, sanitizeOgText, siteOgCard, type OgCardData } from "../../core/publishing/og-image"
 
 export const getStaticPaths = (async () => {
   const origin = new URL(import.meta.env.SITE || "https://example.com")
-  const host = ogHostLabel(origin, import.meta.env.BASE_URL)
-  const siteCard: OgCardData = { kind: "site", title: site.title, description: site.description, host }
+  const base = import.meta.env.BASE_URL
+  const siteCard: OgCardData = siteOgCard(origin, base)
   const [posts, notes] = await Promise.all([published("posts"), published("notes")])
   const entryCards = [...posts, ...notes]
     .filter((entry) => !entry.data.cover)
-    .map((entry) => {
-      const { year, month, day } = dateParts(entry.data.date)
-      const card: OgCardData = {
-        kind: "entry",
-        section: entry.collection === "posts" ? "Blog" : "Notes",
-        title: entryTitle(entry),
-        description: entry.data.description,
-        date: `${year}.${month}.${day}`,
-        tags: entry.data.tags,
-        siteTitle: site.title,
-        host
-      }
-      return { params: { slug: ogSlugForEntry(entry) }, props: { card } }
-    })
+    .map((entry) => ({ params: { slug: ogSlugForEntry(entry) }, props: { card: entryOgCard(entry, origin, base) } }))
   const paths = [{ params: { slug: "site" }, props: { card: siteCard } }, ...entryCards]
   await prepareOgFonts(
     paths.map(({ props: { card } }) =>

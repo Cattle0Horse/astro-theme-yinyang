@@ -5,8 +5,8 @@
 ## 集合与草稿拦截
 
 - `src/collections.ts` 定义 `posts` 与 `notes` 两个集合，演示站和 `starter/` 通过 `src/content.config.ts` 加载同一套集合定义。
-  - `posts` 匹配 `src/content/posts/**/index.md`（支持多级目录），必填 `title`、`date`，可选 `tags`、`draft`、`lang`、`description`、`toc`（默认 `true`）、`ai`（`none | assisted | generated`）、`cover`、`priorityImage`（默认 `false`）。
-  - `notes` 匹配 `src/content/notes/YYYY-MM/NNN.md`（月份 `01`–`12`），必填 `date`，`title` 可省略，额外支持 `source`（字符串或字符串数组）。
+  - `posts` 匹配 `src/content/posts/**/index.md`（支持多级目录），必填 `title`、`date`，可选 `updated`、`tags`、`draft`、`lang`、`description`、`toc`（默认 `true`）、`ai`（`none | assisted | generated`）、`cover`、`coverAlt`、`priorityImage`（默认 `false`）。
+  - `notes` 匹配 `src/content/notes/YYYY-MM/NNN.md`（月份 `01`–`12`），必填 `date`，`title` 可省略，额外支持 `source`（字符串或字符串数组），其余可选字段与 `posts` 共用（不含 `priorityImage`）。
 - **纯日期与带时区时间戳**：`YYYY-MM-DD` 保留原始日历日期，不做时区换算；带时区偏移的 ISO 时间戳统一按站点 `timeZone`（默认 `Asia/Shanghai`）显示和按月/按日分组。
 - **同步阶段拦截草稿**：自定义 `publishedGlob` loader 在集合同步阶段直接过滤并移除 `draft: true` 条目，使草稿及其独有本地 Markdown 图片不会进入 Astro 资源打包、公开页面、标签、搜索清单、RSS、Sitemap、LLMs 或 OG 卡片。
 
@@ -22,7 +22,7 @@
 | `/notes/tags/`、`/notes/tags/<tag>/`、`/notes/tags/<tag>/page/<n>/` | Notes 标签索引与分页（`postsPerPage` 接受正安全整数，无效值回退 `30`） |
 | `/index.xml`、`/notes/index.xml`、`/rss.xsl` | Blog 与 Notes 独立的仅摘要 RSS，含 `<atom:link rel="self">` 并固定关联 `/rss.xsl` 样式表 |
 | `/robots.txt` | `robots !== false` 时注入；默认屏蔽 `*/body.md` 与 `404-articles.json` 并声明 `sitemap.xml` |
-| `/sitemap.xml` | `sitemap !== false` 时注入；带 `<lastmod>` |
+| `/sitemap.xml` | `sitemap !== false` 时注入；`<lastmod>` 优先取条目 `updated` 否则取 `date`，列表/标签/月份取其内最新值 |
 | `/llms.txt` | `llms !== false` 时注入；列出公开 Blog 条目、首页、标签与 Notes 入口（启用 `originalMarkdown` 时均指向对应 `index.md`）、RSS 与 Sitemap |
 | `/site.webmanifest`、`/logo.png`、`/favicon.ico` | `manifest !== false` 时注入 webmanifest；未自定义 `favicon` 时注入默认 `/logo.png` 与 `/favicon.ico` |
 | `/og/site.png`、`/og/posts/<slug>.png`、`/og/notes/<month>/<id>.png` | `seo.ogImage === true`（默认）时注入，生成 1200×630 PNG 分享卡片；显式 `cover` 始终优先 |
@@ -32,7 +32,7 @@
 
 - **条件路由注入**：`robots`、`sitemap`、`llms`、`manifest`、`favicon`、`originalMarkdown` 与 `seo.ogImage` 关闭或自定义时不注入对应路由，避免与消费站 `public/` 或 `src/pages/` 下的自定义文件冲突。
 - **标签路由编码**：标签路由参数使用未编码 ID，生成链接时仅编码单个路径段；无法由 slugger 生成有效路径段（如纯特殊符号或以 `.` 结尾）的标签使用带 `~` 前缀的 SHA-256 稳定哈希。
-- **社交元数据、Markdown 发现与 JSON-LD**：`SiteLayout.astro` 输出完整 Open Graph、Twitter Card 与可扩展 JSON-LD（支持 `homeSchemaType` 与页面 `schemaType`），在传入 `markdownHref` 时输出 `<link rel="alternate" type="text/markdown">`，启用 `llms` 且非 404 页时输出 `<link rel="describedby" type="text/markdown" title="LLMs" href=".../llms.txt">`；404 页输出 `noindex`，省略 JSON-LD、Twitter Card、LLMs 发现标签与默认 OG 图。
+- **社交元数据、Markdown 发现与 JSON-LD**：`SiteLayout.astro` 输出完整 Open Graph（含 `og:image:alt`、有 `updated` 时输出 `article:modified_time`）、Twitter Card（含 `twitter:image:alt`）、可选站点验证标签（`seo.verification`）与可扩展 JSON-LD（支持 `homeSchemaType` 与页面 `schemaType`，有 `updated` 时输出 `dateModified`），并提供 `<slot name="head" />` 供自定义页面追加 `<head>` 标签；传入 `markdownHref` 时输出 `<link rel="alternate" type="text/markdown; charset=utf-8" title="... — Markdown">`，启用 `llms` 且非 404 页时输出 `<link rel="alternate" type="text/plain" title="... — llms.txt" href=".../llms.txt">`；404 页输出 `noindex`，省略 JSON-LD、Twitter Card、LLMs 发现标签与默认 OG 图。
 
 ## Markdown、旁注、附件与原文输出
 
@@ -45,7 +45,7 @@
   - 阅读控件图标汇总为每页一份 SVG 精灵表（`ReadingSprite.astro`），Morphicons 形变路径在构建期通过 `virtual:yinyang-morph-icons` 预编译；
   - 中文标题（Blog 与 Notes）在构建期用 BudouX 插入可换行位置，原始纯文本继续用于搜索、链接与复制。
 - **原文与附件发布**：
-  - 启用 `originalMarkdown`（默认 `true`）时，详情路径同时输出含 frontmatter 的原始 `index.md` 与纯正文 `body.md`，所有公开列表、标签、月份与分页路径同样输出结构化 `index.md` 索引并在 HTML `<head>` 中声明 `<link rel="alternate" type="text/markdown">`；正文复制按钮仅在点击后请求同路径 `body.md`；
+  - 启用 `originalMarkdown`（默认 `true`，支持 `boolean | { frontmatter?: boolean; indexNotice?: boolean | string }`）时，详情路径同时输出发布版 `index.md` 与纯正文 `body.md`：`frontmatter` 默认 `true`（自动补齐缺省的 `author` 与 `canonical`，设为 `false` 保留原 frontmatter）；`indexNotice` 默认 `true`（启用 `llms` 时在正文前附带指向 `/llms.txt` 的 `Site Index` 引导块，设为 `false` 不注入，传入非空字符串可自定义引导 Markdown 并支持 `{llmsUrl}` 占位符；两者均设为 `false` 时原样输出源文件）；所有公开列表、标签、月份与分页路径同样输出结构化 `index.md` 索引（启用 `llms` 时均附带 `llms.txt` 链接）并在 HTML `<head>` 中声明 `<link rel="alternate" type="text/markdown; charset=utf-8">`；正文复制按钮仅在点击后请求同路径 `body.md`；
   - 附件发布严格限定为已发表条目正文或封面引用、且位于条目目录内的非 Markdown 文件；嵌入列表的 Note 仍以其详情 URL 解析相对附件路径；
   - 生产构建中发布的 PNG/JPEG 附件经 `sharp` 无损/高质压缩，仅在压缩后体积严格更小时替换原字节；
   - Astro 为本地 Markdown 图片生成响应尺寸（`constrained`，断点 `400/800/1200/1600`），保留首图 `priorityImage` 优先级；可预览独立图片使用普通链接，已发布附件原图优先作为预览目标。
@@ -57,7 +57,7 @@
 - **代码字体（Fira Code）**：生产构建按全站代码块实际用字裁剪并输出 `fonts/code.css`，仅在含阅读内容的页面声明；开发环境使用原始可变字体。
 - **阅读字体（霞鹜文楷 GB）**：生产构建分别收集 Blog 文章与 Notes 标题/正文的实际用字，按原始分片并行裁剪常规字重，合并连续码点区间并以内容哈希命名复用缓存，输出 `fonts/reading.css`（文章异步加载）与 `fonts/notes.css`（Notes 头部声明）；开发环境使用原始分片。
 - **加载策略**：全站字体统一使用 `font-display: swap`，先以回退字体绘制并在加载完成后替换。
-- **自动 OG 卡片（`og-image.ts`）**：构建期通过 `satori` 与 `@resvg/resvg-js` 使用裁剪为 `sfnt` 的 OPPO Sans 生成 1200×630 PNG；`SiteLayout.astro` 自动补充 `og:image:width`、`og:image:height`、`og:image:type`。
+- **自动 OG 卡片（`og-image.ts`）**：构建期通过 `satori` 与 `@resvg/resvg-js` 使用裁剪为 `sfnt` 的 OPPO Sans 生成 1200×630 PNG；`SiteLayout.astro` 与 `EntryPage.astro` 为自动生成的 OG 图 URL 附加基于卡片内容与配色计算的 `?v=<10位哈希>` 版本参数，并自动补充 `og:image:alt`、`twitter:image:alt`、`og:image:width`、`og:image:height`、`og:image:type`。
 
 ## 主题包与站点模板分发
 

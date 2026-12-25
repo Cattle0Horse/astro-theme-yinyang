@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { fileURLToPath } from "node:url"
@@ -6,7 +7,8 @@ import type { SatoriOptions } from "satori"
 import type { Resvg as ResvgClass } from "@resvg/resvg-js"
 import type subsetFontFn from "subset-font"
 import logo from "../../assets/logo.png?inline"
-import type { Entry } from "./content"
+import { entryTitle, type Entry } from "./content"
+import { basePath, dateParts } from "./content-format"
 import { site } from "../../site.config"
 
 interface OgDeps {
@@ -98,6 +100,43 @@ export function ogSlugForEntry(entry: Entry) {
 
 export function ogPathForEntry(entry: Entry) {
   return `og/${entry.collection}/${entry.id.split("/").map(encodeURIComponent).join("/")}.png`
+}
+
+export function siteOgCard(origin: URL, base: string): OgSiteCard {
+  return { kind: "site", title: site.title, description: site.description, host: ogHostLabel(origin, base) }
+}
+
+export function entryOgCard(entry: Entry, origin: URL, base: string): OgEntryCard {
+  const { year, month, day } = dateParts(entry.data.date)
+  return {
+    kind: "entry",
+    section: entry.collection === "posts" ? "Blog" : "Notes",
+    title: entryTitle(entry),
+    description: entry.data.description,
+    date: `${year}.${month}.${day}`,
+    tags: entry.data.tags,
+    siteTitle: site.title,
+    host: ogHostLabel(origin, base)
+  }
+}
+
+export function ogCardVersion(card: OgCardData) {
+  return createHash("sha256")
+    .update(JSON.stringify({ card, colors: COLORS, logo: site.customFavicon ? "" : logo }))
+    .digest("hex")
+    .slice(0, 10)
+}
+
+export function ogUrlForSite(origin: URL, base: string) {
+  const url = new URL(basePath("og/site.png"), origin)
+  url.searchParams.set("v", ogCardVersion(siteOgCard(origin, base)))
+  return url.href
+}
+
+export function ogUrlForEntry(entry: Entry, origin: URL, base: string) {
+  const url = new URL(basePath(ogPathForEntry(entry)), origin)
+  url.searchParams.set("v", ogCardVersion(entryOgCard(entry, origin, base)))
+  return url.href
 }
 
 export function sanitizeOgText(value: string) {

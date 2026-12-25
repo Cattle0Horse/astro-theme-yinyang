@@ -44,15 +44,17 @@ yinyang({
 
 - `robots`：`true | false | { disallow?: string[]; extra?: string }`。默认生成 `/robots.txt`，禁止抓取 `*/body.md` 和 `404-articles.json`，并声明 `sitemap.xml`。
 - `sitemap`：默认为 `true`，生成带 `<lastmod>` 的 `/sitemap.xml`。
-- `originalMarkdown`：默认为 `true`，在文章与短记详情页输出原始 `index.md`，同时为首页、标签、Notes、月份归档与分页路径生成对应的 `index.md` 索引并在页面 `<head>` 中声明 `<link rel="alternate" type="text/markdown">`，便于 AI 直接按路径读取。
-- `llms`：默认为 `true`，生成 `/llms.txt`，列出 Blog 条目与各栏目入口（启用 `originalMarkdown` 时均指向对应 `index.md`），以及 RSS 与 Sitemap，并在页面 `<head>` 中输出 `<link rel="describedby" type="text/markdown" title="LLMs">`（404 页除外）。
+- `originalMarkdown`：`true | false | { frontmatter?: boolean; indexNotice?: boolean | string }`，默认为 `true`。在文章与短记详情页输出 `index.md`，同时为首页、标签、Notes、月份归档与分页路径生成 `index.md` 索引，并在页面 `<head>` 中声明 `<link rel="alternate" type="text/markdown; charset=utf-8">`。
+  - `frontmatter` 默认为 `true`，为详情页 `index.md` 自动补齐缺省的 `author` 与 `canonical`；设为 `false` 保留原始 frontmatter。
+  - `indexNotice` 默认为 `true`，在启用 `llms` 时于详情页正文前插入指向 `/llms.txt` 的站点索引引导；设为 `false` 不插入；传入字符串可自定义引导文案（支持 `{llmsUrl}` 占位符）。两项均设为 `false` 时按源文件原样发布。
+- `llms`：默认为 `true`，生成 `/llms.txt`，列出 Blog 条目与各栏目入口（启用 `originalMarkdown` 时均指向对应 `index.md`），以及 RSS 与 Sitemap，并在页面 `<head>` 中输出 `<link rel="alternate" type="text/plain" title="... — llms.txt">`（404 页除外）。
 - `manifest`：默认为 `true`，生成 `/site.webmanifest`，并在 `<head>` 输出 `theme-color` 与 `apple-touch-icon`。
 - `appleTouchIcon`：可选，用于自定义苹果主屏幕图标路径（默认在 `favicon` 为 PNG 时自动复用）。未自定义 `favicon` 时默认生成 `/favicon.ico`。
-- `seo`：`{ homeSchemaType?: "WebSite" | "Blog" | "WebPage" | "CollectionPage"; ogImage?: boolean | string }`。默认输出完整 Open Graph、Twitter Card、JSON-LD（404 页不输出），并为无 `cover` 的页面自动生成 1200×630 PNG 分享卡片；传入字符串可指定静态默认图，设为 `false` 则禁用自动生成。
+- `seo`：`{ homeSchemaType?: "WebSite" | "Blog" | "WebPage" | "CollectionPage"; ogImage?: boolean | string; verification?: Record<string, string> }`。默认输出完整 Open Graph、Twitter Card（含图片替代文本 `og:image:alt` / `twitter:image:alt`）与 JSON-LD（404 页不输出），并为无 `cover` 的页面自动生成带内容哈希参数的 1200×630 PNG 分享卡片；`ogImage` 传入字符串可指定静态默认图，设为 `false` 禁用自动生成；`verification` 可按 `<meta name>` 键值对输出站点所有权验证标签。
 
 RSS（`/index.xml` 和 `/notes/index.xml`）固定内置 `<atom:link rel="self">` 并关联 `/rss.xsl` 样式表以改善浏览器直接访问体验。
 
-需要添加独立静态页或自定义首页时，可从 `astro-theme-yinyang/layout` 导入 `SiteLayout` 复用页头、外观偏好、字体与 SEO 配置（可传入 `schemaType` 等属性）。
+需要添加独立静态页或自定义首页时，可从 `astro-theme-yinyang/layout` 导入 `SiteLayout` 复用页头、外观偏好、字体与 SEO 配置（可传入 `schemaType` 等属性，或通过 `slot="head"` 追加页面级 `<head>` 标签）。
 
 ## 主题仓库开发
 
@@ -65,8 +67,8 @@ pnpm dev
 
 ## 写作
 
-- Blog 放在 `src/content/posts/<slug>/index.md`，支持多级目录。填写 `title` 和 `date`，描述和标签可选。
-- Notes 放在 `src/content/notes/YYYY-MM/NNN.md`。填写 `date`，标题可省略，标签使用 `tags`。来源可写在 `source`。
+- Blog 放在 `src/content/posts/<slug>/index.md`，支持多级目录。填写 `title` 和 `date`，`updated`、`description`、`tags`、`cover` 和 `coverAlt` 可选。
+- Notes 放在 `src/content/notes/YYYY-MM/NNN.md`。填写 `date`，标题可省略，标签使用 `tags`，来源可写在 `source`，同样支持 `updated`、`cover` 和 `coverAlt`。
 - `/notes/` 从最新月份开始连续阅读。可用 `/notes/YYYY-MM/` 分享某月，归档月份按 `date` 和站点时区确定。`postsPerPage` 仅影响 Notes 标签页。
 - 可用 `lang` 声明标题与正文的语言，例如 `lang: en`。省略时继承站点语言。正文中的局部语言可继续用 HTML 的 `lang` 属性声明。
 - 确认首张位图是首屏主要内容后，可在 Blog 条目中设置 `priorityImage: true`，让详情页提前请求这张图。

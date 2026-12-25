@@ -8,8 +8,7 @@ import { entryPath, entryTitle } from "../core/publishing/content"
 import { dateParts } from "../core/publishing/content-format"
 import { articleEditUrl } from "../core/publishing/edit-page"
 import { resolveResourceUrl } from "../core/markdown/resources"
-import { basePath } from "../core/publishing/content-format"
-import { ogPathForEntry } from "../core/publishing/og-image"
+import { ogUrlForEntry } from "../core/publishing/og-image"
 import type { MarkdownContent, RenderedEntry } from "../core/publishing/entry-render"
 import type { Entry } from "../core/publishing/content"
 import { site } from "../site.config"
@@ -30,7 +29,7 @@ const origin = Astro.site ?? new URL("https://example.com")
 const image = entry.data.cover
   ? resolveResourceUrl(entry.data.cover, new URL(href, origin), import.meta.env.BASE_URL).href
   : site.seo.ogImage === true
-    ? new URL(basePath(ogPathForEntry(entry)), origin).href
+    ? ogUrlForEntry(entry, origin, import.meta.env.BASE_URL)
     : undefined
 const imageAuto = !entry.data.cover && site.seo.ogImage === true
 const ai = entry.data.ai
@@ -45,8 +44,10 @@ const dateLabel = `${year}.${month}.${day}${time ? ` · ${time}` : ""}`
   title={title}
   description={description}
   image={image}
+  imageAlt={entry.data.coverAlt}
   imageAuto={imageAuto}
   publishedTime={date}
+  modifiedTime={entry.data.updated}
   tags={entry.data.tags}
   lang={entry.data.lang}
   markdownHref={site.originalMarkdown ? href + "index.md" : undefined}

@@ -18,6 +18,7 @@ export default defineConfig({
       // Notes 标签页每页条数
       postsPerPage: 30,
       // 为详情页与首页、标签、Notes、月份及分页路径输出对应 index.md
+      // 也可传对象细分控制：{ frontmatter: false, indexNotice: false }（原样保留源文件）或 { indexNotice: "> 完整索引见 {llmsUrl}" }
       originalMarkdown: true,
       // 取消注释并填入 owner/repo 后显示“编辑原文”和文末纠错链接（默认也会读取 GITHUB_REPOSITORY）
       // editPage: { repository: "owner/repo", branch: "main" },
@@ -47,6 +48,8 @@ export default defineConfig({
         homeSchemaType: "Blog",
         // 自动生成 1200×630 OG 分享卡片；传入字符串可指定静态默认图（如 "/og-default.png"），设为 false 禁用
         ogImage: true
+        // 可选站点所有权验证 meta，按 <meta name> 键值对填写
+        // verification: { "google-site-verification": "..." }
       }
     })
   ]

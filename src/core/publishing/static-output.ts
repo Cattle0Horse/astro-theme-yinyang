@@ -6,6 +6,7 @@ import { entryPath, entryTitle, published } from "./content"
 import type { Entry, Section } from "./content"
 import { basePath } from "./content-format"
 import { publishedAttachments } from "./attachments"
+import { entryMarkdown, siteOrigin } from "./markdown-pages"
 import { site } from "../../site.config"
 
 const types: Record<string, string> = {
@@ -46,7 +47,7 @@ export async function feed(section: Section, origin: URL) {
   })
 }
 
-type StaticAsset = { file: string } | { body: string }
+type StaticAsset = { file: string } | { body: string } | { markdown: { file: string; path: string } }
 
 export async function staticFiles() {
   const paths = new Map<string, { params: { section: Section; asset: string }; props: { source: StaticAsset } }>()
@@ -55,7 +56,7 @@ export async function staticFiles() {
     if (entry.body) add(entry, "body.md", { body: entry.body })
     if (!entry.filePath) continue
     const source = resolve(entry.filePath)
-    if (site.originalMarkdown) add(entry, "index.md", { file: source })
+    if (site.originalMarkdown) add(entry, "index.md", { markdown: { file: source, path: entryPath(entry) } })
     for (const { path, file } of (await publishedAttachments(entry)).values()) {
       add(entry, path, { file })
     }
@@ -106,8 +107,14 @@ async function optimizeImage(file: string, ext: string): Promise<Uint8Array> {
   }
 }
 
-export async function staticResponse(source: StaticAsset) {
+export async function staticResponse(source: StaticAsset, origin?: URL) {
   if ("body" in source) return new Response(source.body, { headers: { "Content-Type": types[".md"] } })
+  if ("markdown" in source) {
+    const resolvedOrigin = siteOrigin(origin)
+    const raw = await readFile(source.markdown.file, "utf8")
+    const canonical = new URL(source.markdown.path, resolvedOrigin).href
+    return new Response(entryMarkdown(raw, canonical, resolvedOrigin), { headers: { "Content-Type": types[".md"] } })
+  }
   const { file } = source
   const ext = extname(file).toLowerCase()
   const contentType = types[ext] ?? "application/octet-stream"

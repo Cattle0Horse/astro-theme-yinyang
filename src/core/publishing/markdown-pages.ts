@@ -1,4 +1,5 @@
 import type { CollectionEntry } from "astro:content"
+import { formatEntryMarkdown } from "../markdown/entry-source"
 import { entryPath, entryTitle, noteCalendar, published, tagsFor, tagsPath, type Entry, type Section } from "./content"
 import { basePath, dateParts } from "./content-format"
 import { site } from "../../site.config"
@@ -29,6 +30,19 @@ function escapeLinkLabel(text: string) {
 
 function mdLink(label: string, path: string, origin: URL) {
   return `[${escapeLinkLabel(label)}](${absoluteUrl(path, origin)})`
+}
+
+export function entryMarkdown(raw: string, canonicalUrl: string, origin: URL) {
+  if (!site.originalMarkdown) return raw
+  const { frontmatter, indexNotice } = site.originalMarkdown
+  const llmsUrl = site.llms || typeof indexNotice === "string" ? absoluteUrl(basePath("llms.txt"), origin) : undefined
+  return formatEntryMarkdown(raw, {
+    canonical: canonicalUrl,
+    author: site.author,
+    frontmatter,
+    indexNotice,
+    llmsUrl
+  })
 }
 
 function formatDate(value: string) {
@@ -77,8 +91,9 @@ export async function homeMarkdown(origin: URL) {
 export async function tagIndexMarkdown(section: Section, origin: URL) {
   const tags = tagsFor(await published(section))
   const title = section === "notes" ? "Notes 标签" : "Blog 标签"
-  const back = section === "notes" ? mdLink("Notes", basePath("notes/index.md"), origin) : mdLink("Blog 首页", basePath("index.md"), origin)
-  const lines = [`# ${title}`, "", `返回 ${back}`]
+  const nav = [section === "notes" ? mdLink("Notes", basePath("notes/index.md"), origin) : mdLink("Blog 首页", basePath("index.md"), origin)]
+  if (site.llms) nav.push(mdLink("LLMs", basePath("llms.txt"), origin))
+  const lines = [`# ${title}`, "", `返回 ${nav.join(" · ")}`]
   if (!tags.length) {
     lines.push("", "暂无标签")
   } else {
@@ -91,8 +106,9 @@ export async function tagIndexMarkdown(section: Section, origin: URL) {
 }
 
 export function blogTagMarkdown(label: string, entries: readonly CollectionEntry<"posts">[], origin: URL) {
-  const nav = `返回 ${mdLink("Blog 标签", tagsPath("posts") + "index.md", origin)} · ${mdLink("Blog 首页", basePath("index.md"), origin)}`
-  const lines = [`# #${label}`, "", nav]
+  const links = [mdLink("Blog 标签", tagsPath("posts") + "index.md", origin), mdLink("Blog 首页", basePath("index.md"), origin)]
+  if (site.llms) links.push(mdLink("LLMs", basePath("llms.txt"), origin))
+  const lines = [`# #${label}`, "", `返回 ${links.join(" · ")}`]
   appendGroupedPosts(lines, entries, origin)
   return lines.join("\n") + "\n"
 }
@@ -100,13 +116,13 @@ export function blogTagMarkdown(label: string, entries: readonly CollectionEntry
 export async function notesHomeMarkdown(origin: URL) {
   const notes = await published("notes")
   const { months, groups } = noteCalendar(notes)
-  const lines = [
-    "# Notes",
-    "",
+  const nav = [
     `- ${mdLink("Blog 首页", basePath("index.md"), origin)}`,
     `- ${mdLink("Notes 标签", tagsPath("notes") + "index.md", origin)}`,
     `- ${mdLink("Notes RSS", basePath("notes/index.xml"), origin)}`
   ]
+  if (site.llms) nav.push(`- ${mdLink("LLMs", basePath("llms.txt"), origin)}`)
+  const lines = ["# Notes", "", ...nav]
   if (!months.length) {
     lines.push("", "暂无内容")
     return lines.join("\n") + "\n"
@@ -129,6 +145,7 @@ export function notesMonthMarkdown(month: string, months: readonly string[], ent
   const nav = [mdLink("Notes", basePath("notes/index.md"), origin), mdLink("Notes 标签", tagsPath("notes") + "index.md", origin)]
   if (newer) nav.push(mdLink(`较新月份 ${newer}`, basePath(`notes/${newer}/index.md`), origin))
   if (older) nav.push(mdLink(`更早月份 ${older}`, basePath(`notes/${older}/index.md`), origin))
+  if (site.llms) nav.push(mdLink("LLMs", basePath("llms.txt"), origin))
   const lines = [`# Notes · ${month}`, "", nav.join(" · "), ""]
   for (const entry of entries) lines.push(formatEntryItem(entry, origin))
   return lines.join("\n") + "\n"
@@ -136,8 +153,9 @@ export function notesMonthMarkdown(month: string, months: readonly string[], ent
 
 export function notesTagMarkdown(label: string, root: string, entries: readonly CollectionEntry<"notes">[], current: number, total: number, origin: URL) {
   const title = current > 1 ? `#${label}（第 ${current} 页）` : `#${label}`
-  const nav = `返回 ${mdLink("Notes 标签", tagsPath("notes") + "index.md", origin)} · ${mdLink("Notes", basePath("notes/index.md"), origin)}`
-  const lines = [`# ${title}`, "", nav]
+  const links = [mdLink("Notes 标签", tagsPath("notes") + "index.md", origin), mdLink("Notes", basePath("notes/index.md"), origin)]
+  if (site.llms) links.push(mdLink("LLMs", basePath("llms.txt"), origin))
+  const lines = [`# ${title}`, "", `返回 ${links.join(" · ")}`]
   if (total > 1) {
     const pagePath = (page: number) => (page === 1 ? root + "index.md" : `${root}page/${page}/index.md`)
     const pagination: string[] = []

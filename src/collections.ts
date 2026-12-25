@@ -44,6 +44,7 @@ const date = z
   .refine(validDate, "Use YYYY-MM-DD or an ISO timestamp with a timezone")
 const common = {
   date,
+  updated: date.optional(),
   tags: z.array(z.string().trim().min(1)).default([]),
   draft: z.boolean().default(false),
   lang: z
@@ -60,7 +61,8 @@ const common = {
   description: z.string().optional(),
   toc: z.boolean().default(true),
   ai: z.enum(["none", "assisted", "generated"]).optional(),
-  cover: z.string().optional()
+  cover: z.string().optional(),
+  coverAlt: z.string().trim().min(1).optional()
 }
 const posts = defineCollection({
   loader: publishedGlob({ base: "./src/content/posts", pattern: "**/index.md", generateId }),

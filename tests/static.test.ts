@@ -8,6 +8,7 @@ import { fromHtml } from "hast-util-from-html"
 import rehypeKatex from "rehype-katex"
 import remarkMath from "remark-math"
 import { visit } from "unist-util-visit"
+import { formatEntryMarkdown } from "../src/core/markdown/entry-source.ts"
 import { remarkLegacyMath } from "../src/core/markdown/legacy-math.ts"
 import { remarkSidenotes } from "../src/features/reading/sidenotes/sidenotes.markdown.ts"
 import { articleMarkup } from "../src/features/reading/shell/markup.server.ts"
@@ -244,7 +245,11 @@ test("generates 1200x630 PNG OG cards and complete SEO/JSON-LD metadata", async 
   const home = await file("index.html")
   assert.match(home, /property="og:site_name"/u)
   assert.match(home, /property="og:locale" content="zh_CN"/u)
+  assert.match(home, /property="og:image" content="https:\/\/[^"]+\/og\/site\.png\?v=[a-f0-9]{10}"/u)
+  assert.match(home, /property="og:image:alt" content="[^"]+"/u)
   assert.match(home, /name="twitter:card" content="summary_large_image"/u)
+  assert.match(home, /name="twitter:image" content="https:\/\/[^"]+\/og\/site\.png\?v=[a-f0-9]{10}"/u)
+  assert.match(home, /name="twitter:image:alt" content="[^"]+"/u)
   assert.match(home, /name="theme-color" content="#fcf8f0" media="\(prefers-color-scheme: light\)"/u)
   assert.match(home, /name="theme-color" content="#1b1a1d" media="\(prefers-color-scheme: dark\)"/u)
   assert.match(home, /rel="apple-touch-icon"/u)
@@ -253,9 +258,11 @@ test("generates 1200x630 PNG OG cards and complete SEO/JSON-LD metadata", async 
   assert.equal(homeLd["@type"], "Blog")
 
   const post = await file("posts/math-demo/index.html")
-  assert.match(post, /property="og:image" content="https:\/\/[^"]+\/og\/posts\/math-demo\.png"/u)
+  assert.match(post, /property="og:image" content="https:\/\/[^"]+\/og\/posts\/math-demo\.png\?v=[a-f0-9]{10}"/u)
+  assert.match(post, /property="og:image:alt" content="[^"]+"/u)
   assert.match(post, /property="og:image:width" content="1200"/u)
   assert.match(post, /property="article:published_time"/u)
+  assert.match(post, /name="twitter:image:alt" content="[^"]+"/u)
   const postLd = JSON.parse(post.match(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/u)?.[1] ?? "{}") as Record<string, unknown>
   assert.equal(postLd["@type"], "BlogPosting")
   assert.ok(postLd.datePublished)
@@ -264,7 +271,60 @@ test("generates 1200x630 PNG OG cards and complete SEO/JSON-LD metadata", async 
 
   const notFound = await file("404.html")
   assert.doesNotMatch(notFound, /application\/ld\+json/u)
-  assert.doesNotMatch(notFound, /type="text\/markdown"/u)
+  assert.doesNotMatch(notFound, /type="text\/markdown/u)
+  assert.doesNotMatch(notFound, /llms\.txt/u)
+})
+
+test("enriches published entry Markdown with canonical metadata and site index notice without duplicating fields", () => {
+  const raw = "---\ntitle: Demo\ndate: 2026-01-01\n---\n\nHello world.\n"
+  const enriched = formatEntryMarkdown(raw, {
+    canonical: "https://example.com/posts/demo/",
+    author: "YinYang",
+    llmsUrl: "https://example.com/llms.txt"
+  })
+  assert.match(
+    enriched,
+    /^---\ntitle: Demo\ndate: 2026-01-01\nauthor: 'YinYang'\ncanonical: 'https:\/\/example\.com\/posts\/demo\/'\n---\n\n> ## Site Index\n> Fetch the complete site index at: https:\/\/example\.com\/llms\.txt/u
+  )
+  assert.ok(enriched.endsWith("\n\nHello world.\n"))
+
+  const preserved = formatEntryMarkdown("---\ntitle: Demo\nauthor: Custom\ncanonical: https://custom.example/demo/\n---\n\nBody.\n", {
+    canonical: "https://example.com/posts/demo/",
+    author: "YinYang"
+  })
+  assert.equal((preserved.match(/^author:/gmu) ?? []).length, 1)
+  assert.equal((preserved.match(/^canonical:/gmu) ?? []).length, 1)
+  assert.doesNotMatch(preserved, /Site Index/u)
+
+  assert.equal(
+    formatEntryMarkdown(raw, {
+      canonical: "https://example.com/posts/demo/",
+      author: "YinYang",
+      frontmatter: false,
+      indexNotice: false,
+      llmsUrl: "https://example.com/llms.txt"
+    }),
+    raw
+  )
+
+  const noFrontmatterEnrichment = formatEntryMarkdown(raw, {
+    canonical: "https://example.com/posts/demo/",
+    author: "YinYang",
+    frontmatter: false,
+    indexNotice: true,
+    llmsUrl: "https://example.com/llms.txt"
+  })
+  assert.doesNotMatch(noFrontmatterEnrichment, /^canonical:/mu)
+  assert.match(noFrontmatterEnrichment, /> ## Site Index/u)
+
+  const customNotice = formatEntryMarkdown(raw, {
+    canonical: "https://example.com/posts/demo/",
+    author: "YinYang",
+    indexNotice: "> 自定义索引：{llmsUrl}",
+    llmsUrl: "https://example.com/blog/llms.txt"
+  })
+  assert.match(customNotice, /^canonical: 'https:\/\/example\.com\/posts\/demo\/'$/mu)
+  assert.match(customNotice, /\n\n> 自定义索引：https:\/\/example\.com\/blog\/llms\.txt\n\nHello world\.\n$/u)
 })
 
 test("publishes index.md mirrors and alternate markdown links across directory routes", async () => {
@@ -278,11 +338,13 @@ test("publishes index.md mirrors and alternate markdown links across directory r
   const blogTagsMd = await file("tags/index.md")
   assert.match(blogTagsMd, /^# Blog 标签/u)
   assert.match(blogTagsMd, /\/tags\/math\/index\.md\)/u)
+  assert.match(blogTagsMd, /\/llms\.txt\)/u)
 
   const mathTagMd = await file("tags/math/index.md")
   assert.match(mathTagMd, /^# #math/u)
   assert.match(mathTagMd, /\/posts\/math-demo\/index\.md\)/u)
   assert.match(mathTagMd, /\/tags\/index\.md\)/u)
+  assert.match(mathTagMd, /\/llms\.txt\)/u)
 
   const notesMd = await file("notes/index.md")
   assert.match(notesMd, /^# Notes/u)
@@ -290,27 +352,32 @@ test("publishes index.md mirrors and alternate markdown links across directory r
   assert.match(notesMd, /\/notes\/2026-11\/index\.md\)/u)
   assert.match(notesMd, /\/notes\/2026-10\/index\.md\)/u)
   assert.match(notesMd, /\/notes\/2026-11\/001\/index\.md\)/u)
+  assert.match(notesMd, /\/llms\.txt\)/u)
 
   const monthMd = await file("notes/2026-10/index.md")
   assert.match(monthMd, /^# Notes · 2026-10/u)
   assert.match(monthMd, /\/notes\/2026-11\/index\.md\)/u)
   assert.match(monthMd, /\/notes\/2026-08\/index\.md\)/u)
   assert.match(monthMd, /\/notes\/2026-10\/001\/index\.md\)/u)
+  assert.match(monthMd, /\/llms\.txt\)/u)
 
   const notesTagsMd = await file("notes/tags/index.md")
   assert.match(notesTagsMd, /^# Notes 标签/u)
   const paginatedTagEncoded = encodeURIComponent("分页示例")
   assert.match(notesTagsMd, new RegExp(`/notes/tags/${paginatedTagEncoded}/index\\.md\\)`, "u"))
+  assert.match(notesTagsMd, /\/llms\.txt\)/u)
 
   const page1Md = await file("notes/tags/分页示例/index.md")
   assert.match(page1Md, /^# #分页示例/u)
   assert.match(page1Md, new RegExp(`第 1 / 2 页 · \\[下一页\\]\\([^)]+/notes/tags/${paginatedTagEncoded}/page/2/index\\.md\\)`, "u"))
   assert.match(page1Md, /\/notes\/2026-07\/011\/index\.md\)/u)
+  assert.match(page1Md, /\/llms\.txt\)/u)
 
   const page2Md = await file("notes/tags/分页示例/page/2/index.md")
   assert.match(page2Md, /^# #分页示例（第 2 页）/u)
   assert.match(page2Md, new RegExp(`\\[上一页\\]\\([^)]+/notes/tags/${paginatedTagEncoded}/index\\.md\\) · 第 2 / 2 页`, "u"))
   assert.match(page2Md, /\/notes\/2026-07\/001\/index\.md\)/u)
+  assert.match(page2Md, /\/llms\.txt\)/u)
   await assert.rejects(file("notes/tags/分页示例/page/1/index.md"), { code: "ENOENT" })
 
   const alternateChecks: [string, string][] = [
@@ -327,8 +394,16 @@ test("publishes index.md mirrors and alternate markdown links across directory r
   ]
   for (const [htmlPath, expectedHref] of alternateChecks) {
     const html = await file(htmlPath)
-    assert.ok(html.includes(`<link rel="alternate" type="text/markdown" href="${expectedHref}">`), `Missing alternate markdown link in ${htmlPath}`)
-    assert.ok(html.includes(`<link rel="describedby" type="text/markdown" title="LLMs" href="${base}/llms.txt">`), `Missing llms describedby link in ${htmlPath}`)
+    assert.match(
+      html,
+      new RegExp(`<link rel="alternate" type="text/markdown; charset=utf-8" title="[^"]+ — Markdown" href="${expectedHref.replaceAll("/", "\\/")}">`, "u"),
+      `Missing alternate markdown link in ${htmlPath}`
+    )
+    assert.match(
+      html,
+      new RegExp(`<link rel="alternate" type="text/plain" title="[^"]+ — llms\\.txt" href="${(base + "/llms.txt").replaceAll("/", "\\/")}">`, "u"),
+      `Missing llms alternate link in ${htmlPath}`
+    )
   }
 })
 
@@ -358,7 +433,14 @@ test("renders Hugo display math and chemistry without swallowing later sections"
   assert.ok(chemistry.length > 0, "Expected rendered chemistry")
   assert.ok(errors.length > 0, "Expected a visible math error fallback")
   assert.match(errors[0], /\\notacommand/u)
-  assert.equal(await file("posts/math-demo/index.md"), await readFile("src/content/posts/math-demo/index.md", "utf8"))
+  const publishedMd = await file("posts/math-demo/index.md")
+  const rawMd = await readFile("src/content/posts/math-demo/index.md", "utf8")
+  const rawBody = rawMd.replace(/^---[\s\S]*?---\r?\n+/u, "")
+  assert.match(publishedMd, /^author: '[^']+'/mu)
+  assert.match(publishedMd, /^canonical: 'https:\/\/[^']+\/posts\/math-demo\/'/mu)
+  assert.match(publishedMd, /> ## Site Index\n> Fetch the complete site index at: https:\/\/[^/\s]+.*\/llms\.txt/u)
+  assert.ok(publishedMd.includes(rawBody))
+  assert.doesNotMatch(await file("posts/math-demo/body.md"), /Site Index|canonical:/u)
 })
 
 test("ships WOFF2-only KaTeX fonts, subsetted code font, lean sidenote bootstrap, and no duplicated math source", async () => {

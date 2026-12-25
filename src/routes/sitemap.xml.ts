@@ -1,8 +1,26 @@
 import type { APIRoute } from "astro"
-import { entryPath, noteCalendar, published, tagsFor, tagsPath } from "../core/publishing/content"
+import { entryPath, noteCalendar, published, tagsFor, tagsPath, type Entry } from "../core/publishing/content"
 import { basePath } from "../core/publishing/content-format"
 
 const escapeXml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;")
+
+function entryLastmod(entry: Entry) {
+  return entry.data.updated ?? entry.data.date
+}
+
+function latestLastmod(entries: readonly Entry[]) {
+  let latest: string | undefined
+  let latestTime = -Infinity
+  for (const entry of entries) {
+    const value = entryLastmod(entry)
+    const time = Date.parse(value)
+    if (time > latestTime) {
+      latestTime = time
+      latest = value
+    }
+  }
+  return latest
+}
 
 export const GET: APIRoute = async ({ site }) => {
   const origin = site ?? new URL("https://example.com")
@@ -10,15 +28,15 @@ export const GET: APIRoute = async ({ site }) => {
   const notes = await published("notes")
   const { months, groups } = noteCalendar(notes)
   const items: { path: string; lastmod?: string }[] = [
-    { path: basePath(""), lastmod: posts[0]?.data.date },
-    { path: basePath("notes/"), lastmod: notes[0]?.data.date },
-    { path: tagsPath("posts"), lastmod: posts[0]?.data.date },
-    { path: tagsPath("notes"), lastmod: notes[0]?.data.date },
-    ...posts.map((entry) => ({ path: entryPath(entry), lastmod: entry.data.date })),
-    ...months.map((month) => ({ path: basePath(`notes/${month}/`), lastmod: groups.get(month)?.[0]?.data.date })),
-    ...notes.map((entry) => ({ path: entryPath(entry), lastmod: entry.data.date })),
-    ...tagsFor(posts).map(({ id, entries }) => ({ path: tagsPath("posts", id), lastmod: entries[0]?.data.date })),
-    ...tagsFor(notes).map(({ id, entries }) => ({ path: tagsPath("notes", id), lastmod: entries[0]?.data.date }))
+    { path: basePath(""), lastmod: latestLastmod(posts) },
+    { path: basePath("notes/"), lastmod: latestLastmod(notes) },
+    { path: tagsPath("posts"), lastmod: latestLastmod(posts) },
+    { path: tagsPath("notes"), lastmod: latestLastmod(notes) },
+    ...posts.map((entry) => ({ path: entryPath(entry), lastmod: entryLastmod(entry) })),
+    ...months.map((month) => ({ path: basePath(`notes/${month}/`), lastmod: latestLastmod(groups.get(month) ?? []) })),
+    ...notes.map((entry) => ({ path: entryPath(entry), lastmod: entryLastmod(entry) })),
+    ...tagsFor(posts).map(({ id, entries }) => ({ path: tagsPath("posts", id), lastmod: latestLastmod(entries) })),
+    ...tagsFor(notes).map(({ id, entries }) => ({ path: tagsPath("notes", id), lastmod: latestLastmod(entries) }))
   ]
   const unique = new Map<string, string | undefined>()
   for (const { path, lastmod } of items) {

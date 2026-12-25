@@ -12,9 +12,15 @@ export interface RobotsOptions {
   extra?: string
 }
 
+export interface OriginalMarkdownOptions {
+  frontmatter?: boolean
+  indexNotice?: boolean | string
+}
+
 export interface SeoOptions {
   homeSchemaType?: Exclude<SchemaType, "BlogPosting">
   ogImage?: boolean | string
+  verification?: Readonly<Record<string, string>>
 }
 
 const THEME_COLOR_LIGHT = "#fcf8f0"
@@ -59,7 +65,7 @@ export interface ThemeOptions {
   favicon?: string
   appleTouchIcon?: string
   postsPerPage?: number
-  originalMarkdown?: boolean
+  originalMarkdown?: boolean | OriginalMarkdownOptions
   navigation?: readonly NavigationItem[]
   defaultPalette?: PaletteId
   colorScheme?: {
@@ -98,6 +104,22 @@ const defaultPalette = palettes.find(({ id }) => id === preferredPalette)?.id ??
 const favicon = options.favicon ?? defaults.favicon
 const appleTouchIcon = options.appleTouchIcon ?? (favicon.toLowerCase().endsWith(".png") ? favicon : undefined)
 const robots: RobotsOptions | false = options.robots === false ? false : typeof options.robots === "object" ? options.robots : {}
+const originalMarkdown: { frontmatter: boolean; indexNotice: boolean | string } | false =
+  options.originalMarkdown === false
+    ? false
+    : typeof options.originalMarkdown === "object"
+      ? {
+          frontmatter: options.originalMarkdown.frontmatter !== false,
+          indexNotice: typeof options.originalMarkdown.indexNotice === "string" ? options.originalMarkdown.indexNotice.trim() || false : options.originalMarkdown.indexNotice !== false
+        }
+      : { frontmatter: true, indexNotice: true }
+const verification: Record<string, string> = Object.fromEntries(
+  Object.entries(options.seo?.verification ?? {}).flatMap(([name, content]) => {
+    const key = name.trim()
+    const value = content.trim()
+    return key && value ? [[key, value]] : []
+  })
+)
 
 export const site = {
   ...defaults,
@@ -112,6 +134,7 @@ export const site = {
   themeColor: { light: THEME_COLOR_LIGHT, dark: THEME_COLOR_DARK },
   allowPaletteChoice: options.colorScheme?.allowUserChoice !== false,
   postsPerPage: Number.isSafeInteger(postsPerPage) && postsPerPage > 0 ? postsPerPage : defaults.postsPerPage,
+  originalMarkdown,
   editPage: { ...defaults.editPage, ...options.editPage },
   robots,
   sitemap: options.sitemap !== false,
@@ -119,6 +142,7 @@ export const site = {
   manifest: options.manifest !== false,
   seo: {
     homeSchemaType: options.seo?.homeSchemaType ?? "Blog",
-    ogImage: options.seo?.ogImage ?? true
+    ogImage: options.seo?.ogImage ?? true,
+    verification
   }
 }

@@ -93,15 +93,17 @@ try {
     "astro.config.ts": config
       .replace("我的博客", "我的独立博客")
       .replace('author: "作者"', 'author: "作者", favicon: "favicon.svg"')
+      .replace("ogImage: true", 'ogImage: true, verification: { "google-site-verification": "demo-token" }')
+      .replace("originalMarkdown: true", 'originalMarkdown: { indexNotice: "> 完整站点索引：{llmsUrl}" }')
       .replace("postsPerPage: 30", "postsPerPage: 0")
       .replace(/navigation: \[[\s\S]*?\n      \],/u, "navigation: " + JSON.stringify(navigation) + ","),
     "src/assets/icons/custom-notebook.svg": navigationIcon,
     "assets/icons/legacy-feed.svg": legacyIcon,
     "public/favicon.svg": svg,
     "src/pages/about.astro":
-      '---\nimport SiteLayout from "astro-theme-yinyang/layout"\n---\n\n<SiteLayout title="关于" schemaType="WebPage">\n  <section class="shell">\n    <h1 class="section-title">关于本站</h1>\n  </section>\n</SiteLayout>\n',
+      '---\nimport SiteLayout from "astro-theme-yinyang/layout"\n---\n\n<SiteLayout title="关于" schemaType="WebPage">\n  <meta slot="head" name="custom-page-meta" content="about-only" />\n  <section class="shell">\n    <h1 class="section-title">关于本站</h1>\n  </section>\n</SiteLayout>\n',
     "src/content/posts/nested/mine/index.md":
-      '---\ntitle: "我的文章"\ndate: 2026-01-01\ntags: [阅读]\ncover: /favicon.svg\n---\n\n## Sidenote examples\n\n## Sidenote a examples\n\n' +
+      '---\ntitle: "我的文章"\ndate: 2026-01-01\nupdated: 2026-02-01\ntags: [阅读]\ncover: /favicon.svg\ncoverAlt: "自定义封面说明"\n---\n\n## Sidenote examples\n\n## Sidenote a examples\n\n' +
       "$\\ce{H2O}$ [附件](attachment.txt) <!-- sidenote:a -->reference<!-- /sidenote:a -->\n\n:::sidenote{#a}\n## Examples\n\n[Local heading](#examples).\n:::\n",
     "src/content/posts/nested/mine/attachment.txt": "my attachment\n",
     "src/content/notes/2026-01/001.md":
@@ -126,18 +128,27 @@ try {
   assert.equal(JSON.parse(await readFile(installedManifest, "utf8")).description, nextDescription)
   for (const [path, contents] of Object.entries(filesToKeep)) assert.deepEqual(await readFile(join(consumer, path)), Buffer.from(contents), path)
   const article = await output("posts/nested/mine/index.html")
-  assert.match(await output("index.html"), /我的独立博客/u)
+  const homeHtml = await output("index.html")
+  assert.match(homeHtml, /我的独立博客/u)
+  assert.match(homeHtml, /<meta name="google-site-verification" content="demo-token">/u)
+  assert.doesNotMatch(homeHtml, /name="custom-page-meta"/u)
   assert.match(article, /href="\/my-blog\/favicon\.svg"/u)
   assert.doesNotMatch(article, /rel="apple-touch-icon"/u)
   await assert.rejects(readFile(join(consumer, "dist/favicon.ico")), { code: "ENOENT" })
   assert.match(article, /property="og:image" content="https:\/\/example\.com\/my-blog\/favicon\.svg"/u)
+  assert.match(article, /property="og:image:alt" content="自定义封面说明"/u)
+  assert.match(article, /name="twitter:image:alt" content="自定义封面说明"/u)
+  assert.match(article, /property="article:modified_time" content="2026-02-01T00:00:00\.000Z"/u)
+  assert.match(article, /"dateModified":"2026-02-01T00:00:00\.000Z"/u)
   assert.doesNotMatch(article, /property="og:image:width"/u)
   assert.equal(await output("favicon.svg"), svg)
   const about = await output("about/index.html")
   assert.match(about, /关于本站/u)
-  assert.match(about, /property="og:image" content="https:\/\/example\.com\/my-blog\/og\/site\.png"/u)
-  assert.doesNotMatch(about, /rel="alternate" type="text\/markdown"/u)
-  assert.match(about, /<link rel="describedby" type="text\/markdown" title="LLMs" href="\/my-blog\/llms\.txt">/u)
+  assert.match(about, /<meta name="custom-page-meta" content="about-only">/u)
+  assert.match(about, /property="og:image" content="https:\/\/example\.com\/my-blog\/og\/site\.png\?v=[a-f0-9]{10}"/u)
+  assert.match(about, /property="og:image:alt" content="[^"]+"/u)
+  assert.doesNotMatch(about, /rel="alternate" type="text\/markdown/u)
+  assert.match(about, /<link rel="alternate" type="text\/plain" title="我的独立博客 — llms\.txt" href="\/my-blog\/llms\.txt">/u)
   assert.match(await output("robots.txt"), /Sitemap: https:\/\/example\.com\/my-blog\/sitemap\.xml/u)
   assert.match(await output("llms.txt"), /\/my-blog\/posts\/nested\/mine\/index\.md\)/u)
   assert.match(await output("llms.txt"), /\/my-blog\/tags\/index\.md\)/u)
@@ -189,7 +200,12 @@ try {
   const notesFeed = await output("notes/index.xml")
   assert.match(notesFeed, /<language>zh-CN<\/language>/u)
   assert.equal([...notesFeed.matchAll(/<category>阅读<\/category>/gu)].length, 2)
-  assert.equal(await output("notes/2026-01/001/index.md"), filesToKeep["src/content/notes/2026-01/001.md"])
+  const noteMd = await output("notes/2026-01/001/index.md")
+  assert.match(noteMd, /^author: '作者'$/mu)
+  assert.match(noteMd, /^canonical: 'https:\/\/example\.com\/my-blog\/notes\/2026-01\/001\/'$/mu)
+  assert.match(noteMd, /\n\n> 完整站点索引：https:\/\/example\.com\/my-blog\/llms\.txt\n\n/u)
+  assert.ok(noteMd.includes(":::sidenote{#note2}"))
+  assert.doesNotMatch(await output("notes/2026-01/001/body.md"), /完整站点索引|canonical:/u)
   assert.match(detail, /xlink:href="\/my-blog\/notes\/2026-01\/001\/extra\.svg"/u)
   assert.match(detail, /clip-path="url\(#crop\)"/u)
   assert.match(notes, /<clipPath id="entry-notes_2F2026-01_2F001-crop"/u)
@@ -227,7 +243,9 @@ try {
     assert.equal(inlineScripts.filter((script) => script.includes("[data-has-" + feature + "]")).length, 1, feature)
   }
   assert.match(await output("404.html"), /href="\/my-blog\/favicon\.svg"/u)
-  assert.match(await output("sitemap.xml"), /https:\/\/example\.com\/my-blog\/posts\/nested\/mine\//u)
+  const sitemapXml = await output("sitemap.xml")
+  assert.match(sitemapXml, /<loc>https:\/\/example\.com\/my-blog\/posts\/nested\/mine\/<\/loc><lastmod>2026-02-01T00:00:00\.000Z<\/lastmod>/u)
+  assert.match(sitemapXml, /<loc>https:\/\/example\.com\/my-blog\/<\/loc><lastmod>2026-02-01T00:00:00\.000Z<\/lastmod>/u)
   assert.deepEqual(await readdir(join(consumer, "dist/posts")), ["nested"])
   console.log("Theme installed and updated from main without tags. Root and subpath builds passed.")
 } finally {

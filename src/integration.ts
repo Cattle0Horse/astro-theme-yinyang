@@ -15,7 +15,7 @@ import { inlineReading } from "./core/publishing/inline-reading.ts"
 import { morphIconsPlugin } from "./core/publishing/morph-icons-plugin.ts"
 import type { ThemeOptions } from "./site.config.ts"
 
-export type { NavigationItem, RobotsOptions, SchemaType, SeoOptions, ThemeOptions } from "./site.config.ts"
+export type { NavigationItem, OriginalMarkdownOptions, RobotsOptions, SchemaType, SeoOptions, ThemeOptions } from "./site.config.ts"
 
 const routes = {
   "/": "index.astro",
