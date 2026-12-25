@@ -1,9 +1,9 @@
 ---
 import SiteLayout from "../layouts/SiteLayout.astro"
-import { resolveScenes } from "../components/not-found/catalog"
-import notFoundBoot from "../components/not-found/boot.inline.ts?inline-reading"
-import sceneStyles from "../components/not-found/scene.css?inline"
-import { basePath } from "../lib/server/content-format"
+import { resolveScenes } from "../features/not-found/catalog"
+import notFoundBoot from "../features/not-found/boot.inline.ts?inline-reading"
+import sceneStyles from "../features/not-found/scene.css?inline"
+import { basePath } from "../core/publishing/content-format"
 import { site } from "../site.config"
 
 const enabled = resolveScenes(site.notFound?.available)
@@ -39,7 +39,7 @@ const enabled = resolveScenes(site.notFound?.available)
 </SiteLayout>
 
 <script>
-  import { installNotFound } from "../components/not-found/not-found"
+  import { installNotFound } from "../features/not-found/not-found"
 
   installNotFound()
 </script>

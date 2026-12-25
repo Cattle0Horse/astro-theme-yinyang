@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded_by: 0011-astro-native-core-and-vertical-features.md
 scope: architecture
 summary: src/ 按路径编码为 routes、layouts、components、lib/{server,client}、lib/markdown 单向无环 DAG，物理隔离构建期与浏览器端依赖
 ---

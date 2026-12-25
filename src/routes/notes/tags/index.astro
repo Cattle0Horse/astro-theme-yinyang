@@ -1,6 +1,6 @@
 ---
 import TagIndex from "../../../layouts/TagIndex.astro"
-import { published, tagsFor } from "../../../lib/server/content"
+import { published, tagsFor } from "../../../core/publishing/content"
 ---
 
 <TagIndex section="notes" tags={tagsFor(await published("notes"))} />

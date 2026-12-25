@@ -1,0 +1,55 @@
+---
+import { entryPath } from "../../core/publishing/content"
+import type { dateParts } from "../../core/publishing/content-format"
+import { notePreview, type RenderedNote } from "../../core/publishing/entry-render"
+import EntryTags from "../../core/ui/EntryTags.astro"
+import EntryTitle from "../../core/ui/EntryTitle.astro"
+import NoteSources from "./NoteSources.astro"
+import { viewPaths } from "./view-icons"
+
+interface Props extends RenderedNote {
+  date: ReturnType<typeof dateParts>
+  layout: "day" | "tag"
+}
+
+const { entry, rendered, date, layout } = Astro.props
+const href = entryPath(entry)
+const preview = layout === "day" ? notePreview(Astro.props) : undefined
+const day = date.month + "." + date.day
+const time = layout === "day" ? date.time || day : day + (date.time && " · " + date.time)
+const timestamp = `${date.year}-${date.month}-${date.day} ${date.time}`
+---
+
+<article class="timeline-item note-entry" data-entry-preview={href} data-wrap-check={preview?.measure ? "" : undefined}>
+  <header>
+    {entry.data.title && (
+      <h3 class="note-entry-title">
+        <a href={href} class="entry-name" data-astro-prefetch="tap">
+          <EntryTitle title={entry.data.title} lang={entry.data.lang} />
+        </a>
+      </h3>
+    )}
+    <div class="entry-facts">
+      <a class="note-entry-time" href={href} data-astro-prefetch="tap" aria-label={layout === "day" ? timestamp + "，单独阅读" : undefined}>
+        <time datetime={entry.data.date} data-entry-part="time">
+          {time}
+        </time>
+      </a>
+      <EntryTags entry={entry} embedded />
+      <NoteSources source={entry.data.source} />
+    </div>
+    {preview && (
+      <button type="button" class="entry-toggle" disabled hidden={!preview.toggle} aria-expanded="true" aria-controls={rendered.scope} aria-label={timestamp + " 短记正文"}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d={viewPaths.down}></path>
+        </svg>
+      </button>
+    )}
+  </header>
+  <slot />
+  {preview?.excerpt && (
+    <div class="brief-excerpt" hidden>
+      {preview.excerpt}
+    </div>
+  )}
+</article>

@@ -12,9 +12,9 @@
   },
   "files": [
     "src/assets",
-    "src/components",
+    "src/core",
+    "src/features",
     "src/layouts",
-    "src/lib",
     "src/routes",
     "src/styles",
     "src/inline-reading.d.ts",

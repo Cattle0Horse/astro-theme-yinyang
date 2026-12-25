@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro"
-import { staticFiles, staticResponse } from "../../lib/server/static-output"
+import { staticFiles, staticResponse } from "../../core/publishing/static-output"
 
 export const getStaticPaths = staticFiles
 

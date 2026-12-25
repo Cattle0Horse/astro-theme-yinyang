@@ -1,0 +1,26 @@
+---
+import { parseChineseTitle } from "../publishing/budoux"
+import { site } from "../../site.config"
+
+interface Props {
+  title: string
+  lang?: string
+}
+
+const { title, lang } = Astro.props
+const language = (lang ?? site.language).toLowerCase()
+let phrases = [title]
+if (/^zh(?:-|$)/u.test(language)) {
+  const traditional = /(?:^|-)(?:hant|tw|hk|mo)(?:-|$)/u.test(language)
+  phrases = parseChineseTitle(title, traditional)
+}
+---
+
+<span data-entry-part="title" class:list={[phrases.length > 1 && "entry-title-phrases"]} {lang}>
+  {phrases.map((phrase, index) => (
+    <>
+      {index > 0 && <wbr />}
+      {phrase}
+    </>
+  ))}
+</span>

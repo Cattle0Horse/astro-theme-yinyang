@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro"
-import { entryPath, entryTitle, published } from "../lib/server/content"
+import { entryPath, entryTitle, published } from "../core/publishing/content"
 
 export const GET: APIRoute = async () => {
   const posts = await published("posts")

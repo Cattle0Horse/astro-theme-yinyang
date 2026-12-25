@@ -21,7 +21,7 @@
 - **模块与文件命名**：
   - Astro 页面、布局与静态视图组件使用 `PascalCase.astro`；
   - TypeScript 模块与样式表使用 `kebab-case.ts` / `kebab-case.css`；
-  - 经 `inlineReading()` 打包为构建期内联 IIFE 的启动脚本固定以 `.inline.ts` 结尾，非内联客户端模块禁止无绑定顶层副作用导入，须显式导出幂等的 `install*()`；
+  - 特性目录内的构建期模块固定以 `.server.ts` 结尾、纯 AST 插件以 `.markdown.ts` 结尾；经 `inlineReading()` 打包为构建期内联 IIFE 的启动脚本固定以 `.inline.ts` 结尾，非内联客户端模块禁止无绑定顶层副作用导入，须显式导出幂等的 `install*()`；
   - `src/` 下禁止创建 `util`、`utils`、`helper`、`helpers`、`common`、`shared`、`manager` 等空泛命名的目录或文件；
   - 私有护栏与变更路由脚本归 `.agents/scripts/*.mjs`，对应单测归 `.agents/scripts/*.test.mjs`。
 - **注释写 Why，不写 What 或 History**：

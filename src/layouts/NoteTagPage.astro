@@ -1,9 +1,10 @@
 ---
 import { ChevronLeft, ChevronRight } from "lucide"
-import LucideIcon from "../components/LucideIcon.astro"
-import { groupNotes, type MarkdownContent, type RenderedNote } from "../lib/server/entry-render"
+import LucideIcon from "../core/ui/LucideIcon.astro"
+import { groupNotes, type MarkdownContent, type RenderedNote } from "../core/publishing/entry-render"
 import ReadingEntries from "./ReadingEntries.astro"
-import NoteEntry from "../components/notes/NoteEntry.astro"
+import ArticleBody from "../features/reading/shell/ArticleBody.astro"
+import NoteEntry from "../features/notes/NoteEntry.astro"
 
 interface Props {
   entries: RenderedNote["entry"][]
@@ -30,7 +31,9 @@ const numbered = (page: number) => (page === 1 ? root : root + "page/" + page + 
           <section class="timeline-group">
             <h2 class="timeline-heading">{month}</h2>
             {group.map((note) => (
-              <NoteEntry {...note} layout="tag" />
+              <NoteEntry {...note} layout="tag">
+                <ArticleBody entry={note.entry} rendered={note.rendered} />
+              </NoteEntry>
             ))}
           </section>
         ))}

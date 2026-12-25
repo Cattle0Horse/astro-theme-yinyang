@@ -1,7 +1,7 @@
 ---
 import SiteLayout from "../../layouts/SiteLayout.astro"
-import PostTimeline from "../../components/PostTimeline.astro"
-import { published, tagsFor } from "../../lib/server/content"
+import PostTimeline from "../../features/blog/PostTimeline.astro"
+import { published, tagsFor } from "../../core/publishing/content"
 
 export async function getStaticPaths() {
   return tagsFor(await published("posts")).map(({ id, label, entries }) => ({ params: { tag: id }, props: { label, entries } }))

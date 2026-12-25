@@ -27,9 +27,8 @@ const NODE_AND_HOST_PACKAGES = new Set([
 const BROWSER_FORBIDDEN_PACKAGES = new Set([...NODE_AND_HOST_PACKAGES, "@astrojs/markdown-remark"])
 const FORBIDDEN_THEME_PACKAGES = new Set(["react", "react-dom", "react-dom/server", "@astrojs/react", "lucide-react"])
 const FORBIDDEN_PACKAGE_FILES = new Set([".agents", "justfile", "prek.toml", ".rumdl.toml", "tests", "starter", "src/content", "src/content.config.ts"])
-const SSR_COMPONENT_TS = new Set(["src/components/header/navigation.ts"])
 const ALLOWED_ROOT_SRC_FILES = new Set(["src/integration.ts", "src/collections.ts", "src/content.config.ts", "src/site.config.ts", "src/inline-reading.d.ts"])
-const PROTOCOL_MODULE = "src/lib/client/runtime/protocol.ts"
+const PROTOCOL_MODULE = "src/core/runtime/protocol.ts"
 
 function toPosix(path) {
   return path.replaceAll("\\", "/")
@@ -130,6 +129,13 @@ async function listSrcFiles(rootDir) {
   return { files: files.sort(), directories: directories.sort() }
 }
 
+function featureNameOf(rel) {
+  if (!rel.startsWith("src/features/")) return null
+  const rest = rel.slice("src/features/".length)
+  const slash = rest.indexOf("/")
+  return slash === -1 ? null : rest.slice(0, slash)
+}
+
 function classifyLayer(rel) {
   if (rel === "src/integration.ts") return "integration"
   if (rel === "src/collections.ts") return "collections"
@@ -138,37 +144,46 @@ function classifyLayer(rel) {
   if (rel === "src/inline-reading.d.ts") return "ambient"
   if (rel.startsWith("src/routes/")) return "routes"
   if (rel.startsWith("src/layouts/")) return "layouts"
-  if (rel.startsWith("src/components/")) return "components"
-  if (rel.startsWith("src/lib/server/")) return "lib-server"
-  if (rel.startsWith("src/lib/markdown/")) return "lib-markdown"
-  if (rel.startsWith("src/lib/client/")) {
-    return rel.slice("src/lib/client/".length).includes("/") ? "lib-client" : "lib-client-root-invalid"
-  }
-  if (rel.startsWith("src/lib/")) return "lib-root-invalid"
+  if (rel.startsWith("src/features/")) return featureNameOf(rel) ? "feature" : "features-root-invalid"
+  if (rel.startsWith("src/core/publishing/")) return "core-publishing"
+  if (rel.startsWith("src/core/markdown/")) return "core-markdown"
+  if (rel.startsWith("src/core/runtime/")) return "core-runtime"
+  if (rel.startsWith("src/core/ui/")) return "core-ui"
+  if (rel.startsWith("src/core/")) return "core-root-invalid"
   if (rel.startsWith("src/styles/")) return "styles"
   if (rel.startsWith("src/assets/")) return "assets"
   return "src-root-invalid"
 }
 
 const ALLOWED_LOCAL_TARGETS = {
-  routes: new Set(["routes", "layouts", "components", "lib-server", "lib-markdown", "lib-client", "config", "assets", "styles"]),
-  layouts: new Set(["layouts", "components", "lib-server", "lib-markdown", "lib-client", "config", "styles"]),
-  components: new Set(["components", "lib-server", "lib-markdown", "lib-client", "config", "styles"]),
-  "lib-server": new Set(["lib-server", "lib-markdown", "config", "assets"]),
-  "lib-markdown": new Set(["lib-markdown"]),
-  "lib-client": new Set(["lib-client"]),
-  integration: new Set(["lib-server", "lib-markdown", "config"]),
+  routes: new Set(["routes", "layouts", "feature", "core-publishing", "core-markdown", "core-runtime", "core-ui", "config", "assets", "styles"]),
+  layouts: new Set(["layouts", "feature", "core-publishing", "core-markdown", "core-runtime", "core-ui", "config", "styles"]),
+  feature: new Set(["feature", "core-publishing", "core-markdown", "core-runtime", "core-ui", "config", "styles"]),
+  "core-publishing": new Set(["core-publishing", "core-markdown", "config", "assets"]),
+  "core-markdown": new Set(["core-markdown"]),
+  "core-runtime": new Set(["core-runtime"]),
+  "core-ui": new Set(["core-ui", "core-runtime", "core-publishing", "config", "styles"]),
+  integration: new Set(["core-publishing", "core-markdown", "feature", "config"]),
   collections: new Set(["collections"]),
   "content-config": new Set(["collections"]),
   config: new Set(["config"]),
   ambient: new Set(["ambient"])
 }
 
+function isServerModule(rel) {
+  return rel.startsWith("src/core/publishing/") || rel.endsWith(".server.ts")
+}
+
+function isMarkdownModule(rel) {
+  return rel.startsWith("src/core/markdown/") || rel.endsWith(".markdown.ts")
+}
+
 function isBrowserScript(rel) {
-  if (rel.startsWith("src/lib/client/")) return true
+  if (rel.startsWith("src/core/runtime/")) return true
+  if (rel.startsWith("src/core/ui/") && rel.endsWith(".ts")) return true
   if (rel.startsWith("src/layouts/") && rel.endsWith(".ts")) return true
-  if (rel.startsWith("src/components/") && (rel.endsWith(".ts") || rel.endsWith(".tsx"))) {
-    return !SSR_COMPONENT_TS.has(rel)
+  if (rel.startsWith("src/features/") && rel.endsWith(".ts")) {
+    return !rel.endsWith(".server.ts") && !rel.endsWith(".markdown.ts")
   }
   return false
 }
@@ -257,18 +272,18 @@ export async function checkBoundaries(rootDir) {
     const layer = classifyLayer(rel)
 
     const stem = basename(rel, extname(rel))
-      .replace(/\.inline$/u, "")
+      .replace(/\.(?:inline|server|markdown)$/u, "")
       .toLowerCase()
     if (BANNED_NAMES.has(stem)) {
       errors.push(`${rel}: 禁止使用空泛模块名 "${stem}"`)
     }
 
-    if (layer === "lib-root-invalid") {
-      errors.push(`${rel}: src/lib/ 根目录禁止散落模块，请归入 src/lib/server/、src/lib/markdown/ 或 src/lib/client/`)
-    } else if (layer === "lib-client-root-invalid") {
-      errors.push(`${rel}: src/lib/client/ 根目录禁止散落模块，请归入领域子目录（如 runtime/、appearance/、reading/、sidenotes/、images/、annotations/）`)
+    if (layer === "core-root-invalid") {
+      errors.push(`${rel}: src/core/ 根目录禁止散落模块，请归入 src/core/publishing/、src/core/markdown/、src/core/runtime/ 或 src/core/ui/`)
+    } else if (layer === "features-root-invalid") {
+      errors.push(`${rel}: src/features/ 根目录禁止散落模块，请归入具体特性子目录（如 appearance/、header/、blog/、reading/、notes/、not-found/）`)
     } else if (layer === "src-root-invalid" && !ALLOWED_ROOT_SRC_FILES.has(rel)) {
-      errors.push(`${rel}: src/ 根目录仅允许保留主题入口文件`)
+      errors.push(`${rel}: src/ 根目录仅允许保留主题入口文件与标准目录（routes/、layouts/、core/、features/、styles/、assets/）`)
     }
 
     const content = await readFile(file, "utf8")
@@ -292,8 +307,8 @@ export async function checkBoundaries(rootDir) {
         if (isBrowserScript(rel) && isForbiddenPackage(specifier, BROWSER_FORBIDDEN_PACKAGES)) {
           errors.push(`${rel}:${line}: 浏览器端模块禁止导入 Node 或构建专用依赖 "${specifier}"`)
         }
-        if (layer === "lib-markdown" && isForbiddenPackage(specifier, NODE_AND_HOST_PACKAGES)) {
-          errors.push(`${rel}:${line}: src/lib/markdown/ 禁止导入 Node 或 Astro 宿主依赖 "${specifier}"`)
+        if (isMarkdownModule(rel) && isForbiddenPackage(specifier, NODE_AND_HOST_PACKAGES)) {
+          errors.push(`${rel}:${line}: Markdown AST 模块禁止导入 Node 或 Astro 宿主依赖 "${specifier}"`)
         }
         continue
       }
@@ -322,8 +337,24 @@ export async function checkBoundaries(rootDir) {
         errors.push(`${rel}:${line}: 分层越界 ${layer} -> ${targetLayer} (${target})`)
       }
 
-      if (isBrowserScript(rel) && targetLayer === "lib-server") {
+      if (layer === "feature" && targetLayer === "feature") {
+        const sourceFeature = featureNameOf(rel)
+        const targetFeature = featureNameOf(target)
+        if (sourceFeature && targetFeature && sourceFeature !== targetFeature) {
+          errors.push(`${rel}:${line}: 禁止平级特性互相导入 features/${sourceFeature} -> features/${targetFeature} (${target})`)
+        }
+      }
+
+      if (isBrowserScript(rel) && isServerModule(target)) {
         errors.push(`${rel}:${line}: 浏览器端脚本禁止导入构建期模块 (${target})`)
+      }
+
+      if (isServerModule(rel) && isBrowserScript(target)) {
+        errors.push(`${rel}:${line}: 构建期模块禁止导入浏览器端脚本 (${target})`)
+      }
+
+      if (isMarkdownModule(rel) && !isMarkdownModule(target)) {
+        errors.push(`${rel}:${line}: Markdown AST 模块禁止导入非 Markdown 模块 (${target})`)
       }
     }
 

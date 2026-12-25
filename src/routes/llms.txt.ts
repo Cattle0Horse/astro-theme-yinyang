@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro"
-import { entryPath, entryTitle, published } from "../lib/server/content"
-import { basePath } from "../lib/server/content-format"
+import { entryPath, entryTitle, published } from "../core/publishing/content"
+import { basePath } from "../core/publishing/content-format"
 import { site } from "../site.config"
 
 export const GET: APIRoute = async ({ site: astroSite }) => {

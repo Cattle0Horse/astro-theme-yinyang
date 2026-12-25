@@ -6,12 +6,12 @@ summary: 全仓移除 React 运行时与 peer 依赖，浏览器端采用统一�
 
 ## 结论
 
-- 主题全仓不引入 `react`、`react-dom`、`@astrojs/react` 与 `lucide-react`：构建期图标改用纯数据 `lucide` SVG 序列化（`src/lib/server/icons.ts` + `LucideIcon.astro`），`CopyText` 与 `IconButton` 均为原生 `.astro` 静态组件，互动 404 的 10 个场景与控制器改为纯 TypeScript 动态加载模块；消费站 `starter/` 与 `package.json` 的 `peerDependencies` 仅保留 `astro`。
-- `src/lib/client/` 按内聚领域拆分为子目录（`runtime/`、`appearance/`、`reading/`、`sidenotes/`、`images/`、`annotations/`），`src/components/` 按特性目录共置（`appearance/`、`header/`、`notes/`、`not-found/`、`ui/`），根目录不散落领域模块；内联 IIFE 启动脚本统一后缀为 `*.inline.ts`，非内联客户端模块禁止无绑定顶层副作用导入并统一显式导出幂等 `install*()`。
+- 主题全仓不引入 `react`、`react-dom`、`@astrojs/react` 与 `lucide-react`：构建期图标改用纯数据 `lucide` SVG 序列化（`src/core/publishing/icons.ts` + `src/core/ui/LucideIcon.astro`），`CopyText` 与 `IconButton` 均为原生 `.astro` 静态组件，互动 404 的 10 个场景与控制器改为纯 TypeScript 动态加载模块；消费站 `starter/` 与 `package.json` 的 `peerDependencies` 仅保留 `astro`。
+- 内联 IIFE 启动脚本统一后缀为 `*.inline.ts`，非内联客户端模块禁止无绑定顶层副作用导入并统一显式导出幂等 `install*()`。
 - 浏览器端状态同步与生命周期清理统一建立在三项基础原语之上：
-  1. `src/lib/client/runtime/protocol.ts` 集中声明全部跨模块自定义事件、`history.state` 结构与文档/元素注册表，静态边界检查拦截模块外散写的 `new CustomEvent` 与 `Symbol.for`；
-  2. `src/lib/client/runtime/scope.ts`（`createScope`）统一托管事件监听、定时器、动画帧、观察器与响应式副作用的销毁；
-  3. `src/lib/client/runtime/signals.ts` 引入轻量 `@preact/signals-core`，在多状态联动模块（`components/appearance/controls.ts`、`components/notes/views.ts` 与互动 404 场景）中用派生计算与自动副作用替代分散的手动 DOM 同步；长生命周期异步协调器（`components/notes/stream.ts`）用可辨识联合类型显式表达互斥状态机。
+  1. `src/core/runtime/protocol.ts` 集中声明全部跨模块自定义事件、`history.state` 结构与文档/元素注册表，静态边界检查拦截模块外散写的 `new CustomEvent` 与 `Symbol.for`；
+  2. `src/core/runtime/scope.ts`（`createScope`）统一托管事件监听、定时器、动画帧、观察器与响应式副作用的销毁；
+  3. `src/core/runtime/signals.ts` 引入轻量 `@preact/signals-core`，在多状态联动模块（`features/appearance/controls.ts`、`features/notes/views.ts` 与互动 404 场景）中用派生计算与自动副作用替代分散的手动 DOM 同步；长生命周期异步协调器（`features/notes/stream.ts`）用可辨识联合类型显式表达互斥状态机。
 
 ## 否决的方案
 

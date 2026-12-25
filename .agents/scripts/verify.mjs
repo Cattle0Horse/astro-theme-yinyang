@@ -70,20 +70,22 @@ function selectBrowserSpecsForFile(file) {
     if (file.endsWith(".spec.ts")) return [file]
     return null
   }
-  if (file.startsWith("src/components/not-found/") || file === "src/routes/404.astro" || file === "src/routes/404-articles.json.ts") {
+  if (file.startsWith("src/features/not-found/") || file === "src/routes/404.astro" || file === "src/routes/404-articles.json.ts") {
     return ["tests/browser/not-found.spec.ts"]
   }
-  if (file.startsWith("src/components/notes/") || file === "src/layouts/NoteTimeline.astro" || file === "src/layouts/NoteTagPage.astro" || file.startsWith("src/routes/notes/")) {
+  if (file.startsWith("src/features/notes/") || file === "src/layouts/NoteTimeline.astro" || file === "src/layouts/NoteTagPage.astro" || file.startsWith("src/routes/notes/")) {
     return ["tests/browser/pagination.spec.ts", "tests/browser/entry-transition.spec.ts"]
   }
   if (file === "src/layouts/entry-transition.ts" || file === "src/layouts/entry-motion.ts") {
     return ["tests/browser/entry-transition.spec.ts"]
   }
   if (
-    file.startsWith("src/lib/client/") ||
-    file.startsWith("src/components/Article") ||
-    file.startsWith("src/components/Reading") ||
-    file === "src/components/CopyText.astro" ||
+    file.startsWith("src/features/reading/") ||
+    file.startsWith("src/features/appearance/") ||
+    file.startsWith("src/features/header/") ||
+    file.startsWith("src/core/runtime/") ||
+    file.startsWith("src/core/ui/") ||
+    file === "src/layouts/reading-loader.ts" ||
     file === "src/styles/reading.css" ||
     file === "src/styles/reader.css" ||
     file === "src/styles/prose.css"

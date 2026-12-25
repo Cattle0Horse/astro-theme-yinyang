@@ -1,13 +1,14 @@
 ---
 import { ChevronDown, ChevronUp, GripVertical } from "lucide"
-import LucideIcon from "../components/LucideIcon.astro"
-import { basePath } from "../lib/server/content-format"
-import { groupNotes, notePreview, type MarkdownContent, type RenderedNote } from "../lib/server/entry-render"
+import LucideIcon from "../core/ui/LucideIcon.astro"
+import { basePath } from "../core/publishing/content-format"
+import { groupNotes, notePreview, type MarkdownContent, type RenderedNote } from "../core/publishing/entry-render"
 import ReadingEntries from "./ReadingEntries.astro"
-import NoteEntry from "../components/notes/NoteEntry.astro"
-import { viewPaths } from "../components/notes/view-icons"
-import start from "../components/notes/boot.inline.ts?inline-reading"
-import "../components/notes/notes.css"
+import ArticleBody from "../features/reading/shell/ArticleBody.astro"
+import NoteEntry from "../features/notes/NoteEntry.astro"
+import { viewPaths } from "../features/notes/view-icons"
+import start from "../features/notes/boot.inline.ts?inline-reading"
+import "../features/notes/notes.css"
 
 interface Props {
   entries: RenderedNote["entry"][]
@@ -74,7 +75,9 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
                       </button>
                       <div class="day-items">
                         {items.map((note) => (
-                          <NoteEntry {...note} layout="day" />
+                          <NoteEntry {...note} layout="day">
+                            <ArticleBody entry={note.entry} rendered={note.rendered} />
+                          </NoteEntry>
                         ))}
                       </div>
                     </div>
@@ -126,7 +129,7 @@ const adjacent = (offset: number) => (months[current + offset] ? root + months[c
   )}
 </ReadingEntries>
 <script>
-  import { installNoteStream } from "../components/notes/stream"
+  import { installNoteStream } from "../features/notes/stream"
 
   installNoteStream()
 </script>

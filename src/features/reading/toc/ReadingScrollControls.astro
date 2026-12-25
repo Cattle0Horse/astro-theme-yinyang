@@ -1,0 +1,18 @@
+---
+import { ArrowDown, ArrowUp } from "lucide"
+import LucideIcon from "../../../core/ui/LucideIcon.astro"
+import IconButton from "../../../core/ui/IconButton.astro"
+---
+
+<div class="reading-scroll-root" data-reading-scroll-controls>
+  <div class="reading-scroll-controls" aria-label="页面滚动">
+    <IconButton class="reading-scroll-button" label="滚动到底部">
+      <span class="reading-scroll-progress" aria-hidden="true">
+        <span class="reading-scroll-icon">
+          <LucideIcon icon={ArrowDown} data-scroll-icon="down" aria-hidden="true" />
+          <LucideIcon icon={ArrowUp} data-scroll-icon="up" aria-hidden="true" />
+        </span>
+      </span>
+    </IconButton>
+  </div>
+</div>

@@ -1,13 +1,13 @@
 import { supportsViewTransitions, type TransitionBeforePreparationEvent } from "astro:transitions/client"
 import { cancelSharedEntryMotion, entryTagLink, interruptEntryEntrance, prepareEntryMotion } from "./entry-motion"
-import { clearHeadingFeedback, installHeadingFeedback } from "../lib/client/annotations/heading-feedback"
-import { closeHeaderMenu, openHeaderMenu } from "../components/header/menu"
-import { prepareReading, preloadReadingActions } from "../lib/client/runtime/feature-loader"
-import { installImageZoomTrigger } from "../lib/client/images/zoom-trigger"
-import { beginNavigationLoading } from "../lib/client/runtime/loading"
-import { installReadingHistory, returnToPageStart } from "../lib/client/runtime/history"
-import { emitAppEvent } from "../lib/client/runtime/protocol"
-import { prepareNoteNavigation } from "../components/notes/place"
+import { clearHeadingFeedback, installHeadingFeedback } from "../features/reading/toc/heading-feedback"
+import { closeHeaderMenu, openHeaderMenu } from "../features/header/menu"
+import { prepareReading, preloadReadingActions, registerReadingFragmentPreparer } from "./reading-loader"
+import { installImageZoomTrigger } from "../features/reading/images/zoom-trigger"
+import { beginNavigationLoading } from "../core/runtime/loading"
+import { installReadingHistory, returnToPageStart } from "../core/runtime/history"
+import { emitAppEvent } from "../core/runtime/protocol"
+import { prepareNoteNavigation } from "../features/notes/place"
 
 const versionedAssetPattern = /^(.+)\.[A-Za-z0-9_-]{6,}\.(js|css)$/u
 const loadedAssets = new Map<string, string>()
@@ -46,6 +46,7 @@ export function installEntryTransition() {
   installReadingHistory()
   installHeadingFeedback()
   installImageZoomTrigger()
+  registerReadingFragmentPreparer()
   void prepareReading(document)
   recordVersionedAssets(document)
   document.addEventListener("astro:after-swap", () => recordVersionedAssets(document))

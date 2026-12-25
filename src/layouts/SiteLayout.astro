@@ -1,13 +1,13 @@
 ---
 import { ClientRouter } from "astro:transitions"
-import Appearance from "../components/appearance/Appearance.astro"
-import SiteHeader from "../components/header/SiteHeader.astro"
-import ReadingSprite from "../components/ReadingSprite.astro"
+import Appearance from "../features/appearance/Appearance.astro"
+import SiteHeader from "../features/header/SiteHeader.astro"
+import ReadingSprite from "../features/reading/shell/ReadingSprite.astro"
 import { site, type SchemaType } from "../site.config"
-import { basePath } from "../lib/server/content-format"
-import type { Appearance as Preference } from "../lib/client/appearance/store"
-import appearanceInit from "../lib/client/appearance/boot.inline.ts?inline-reading"
-import { resolveResourceUrl } from "../lib/markdown/resources"
+import { basePath } from "../core/publishing/content-format"
+import type { Appearance as Preference } from "../features/appearance/store"
+import appearanceInit from "../features/appearance/boot.inline.ts?inline-reading"
+import { resolveResourceUrl } from "../core/markdown/resources"
 import canvas from "../styles/canvas.css?inline"
 import readingUrl from "../styles/reading.css?url&no-inline"
 import katexStylesUrl from "katex/dist/katex.min.css?url&no-inline"
@@ -195,9 +195,9 @@ const contentMotion = {
 
 <script>
   import { installEntryTransition } from "./entry-transition"
-  import { installLinkUnderline } from "../lib/client/reading/link-underline"
-  import { installScrollFade } from "../lib/client/reading/scroll-fade"
-  import { installTooltip } from "../lib/client/reading/tooltip"
+  import { installLinkUnderline } from "../core/ui/link-underline"
+  import { installScrollFade } from "../core/ui/scroll-fade"
+  import { installTooltip } from "../core/ui/tooltip"
 
   installEntryTransition()
   installLinkUnderline()

@@ -1,0 +1,36 @@
+---
+import { ImageOff } from "lucide"
+import type { Entry } from "../../../core/publishing/content"
+import type { RenderedEntry } from "../../../core/publishing/entry-render"
+import ArticleToc from "../toc/ArticleToc.astro"
+import LucideIcon from "../../../core/ui/LucideIcon.astro"
+
+interface Props {
+  entry: Entry
+  rendered: RenderedEntry
+}
+
+const { entry, rendered: article } = Astro.props
+const { features, scope, toc } = article
+---
+
+{toc.length > 0 && <ArticleToc scope={scope} headings={toc} lang={entry.data.lang} />}
+<div
+  id={scope}
+  class="reading"
+  lang={entry.data.lang}
+  data-reading-actions={article.hasReadingActions ? "" : undefined}
+  data-has-sidenotes={features.has("sidenotes") ? "" : undefined}
+  data-has-images={features.has("images") ? "" : undefined}
+  data-has-code-folds={features.has("codeFolds") ? "" : undefined}
+>
+  <Fragment set:html={article.html} />
+  {features.has("images") && (
+    <template data-image-retry>
+      <button class="loading-failed" type="button" hidden>
+        <LucideIcon icon={ImageOff} aria-hidden="true" focusable="false" />
+        <span>点击重试</span>
+      </button>
+    </template>
+  )}
+</div>

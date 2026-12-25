@@ -8,7 +8,7 @@
 | --- | --- |
 | `src/styles/` | `site.css` 汇总 Tailwind 与全局样式，`reading.css` 汇总阅读页样式；`base.css` 维护字体、主题变量、基础布局和全站滚动条；`entries.css` 负责时间线、分页和文章页布局；`prose.css` 负责正文排版和代码块；`reader.css` 负责图片、表格、公式与旁注；`navigation.css` 负责导航和外观过渡；`print.css` 与 `reading-print.css` 负责打印白底黑字、隐藏交互控件、展开折叠代码块与旁注（暗色 Shiki 覆盖限定在 `@media not print`） |
 | `src/layouts/` | 首页和详情共用 `SiteLayout.astro` 页面壳与页头；阅读布局安排正文、目录和旁注空间 |
-| `src/components/` | 页头和目录各自维护布局与断点；`appearance.css` 维护外观控件图标、弹层与状态；`ui/controls.css` 维护 `IconButton`、复制反馈、tooltip 和菜单入场动画 |
+| `src/core/ui/`、`src/features/` | `core/ui/controls.css` 维护 `IconButton`、复制反馈、tooltip 和菜单入场动画；`features/header/` 与 `features/reading/toc/` 各自维护布局与断点；`features/appearance/appearance.css` 维护外观控件图标、弹层与状态 |
 
 新增页面使用现有布局与语义变量；Markdown 插件输出的静态元素共享相同样式变量，交互按需加载。
 

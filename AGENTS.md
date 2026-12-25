@@ -30,7 +30,7 @@
 ## 高频工程红线
 
 - **构建期静态化优先**：保持 `output: 'static'`，可静态化的转换、索引、字体裁剪与 OG 卡片都在构建期完成；客户端代码按需加载，高频滚动路径分离测量与写入，缓存稳定布局指标并在尺寸、字体或内容变化时失效。
-- **严格分层与构建/浏览器隔离**：`src/` 严格遵循 `routes/ → layouts/ → components/ → lib/{server,client}/ → lib/markdown/` 单向无环 DAG；`src/lib/client/` 与浏览器脚本严禁导入 `node:*`、构建专用包或 `src/lib/server/`；`src/` 严禁依赖 `.agents/`。
+- **严格分层与构建/浏览器隔离**：`src/` 严格遵循 `routes/ → layouts/ → features/ → core/` 单向无环 DAG，平级 `features/*` 严禁互相导入；浏览器脚本严禁导入 `node:*`、构建专用包、`core/publishing/` 或 `*.server.ts`；`src/` 严禁依赖 `.agents/`。
 - **统一动效口径**：全站采用统一的临界阻尼微柔动效，CSS、客户端脚本与构建产物均不按 `prefers-reduced-motion` 分支切换动画、过渡或滚动行为。
 - **草稿与公开输出零泄露**：集合 loader 在同步阶段拦截 `draft: true` 条目及其本地附件；改动路由、集合、配置或 `starter/` 时，同步保证公开输出一致性与消费站更新兼容性。
 - **单一锁文件与零兼容债务**：使用 Node 24 与 `pnpm` 单一锁文件（`pnpm install --frozen-lockfile`）；允许随时重构以追求最佳性能、可维护性与可理解性，不保留冗余兼容分支。

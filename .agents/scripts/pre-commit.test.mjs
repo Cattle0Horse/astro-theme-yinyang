@@ -79,18 +79,18 @@ describe("prek pre-commit hooks", () => {
       git(["commit", "-m", "test: synced index"])
       assert.equal((await readPnpmLog(pnpmLog)).length, 0)
 
-      // 3. src/lib/client/ 导入 node:fs 被 boundaries-check 阻断，修复后放行并触发增量 oxfmt/oxlint/astro check
-      await mkdir(join(root, "src", "lib", "client", "reading"), { recursive: true })
-      await writeFile(join(root, "src", "lib", "client", "reading", "bad.ts"), 'import { readFile } from "node:fs/promises"\nexport const x = readFile\n', "utf8")
-      git(["add", "src/lib/client/reading/bad.ts"])
+      // 3. src/core/runtime/ 导入 node:fs 被 boundaries-check 阻断，修复后放行并触发增量 oxfmt/oxlint/astro check
+      await mkdir(join(root, "src", "core", "runtime"), { recursive: true })
+      await writeFile(join(root, "src", "core", "runtime", "bad.ts"), 'import { readFile } from "node:fs/promises"\nexport const x = readFile\n', "utf8")
+      git(["add", "src/core/runtime/bad.ts"])
       assert.throws(() => git(["commit", "-m", "test: boundary violation"]), /浏览器端模块禁止导入 Node/)
 
-      await writeFile(join(root, "src", "lib", "client", "reading", "bad.ts"), "export const x = 2\n", "utf8")
-      git(["add", "src/lib/client/reading/bad.ts"])
+      await writeFile(join(root, "src", "core", "runtime", "bad.ts"), "export const x = 2\n", "utf8")
+      git(["add", "src/core/runtime/bad.ts"])
       git(["commit", "-m", "test: boundary fixed"])
       const logsAfterTs = await readPnpmLog(pnpmLog)
-      assert.ok(logsAfterTs.some((line) => line.includes("exec oxfmt --check --threads 1") && line.includes("src/lib/client/reading/bad.ts")))
-      assert.ok(logsAfterTs.some((line) => line.includes("exec oxlint --threads 1") && line.includes("src/lib/client/reading/bad.ts")))
+      assert.ok(logsAfterTs.some((line) => line.includes("exec oxfmt --check --threads 1") && line.includes("src/core/runtime/bad.ts")))
+      assert.ok(logsAfterTs.some((line) => line.includes("exec oxlint --threads 1") && line.includes("src/core/runtime/bad.ts")))
       assert.ok(logsAfterTs.some((line) => line.includes("exec astro check")))
       const countAfterTs = logsAfterTs.length
 

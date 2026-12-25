@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro"
-import { entryPath, noteCalendar, published, tagsFor, tagsPath } from "../lib/server/content"
-import { basePath } from "../lib/server/content-format"
+import { entryPath, noteCalendar, published, tagsFor, tagsPath } from "../core/publishing/content"
+import { basePath } from "../core/publishing/content-format"
 
 const escapeXml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;")
 

@@ -12,7 +12,7 @@
 
 ## 公开 URL、Feed 与站点发现协议
 
-公开页面、静态端点与 Feed 共用 `src/lib/server/content.ts` 的发布筛选与路径生成规则，根路径与子路径（`SITE_BASE`）使用同一套 `basePath()` 规则：
+公开页面、静态端点与 Feed 共用 `src/core/publishing/content.ts` 的发布筛选与路径生成规则，根路径与子路径（`SITE_BASE`）使用同一套 `basePath()` 规则：
 
 | 路径 | 内容与控制开关 |
 | --- | --- |
@@ -37,7 +37,7 @@
 
 - **Unified 处理链**：关闭 SmartyPants 自动标点转换，保留作者输入的直引号、连字符与省略点；Shiki 负责代码高亮（`github-light-high-contrast` / `github-dark-high-contrast`，排除 `math` 与 `plaintext`），KaTeX（含 `mhchem`）负责公式渲染；KaTeX CSS 在 Vite `transform` 阶段剥离非 WOFF2 字体来源。
 - **正文旁注（`remarkSidenotes`）**：配对正文中的 `<!-- sidenote:键 -->...<!-- /sidenote:键 -->` 与同键 `:::sidenote{#键}` 块；每个键必须同时具备起止标记与非空定义，配对失败时保留正文并报告源码位置。重叠选区可关联多个键；每条旁注仅渲染一份正文，静态输出采用 `<details>` 与 `<summary>`。旁注内标题不进入文章目录；锚点重名时保留正文锚点并同步重写旁注内部链接。正文与旁注共享条目末尾的脚注列表和编号，每个 `[^id]` 在所属条目内定义一次即可互相引用。
-- **正文后处理与缓存（`markup.ts`、`entry-render.ts`）**：
+- **正文后处理与缓存（`features/reading/shell/markup.server.ts`、`core/publishing/entry-render.ts`）**：
   - `ReadingEntries.astro` 在页面布局渲染前准备正文，生产构建期按条目 ID、嵌入模式与首图优先级缓存渲染结果；旧缓存中的表格外层包装先还原为纯 `<table>` 再按当前规则生成控件；
   - 同页嵌入多条 Note 时，正文元素 ID、`for`、`name` 与页内锚点均按条目作用域限定前缀，避免冲突；
   - 构建期生成代码块工具栏/15 行折叠按钮、表格 Markdown 复制控件、块级公式复制控件（直接读取 KaTeX `application/x-tex` 注释作为源文）与脚注回跳分句标记；

@@ -8,9 +8,9 @@ import { fromHtml } from "hast-util-from-html"
 import rehypeKatex from "rehype-katex"
 import remarkMath from "remark-math"
 import { visit } from "unist-util-visit"
-import { remarkLegacyMath } from "../src/lib/markdown/legacy-math.ts"
-import { remarkSidenotes } from "../src/lib/markdown/sidenotes.ts"
-import { articleMarkup } from "../src/lib/server/markup.ts"
+import { remarkLegacyMath } from "../src/core/markdown/legacy-math.ts"
+import { remarkSidenotes } from "../src/features/reading/sidenotes/sidenotes.markdown.ts"
+import { articleMarkup } from "../src/features/reading/shell/markup.server.ts"
 
 const dist = process.env.TEST_DIST ?? "dist"
 const file = (name: string) => readFile(dist + "/" + name, "utf8")

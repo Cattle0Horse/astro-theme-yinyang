@@ -1,12 +1,12 @@
 ---
-import type { Entry } from "../lib/server/content"
-import { entryPath } from "../lib/server/content"
+import type { Entry } from "../core/publishing/content"
+import { entryPath } from "../core/publishing/content"
 import { render } from "astro:content"
-import { articleMarkup, articleScope } from "../lib/server/markup"
-import { cachedRenderedEntry } from "../lib/server/entry-render"
-import { publishedAttachments } from "../lib/server/attachments"
+import { articleMarkup, articleScope } from "../features/reading/shell/markup.server"
+import { cachedRenderedEntry } from "../core/publishing/entry-render"
+import { publishedAttachments } from "../core/publishing/attachments"
 import SiteLayout from "./SiteLayout.astro"
-import ReadingScripts from "../components/ReadingScripts.astro"
+import ReadingScripts from "../features/reading/shell/ReadingScripts.astro"
 import type { SchemaType } from "../site.config"
 
 interface Props {
