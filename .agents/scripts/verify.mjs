@@ -362,7 +362,7 @@ function buildCommand(rootDir, task) {
       return pnpm(["test:links"])
     case "test:browser": {
       if (existingFiles && existingFiles.length === 0) return null
-      const args = ["test:browser", ...(existingFiles ? ["--", ...existingFiles] : [])]
+      const args = ["test:browser", ...(existingFiles ?? [])]
       return pnpm(args)
     }
     case "test:distribution":
