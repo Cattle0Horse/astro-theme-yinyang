@@ -195,7 +195,7 @@ export function planVerification(changedFiles, options = {}) {
       }
 
       if (
-        (file.startsWith("src/") && !file.startsWith("src/content/") && !file.startsWith("src/lib/server/og-image.ts")) ||
+        (file.startsWith("src/") && !file.startsWith("src/content/") && !file.startsWith("src/core/publishing/og-image.ts")) ||
         file.startsWith("tests/browser/") ||
         file === "playwright.config.ts" ||
         file === "astro.config.ts" ||
@@ -250,7 +250,23 @@ export function parseStatusPorcelainZ(output) {
   return files
 }
 
-function collectChangedFiles(rootDir, baseRef) {
+export function resolvePushBase(rootDir, env = process.env) {
+  const fromEnv = env.PREK_FROM_REF || env.PRE_COMMIT_FROM_REF
+  if (fromEnv && !/^0+$/u.test(fromEnv)) return fromEnv
+  for (const candidate of ["@{upstream}", "origin/main", "origin/master"]) {
+    const check = spawnSync("git", ["rev-parse", "--verify", "--quiet", candidate], { cwd: rootDir, encoding: "utf8", windowsHide: true })
+    if (check.status === 0) return candidate
+  }
+  return null
+}
+
+function collectChangedFiles(rootDir, baseRef, pushMode = false) {
+  if (pushMode) {
+    const pushBase = baseRef ?? resolvePushBase(rootDir)
+    if (!pushBase) return null
+    const diffOut = runGit(rootDir, ["diff", "--name-only", "-z", `${pushBase}...HEAD`])
+    return diffOut.split("\0").filter(Boolean)
+  }
   if (baseRef) {
     const diffOut = runGit(rootDir, ["diff", "--name-only", "-z", baseRef])
     const untrackedOut = runGit(rootDir, ["ls-files", "--others", "--exclude-standard", "-z"])
@@ -360,6 +376,7 @@ function parseCliArgs(argv) {
   let dryRun = false
   let json = false
   let all = false
+  let push = false
   let baseRef = null
 
   for (let index = 0; index < argv.length; index++) {
@@ -367,24 +384,26 @@ function parseCliArgs(argv) {
     if (arg === "--dry-run") dryRun = true
     else if (arg === "--json") json = true
     else if (arg === "--all") all = true
+    else if (arg === "--push") push = true
     else if (arg === "--base") {
       baseRef = argv[++index]
       if (!baseRef) throw new Error("--base requires a git ref argument")
     } else if (arg === "--help" || arg === "-h") {
-      console.log("Usage: node .agents/scripts/verify.mjs [--dry-run] [--json] [--all] [--base <git-ref>]")
+      console.log("Usage: node .agents/scripts/verify.mjs [--dry-run] [--json] [--all] [--push] [--base <git-ref>]")
       process.exit(0)
     } else {
       throw new Error(`Unknown argument: ${arg}`)
     }
   }
-  return { dryRun, json, all, baseRef }
+  return { dryRun, json, all, push, baseRef }
 }
 
 function main() {
   const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..")
   const options = parseCliArgs(process.argv.slice(2))
-  const changed = options.all ? [] : collectChangedFiles(rootDir, options.baseRef)
-  const plan = planVerification(changed, { all: options.all })
+  const changed = options.all ? [] : collectChangedFiles(rootDir, options.baseRef, options.push)
+  const runAll = options.all || changed === null
+  const plan = planVerification(changed ?? [], { all: runAll })
   const tasks = plan
     .map((item) => {
       const cmd = buildCommand(rootDir, item)
@@ -396,8 +415,8 @@ function main() {
     console.log(
       JSON.stringify(
         {
-          changedFiles: changed.map(normalizePath),
-          all: options.all,
+          changedFiles: (changed ?? []).map(normalizePath),
+          all: runAll,
           tasks: tasks.map(({ id, display, reasons, files }) => ({ id, command: display, reasons, files }))
         },
         null,

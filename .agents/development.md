@@ -71,7 +71,7 @@
 | 命令 | 用途 |
 | --- | --- |
 | `just --list` | 列出全部可用任务 |
-| `just verify --dry-run` / `just verify` | 按当前 Git 变更自动选择并执行验证（支持 `--json`、`--all`、`--base <ref>`） |
+| `just verify --dry-run` / `just verify` | 按当前 Git 变更自动选择并执行验证（支持 `--json`、`--all`、`--push`、`--base <ref>`） |
 | `just dev` / `just build` / `just preview` | 启动 Astro 开发服务器、生产静态构建或本地静态预览 |
 | `just check` / `just format` | 运行全套检查（格式、lint、类型、架构边界、决策索引）或写入代码格式化 |
 | `just boundaries-check` / `just decisions-check` / `just decisions-sync` | 静态检查 `src/` 路径分层与边界、校验或重新生成 `.agents/decisions/AGENTS.md` |
@@ -82,7 +82,7 @@
 | `just test-browser` / `just test-distribution` | 运行 Playwright 浏览器回归（可透传 spec 路径或参数）或分发验收 |
 | `just agents-test` | 运行 `.agents/scripts/` 护栏脚本与 `prek` 拦截回归测试 |
 | `just analyze-bundle` | 设置 `ANALYZE_BUNDLE=1` 执行构建并在 `.astro/reports/bundle.html` 生成客户端包体分布 |
-| `just hooks-install` / `just hooks-run --all-files` | 安装或手动运行 `prek` Git hooks |
+| `just hooks-install` / `just hooks-run --all-files` | 安装 `pre-commit`（快速静态护栏）与 `pre-push`（按变更路由构建/链接/浏览器/分发验证）钩子或手动全量运行 |
 
 - **运行环境与依赖**：要求 Node.js 24+ 与 `pnpm`（`pnpm install --frozen-lockfile`）；首次运行浏览器测试前需执行 `pnpm exec playwright install chromium`。
 - **CI 边界**：`.github/workflows/links.yml` 在 Ubuntu Node 24 上执行 `pnpm check`（含 `boundaries-check` 与 `decisions-check`）、`pnpm test`、Lychee 链接检查、Playwright 浏览器测试与 `pnpm test:distribution`；`just`、`prek`、`rumdl`、`tombi` 仅用于本地开发与提交前护栏。

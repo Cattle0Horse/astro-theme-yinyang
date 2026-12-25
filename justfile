@@ -102,9 +102,9 @@ analyze-bundle:
 verify *args:
     @node .agents/scripts/verify.mjs {{ args }}
 
-# 安装 prek Git hooks
+# 安装 prek Git hooks（pre-commit 与 pre-push）
 hooks-install:
-    prek install
+    prek install -t pre-commit -t pre-push
 
 # 手动运行 prek hooks（如 just hooks-run --all-files）
 hooks-run *args:
