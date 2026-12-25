@@ -378,6 +378,46 @@ test("a direct tap changes months without flashing the drag preview", async ({ b
   }
 })
 
+test("tapping or dragging the month rail on touch dismisses open header menus", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 820 }, hasTouch: true, isMobile: true })
+  try {
+    await page.goto("/notes/2026-08/")
+    const menu = page.locator(".header-menu")
+    const summary = menu.locator("> summary")
+    const track = page.locator(".month-track")
+    const bounds = (await track.boundingBox())!
+    const x = bounds.x + bounds.width / 2
+
+    await summary.tap()
+    await expect(menu).toHaveAttribute("open", "")
+    await page.touchscreen.tap(x, bounds.y + bounds.height / 3)
+    await expect(menu).not.toHaveAttribute("open", "")
+    await expect(page).toHaveURL(/\/notes\/2026-10\/$/u)
+
+    await summary.tap()
+    await expect(menu).toHaveAttribute("open", "")
+    const input = await page.context().newCDPSession(page)
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: bounds.y + bounds.height / 2 }] })
+    await expect(menu).not.toHaveAttribute("open", "")
+    await input.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: bounds.y + bounds.height - 8 }] })
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+
+    const paletteButton = page.getByRole("button", { name: "选择主题色" })
+    const paletteMenu = page.locator("#palette-menu")
+    await paletteButton.tap()
+    await expect(paletteMenu).toBeVisible()
+    await page.touchscreen.tap(x, bounds.y + bounds.height / 3)
+    await expect(paletteMenu).toBeHidden()
+
+    await paletteButton.tap()
+    await expect(paletteMenu).toBeVisible()
+    await paletteButton.tap()
+    await expect(paletteMenu).toBeHidden()
+  } finally {
+    await page.close()
+  }
+})
+
 test("scrolling both ways remounts reading features without retaining the entire archive", async ({ page }) => {
   await page.goto("/notes/2026-07/")
   const slider = page.getByRole("slider")

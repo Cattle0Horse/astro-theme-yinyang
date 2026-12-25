@@ -50,6 +50,17 @@ const navigationLabel = "Primary navigation"
     }
   })
 
+  // Touch interactions on native range inputs (such as the Notes month rail) do not dispatch click.
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!event.isPrimary || !(event.target instanceof Node)) return
+      const menu = document.querySelector<HTMLDetailsElement>(openHeaderMenu)
+      if (menu && !menu.contains(event.target)) closeHeaderMenu(menu, false)
+    },
+    { capture: true }
+  )
+
   document.addEventListener("click", (event) => {
     const menu = document.querySelector<HTMLDetailsElement>(openHeaderMenu)
     if (!menu || !(event.target instanceof Element)) return

@@ -263,9 +263,26 @@ function mountAppearance(appearance: HTMLElement) {
   for (const trigger of triggers) {
     scope.on(trigger, "click", () => placeMenu(trigger))
   }
-  for (const menu of appearance.querySelectorAll<HTMLElement>("[popover]")) {
+  const popovers = [...appearance.querySelectorAll<HTMLElement>("[popover]")]
+  for (const menu of popovers) {
     scope.on(menu, "toggle", (event) => focusMenu(menu, (event as ToggleEvent).newState))
   }
+  // Touch interactions on native range inputs bypass Chromium's native popover light-dismiss.
+  scope.on(
+    document,
+    "pointerdown",
+    (event) => {
+      if (!event.isPrimary || !(event.target instanceof Node)) return
+      const target = event.target instanceof Element ? event.target : event.target.parentElement
+      const trigger = target?.closest<HTMLButtonElement>("button[popovertarget]")
+      for (const menu of popovers) {
+        if (!menu.matches(":popover-open") || menu.contains(event.target)) continue
+        if (trigger?.getAttribute("popovertarget") === menu.id) continue
+        menu.hidePopover()
+      }
+    },
+    { capture: true }
+  )
   for (const swatch of swatches) {
     scope.on(swatch, "click", () => {
       preferences.update({ palette: swatch.dataset.swatch })
@@ -295,7 +312,7 @@ function mountAppearance(appearance: HTMLElement) {
     clearSizeDrag()
     softDrag?.reset()
     previewLayout?.clear()
-    for (const menu of appearance.querySelectorAll<HTMLElement>("[popover]")) {
+    for (const menu of popovers) {
       if (menu.matches(":popover-open")) menu.hidePopover()
     }
   }
